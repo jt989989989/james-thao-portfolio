@@ -1,6 +1,6 @@
 # SOC Log Analyzer
 
-I built a small Python CLI that reads authentication log lines and flags suspicious login activity: brute-force attempts, successful logins that follow repeated failures, and successful logins outside normal hours.
+I built a small Python CLI that reads authentication log lines and flags suspicious login activity: brute-force attempts, successful logins that follow repeated failures, successful logins outside normal hours, and successful logins from an IP the user has never used before.
 
 I use only the Python standard library, run it on synthetic sample data, and it contains no real logs, credentials, or employer systems.
 
@@ -11,6 +11,7 @@ I use only the Python standard library, run it on synthetic sample data, and it 
 - Flags an IP with 5+ failed logins in 10 minutes (configurable) as a possible brute-force attempt
 - Flags a successful login from a user/IP that failed just before it, for review
 - **v3 — flags successful logins outside normal hours** (default 06:00–22:00, configurable with `--normal-hours`). A 3am login is not proof of compromise — people work odd shifts — but it is worth a look, so logins between midnight and 5am are medium severity and other off-hours logins are low. Failed logins are not flagged here; brute-force detection already covers those. Overnight windows work too, e.g. `--normal-hours 22:00-06:00` for a night-shift team.
+- **v4 — flags successful logins from an IP the user has never used before**, checked against a known-IP list (`known_ips.json` maps each user to the IPs they normally log in from; pass another file with `--known-ips`). One finding per user/IP pair, with the first time that IP was seen and how many successful logins came from it. Severity is high when the IP is also flagged for brute force, otherwise medium. A new IP is not proof of compromise — people travel and get new devices — but a first login from an unknown address is worth a look. Without a baseline the check is skipped (otherwise every login would look new), and a bad or missing `--known-ips` file exits 2 with a clear error. Failed logins are not flagged here; brute-force detection already covers those.
 - Skips malformed lines instead of crashing, and reports how many were skipped
 - Optionally writes a JSON report
 
@@ -20,9 +21,10 @@ I use only the Python standard library, run it on synthetic sample data, and it 
 python log_analyzer.py sample_auth.log
 python log_analyzer.py sample_auth.log --threshold 5 --window-minutes 10 --output report.json
 python log_analyzer.py sample_auth.log --normal-hours 07:00-19:00
+python log_analyzer.py sample_auth.log --known-ips known_ips.json
 ```
 
-Expected output on the sample file: 1 brute-force finding (`198.51.100.23`, 7 failures in 10 minutes), 2 success-after-failure cases, 2 unusual-hours logins (`admin` at 03:12, medium; `mlee` at 23:47, low), and 1 skipped malformed line.
+Expected output on the sample file: 1 brute-force finding (`198.51.100.23`, 7 failures in 10 minutes), 2 success-after-failure cases, 2 unusual-hours logins (`admin` at 03:12, medium; `mlee` at 23:47, low), 2 new-IP logins (`admin` from `198.51.100.23`, high — that IP is also brute-forcing; `jthao` from `203.0.113.99`, medium), and 1 skipped malformed line. The `known_ips.json` shipped with the project lists the sample users' usual IPs; `admin` has none, so his 03:12 login flags as new. The JSON report gains a `new_ip_logins` key.
 
 ## Tests
 
@@ -30,11 +32,16 @@ Expected output on the sample file: 1 brute-force finding (`198.51.100.23`, 7 fa
 python -m unittest discover -s tests -v
 ```
 
-15 tests: parsing, brute-force thresholds, and unusual-hours detection — including the 06:00/22:00 boundaries, overnight windows, failed-logins-not-flagged, bad `--normal-hours` values, and the exact counts on the sample file.
+27 tests: parsing, brute-force thresholds, unusual-hours detection — including the 06:00/22:00 boundaries, overnight windows, failed-logins-not-flagged, bad `--normal-hours` values, and the exact counts on the sample file — plus new-IP flagging (known-IP silence, unknown users, failed-logins-not-flagged, one finding per user/IP pair with a login count, high severity when the IP is also brute-forcing, no-baseline silence, bad known-IP files, and a `--known-ips` exit code).
 
 ## Skills shown
 
-Python, log parsing with regex, sliding-window detection, time-window logic, CLI design with `argparse`, JSON reporting, unit tests with `unittest`.
+Python, log parsing with regex, sliding-window detection, time-window logic, baseline comparison, CLI design with `argparse`, JSON reporting, unit tests with `unittest`.
+
+## Roadmap
+
+- v5 (next): CSV export + daily summary mode (findings grouped by day).
+- Still open from earlier Saturdays: v2 password-spraying detection (one IP failing once each against many users) — it was due Sat Nov 14, before the challenge paused, and is still unbuilt; a future Saturday can pick it up.
 
 ## Note
 

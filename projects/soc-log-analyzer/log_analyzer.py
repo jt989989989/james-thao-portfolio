@@ -3,8 +3,9 @@
 SOC Log Analyzer — my portfolio project for flagging suspicious login activity.
 
 Parses authentication log lines and flags suspicious login activity:
-brute-force attempts, logins after repeated failures, and successful
-logins outside normal hours.
+brute-force attempts, logins after repeated failures, successful
+logins outside normal hours, and successful logins from an IP the
+user has never used before (checked against a known-IP list).
 
 This is a portfolio demo built from synthetic sample data. It does not
 claim production use at any employer and contains no real logs or credentials.
@@ -13,6 +14,13 @@ Usage:
     python log_analyzer.py sample_auth.log
     python log_analyzer.py sample_auth.log --threshold 5 --window-minutes 10 --output report.json
     python log_analyzer.py sample_auth.log --normal-hours 07:00-19:00
+    python log_analyzer.py sample_auth.log --known-ips known_ips.json
+
+The known-IP list is a JSON file mapping each user to the IPs they
+normally log in from, e.g. {"jthao": ["203.0.113.10"]}. A successful
+login from any other IP is flagged as a new-IP login. If no known-IP
+file is given and none sits next to the script, the new-IP check is
+skipped — without a baseline, every login would look new.
 
 Log line format (one event per line):
     2026-11-07 10:15:22 FAILED LOGIN user=jthao ip=203.0.113.10
@@ -39,6 +47,7 @@ LINE_RE = re.compile(
     r"user=(?P<user>\S+)\s+ip=(?P<ip>\S+)\s*$"
 )
 TS_FORMAT = "%Y-%m-%d %H:%M:%S"
+__version__ = "4.0.0"
 
 
 @dataclass(frozen=True)
@@ -180,6 +189,79 @@ def find_unusual_hours(
     return findings
 
 
+def load_known_ips(path: Path) -> dict[str, set[str]]:
+    """
+    Load a known-IP baseline from a JSON file mapping each user to the
+    IPs they normally log in from, e.g. {"jthao": ["203.0.113.10"]}.
+
+    Raises ValueError when the file is not valid JSON or is not an
+    object of user -> list-of-IP-strings.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read known-IP file {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Known-IP file {path} must be a JSON object mapping users to IP lists"
+        )
+    known: dict[str, set[str]] = {}
+    for user, ips in data.items():
+        if not isinstance(user, str) or not isinstance(ips, list) or not all(
+            isinstance(ip, str) for ip in ips
+        ):
+            raise ValueError(
+                f"Known-IP file {path}: {user!r} must map to a list of IP strings"
+            )
+        known[user] = set(ips)
+    return known
+
+
+def find_new_ip_logins(
+    events: list[LoginEvent],
+    known_ips: dict[str, set[str]] | None = None,
+    suspicious_ips: set[str] | None = None,
+) -> list[dict]:
+    """
+    Flag SUCCESS logins from an IP the user has never used before,
+    checked against a known-IP baseline.
+
+    Returns one finding per (user, IP) pair, with the first time that
+    IP was seen for that user and how many successful logins came from
+    it. Failed logins are not flagged here; brute-force detection
+    already covers those. Pass None as known_ips to skip the check
+    entirely — without a baseline, every login would look new.
+
+    Severity is high when the IP is also flagged for brute force
+    (a new IP that is also hammering logins is the worst combination),
+    otherwise medium. A new IP is not proof of compromise — people
+    travel, work from home, and get new devices — but a first login
+    from an unknown address is worth a look.
+    """
+    if known_ips is None:
+        return []
+    suspicious = suspicious_ips or set()
+    seen: dict[tuple[str, str], dict] = {}
+    for event in events:
+        if event.result != "SUCCESS":
+            continue
+        if event.ip in known_ips.get(event.user, set()):
+            continue
+        key = (event.user, event.ip)
+        if key not in seen:
+            seen[key] = {
+                "user": event.user,
+                "ip": event.ip,
+                "type": "new_ip_login",
+                "first_seen": event.timestamp.strftime(TS_FORMAT),
+                "successful_logins": 0,
+                "severity": "high" if event.ip in suspicious else "medium",
+                "note": "First successful login from an IP this user has not used before — review, do not assume compromise.",
+            }
+        seen[key]["successful_logins"] += 1
+    return sorted(seen.values(), key=lambda f: (f["severity"] != "high", f["first_seen"]))
+
+
 def find_success_after_failures(events: list[LoginEvent]) -> list[dict]:
     """Flag SUCCESS logins where the same user/IP failed just before."""
     failed: set[tuple[str, str]] = set()
@@ -233,12 +315,19 @@ def analyze(
     window_minutes: int = 10,
     normal_start: time = time(6, 0),
     normal_end: time = time(22, 0),
+    known_ips: dict[str, set[str]] | None = None,
 ) -> dict:
+    brute_force = find_brute_force(events, threshold, window_minutes)
     return {
         "summary": summarize(events),
-        "brute_force": find_brute_force(events, threshold, window_minutes),
+        "brute_force": brute_force,
         "success_after_failures": find_success_after_failures(events),
         "unusual_hours_logins": find_unusual_hours(events, normal_start, normal_end),
+        "new_ip_logins": find_new_ip_logins(
+            events,
+            known_ips,
+            suspicious_ips={f["ip"] for f in brute_force},
+        ),
     }
 
 
@@ -253,6 +342,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="Normal hours as HH:MM-HH:MM (default: 06:00-22:00). "
                              "A window ending before it starts, e.g. 22:00-06:00, "
                              "is an overnight window.")
+    parser.add_argument("--known-ips", type=Path, default=None,
+                        help="JSON file mapping users to the IPs they normally "
+                             "log in from (default: known_ips.json next to the "
+                             "script, when present; without a baseline the "
+                             "new-IP check is skipped).")
     parser.add_argument("--output", type=Path, default=None,
                         help="Optional JSON report path")
     args = parser.parse_args(argv)
@@ -263,13 +357,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
+    known_ips: dict[str, set[str]] | None = None
+    known_ips_path = args.known_ips
+    if known_ips_path is None:
+        default_path = Path(__file__).resolve().parent / "known_ips.json"
+        if default_path.exists():
+            known_ips_path = default_path
+    if known_ips_path is not None:
+        try:
+            known_ips = load_known_ips(known_ips_path)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+
     if not args.logfile.exists():
         print(f"Log file not found: {args.logfile}", file=sys.stderr)
         return 2
 
     events, skipped = parse_log(args.logfile.read_text(encoding="utf-8"))
     report = analyze(events, args.threshold, args.window_minutes,
-                     normal_start, normal_end)
+                     normal_start, normal_end, known_ips)
     report["skipped_lines"] = skipped
     report["source_file"] = str(args.logfile)
 
@@ -294,6 +401,15 @@ def main(argv: list[str] | None = None) -> int:
     for finding in report["unusual_hours_logins"]:
         print(f"  [{finding['severity']}] {finding['user']} from {finding['ip']} "
               f"at {finding['timestamp']}")
+    if known_ips is None:
+        print("New-IP logins: skipped (no known-IP baseline — pass --known-ips known_ips.json)")
+    else:
+        print(f"New-IP logins (not in known-IP baseline): "
+              f"{len(report['new_ip_logins'])}")
+        for finding in report["new_ip_logins"]:
+            print(f"  [{finding['severity']}] {finding['user']} from {finding['ip']} "
+                  f"first seen {finding['first_seen']} "
+                  f"({finding['successful_logins']} successful login(s))")
 
     if args.output:
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
