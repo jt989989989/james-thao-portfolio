@@ -16,6 +16,8 @@ import {
   STORAGE_KEY,
   WEEKLY_QUEST_GOAL,
   WEEKLY_REWARD_COINS,
+  WORD_BUILDER_BONUS_COINS,
+  WORD_BUILDER_ROUNDS,
   addTask,
   applyDailyReset,
   awardColourGameWin,
@@ -23,6 +25,8 @@ import {
   awardMemoryWin,
   awardQuickMathGameWin,
   awardQuickMathPick,
+  awardWordBuilderGameWin,
+  awardWordBuilderPick,
   buyOrEquip,
   categoryById,
   claimWeeklyReward,
@@ -30,10 +34,12 @@ import {
   createDefaultState,
   createMemoryDeck,
   createQuickMathRound,
+  createWordBuilderRound,
   finishFocusSession,
   isColourPickCorrect,
   isMemoryMatch,
   isQuickMathPickCorrect,
+  isWordBuilderPickCorrect,
   migrateState,
   needsDailyReset,
   removeTask,
@@ -53,12 +59,12 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
-    // colour stats, weekly record, memory wins, maths stats) are filled
-    // in by migrateState.
+    // colour stats, weekly record, memory wins, maths stats, word stats)
+    // are filled in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
     return state;
@@ -143,6 +149,10 @@ function hairSvg(style, color) {
       // v6: the same cap, with two thin braided tails tied with bands.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><ellipse cx="40" cy="140" rx="9" ry="34" fill="${color}"/><ellipse cx="160" cy="140" rx="9" ry="34" fill="${color}"/><rect x="31" y="96" width="18" height="8" rx="4" fill="#ff6b9d"/><rect x="151" y="96" width="18" height="8" rx="4" fill="#ff6b9d"/><rect x="31" y="128" width="18" height="8" rx="4" fill="#ff6b9d"/><rect x="151" y="128" width="18" height="8" rx="4" fill="#ff6b9d"/>`;
       break;
+    case 'bun':
+      // v7: the same cap, with a round bun tied up on top.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="100" cy="14" r="18" fill="${color}"/><path d="M84 8 Q100 -2 116 8" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -164,6 +174,9 @@ function hatSvg(hat) {
     case 'sun':
       // v6: a wide-brimmed sun hat — a dome plus a brim that shades the face.
       return `<path d="M58 44 Q60 12 100 10 Q140 12 142 44 Z" fill="#f2c94c"/><ellipse cx="100" cy="46" rx="58" ry="10" fill="#e8b93a"/><rect x="58" y="36" width="84" height="8" rx="4" fill="#ff6b6b"/>`;
+    case 'flower':
+      // v7: a flower crown — little flowers strung across the hairline.
+      return `<circle cx="62" cy="40" r="8" fill="#ff8fab"/><circle cx="62" cy="40" r="3" fill="#f2c94c"/><circle cx="82" cy="30" r="8" fill="#ffffff"/><circle cx="82" cy="30" r="3" fill="#f2c94c"/><circle cx="100" cy="26" r="8" fill="#ff8fab"/><circle cx="100" cy="26" r="3" fill="#f2c94c"/><circle cx="118" cy="30" r="8" fill="#ffffff"/><circle cx="118" cy="30" r="3" fill="#f2c94c"/><circle cx="138" cy="40" r="8" fill="#ff8fab"/><circle cx="138" cy="40" r="3" fill="#f2c94c"/>`;
     default:
       return '';
   }
@@ -186,6 +199,9 @@ function accessorySvg(acc) {
     case 'wand':
       // v6: a star wand held out to the side — a stick with a golden star.
       return `<line x1="152" y1="196" x2="172" y2="158" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/><path d="M172 138 l4.5 9 10 1.5 -7.5 7 2 10 -9 -5 -9 5 2 -10 -7.5 -7 10 -1.5 Z" fill="#f2c94c" stroke="#b8860b" stroke-width="1"/>`;
+    case 'scarf':
+      // v7: a cosy scarf — a band around the neck with a tail over the chest.
+      return `<rect x="80" y="118" width="40" height="14" rx="7" fill="#e63946"/><rect x="106" y="128" width="14" height="38" rx="6" fill="#e63946"/><rect x="106" y="158" width="14" height="6" fill="#f2c94c"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -209,6 +225,9 @@ function outfitSvg(outfit) {
     case 'rainbow':
       // v6: a rainbow hoodie — a cosy hoodie with rainbow stripes.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#ff6b6b"/><line x1="68" y1="146" x2="132" y2="146" stroke="#fb8c00" stroke-width="6"/><line x1="68" y1="158" x2="132" y2="158" stroke="#f2c94c" stroke-width="6"/><line x1="68" y1="170" x2="132" y2="170" stroke="#51cf66" stroke-width="6"/><line x1="68" y1="182" x2="132" y2="182" stroke="#4dabff" stroke-width="6"/><path d="M86 130 Q100 118 114 130" fill="none" stroke="#e63946" stroke-width="4"/>`;
+    case 'sport':
+      // v7: a sports jersey — a striped top with a big number 7.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#51cf66"/><rect x="68" y="148" width="64" height="8" fill="#ffffff"/><rect x="68" y="168" width="64" height="8" fill="#ffffff"/><text x="100" y="196" text-anchor="middle" font-size="26" font-weight="bold" fill="#ffffff">7</text>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -478,7 +497,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -523,7 +542,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -764,6 +783,62 @@ function pickMath(value) {
   renderMath();
 }
 
+// ---------- word builder ----------
+// v7: sound out a simple word, tap the missing letter. 10 rounds;
+// +2 coins per right letter, +10 bonus for finishing the game.
+const wordGame = { playing: false, round: 0, correct: 0, current: null };
+
+function renderWord() {
+  const question = $('#word-question');
+  const options = $('#word-options');
+  const status = $('#word-status');
+  if (!wordGame.playing) {
+    question.textContent = 'Press Start and finish the words!';
+    options.innerHTML = '';
+    status.textContent = `${WORD_BUILDER_ROUNDS} rounds · +2 coins for every right letter · finish all ${WORD_BUILDER_ROUNDS} for a +${WORD_BUILDER_BONUS_COINS} bonus!`;
+    $('#word-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = `Which letter is missing? ${wordGame.current.display}`;
+  options.innerHTML = '';
+  for (const letter of wordGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'word-btn';
+    btn.textContent = letter;
+    btn.setAttribute('aria-label', `Letter ${letter}`);
+    btn.addEventListener('click', () => pickWord(letter));
+    options.append(btn);
+  }
+  status.textContent = `Round ${wordGame.round} of ${WORD_BUILDER_ROUNDS} · ${wordGame.correct} right so far`;
+  $('#word-start').textContent = 'Playing…';
+}
+
+function pickWord(letter) {
+  if (!wordGame.playing || !wordGame.current) return;
+  const right = isWordBuilderPickCorrect(wordGame.current, letter);
+  awardWordBuilderPick(state, right);
+  if (right) wordGame.correct += 1;
+  save();
+  renderCoins();
+  if (wordGame.round >= WORD_BUILDER_ROUNDS) {
+    wordGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardWordBuilderGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderWord();
+    toast(`Word Builder done! ${wordGame.correct} of ${WORD_BUILDER_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  wordGame.round += 1;
+  wordGame.current = createWordBuilderRound();
+  renderWord();
+}
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -924,6 +999,17 @@ function init() {
     renderMath();
   });
   renderMath();
+
+  // Word Builder.
+  $('#word-start').addEventListener('click', () => {
+    if (wordGame.playing) return;
+    wordGame.playing = true;
+    wordGame.round = 1;
+    wordGame.correct = 0;
+    wordGame.current = createWordBuilderRound();
+    renderWord();
+  });
+  renderWord();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;

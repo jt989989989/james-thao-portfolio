@@ -31,6 +31,17 @@ export const COLOUR_ROUNDS = 10; // rounds in one Colour Match game
 export const QUICK_MATH_COINS = 2; // coins per correct Quick Math answer
 export const QUICK_MATH_BONUS_COINS = 10; // bonus for finishing all Quick Math rounds
 export const QUICK_MATH_ROUNDS = 10; // rounds in one Quick Math game
+export const WORD_BUILDER_COINS = 2; // coins per correct Word Builder letter
+export const WORD_BUILDER_BONUS_COINS = 10; // bonus for finishing all Word Builder rounds
+export const WORD_BUILDER_ROUNDS = 10; // rounds in one Word Builder game
+
+// Word Builder (v7): simple three-letter words a child under 12 can
+// sound out. One letter is blanked out and the child taps the missing
+// letter from four big letter buttons.
+export const WORD_BUILDER_WORDS = [
+  'CAT', 'DOG', 'SUN', 'PIG', 'BUS', 'EGG', 'ANT', 'BEE', 'FOX', 'HEN',
+  'COW', 'OWL', 'BAT', 'PEN', 'CUP', 'MAP', 'TOP', 'JAM', 'BED', 'RED',
+];
 
 // v4: weekly star reward — finish WEEKLY_QUEST_GOAL quests in one week
 // (Monday to Sunday) and claim WEEKLY_REWARD_COINS once that week.
@@ -129,6 +140,12 @@ export const SHOP = [
   { id: 'hat-sun', slot: 'hat', name: 'Sun Hat', value: 'sun', price: 35 },
   { id: 'outfit-rainbow', slot: 'outfit', name: 'Rainbow Hoodie', value: 'rainbow', price: 45 },
   { id: 'acc-wand', slot: 'accessory', name: 'Star Wand', value: 'wand', price: 40 },
+  // v7: a sunny skin, a hair bun, a flower crown, a sports jersey and a cosy scarf.
+  { id: 'skin-sunny', slot: 'skin', name: 'Sunny', value: '#f9d976', price: 15 },
+  { id: 'hair-bun', slot: 'hairStyle', name: 'Hair Bun', value: 'bun', price: 25 },
+  { id: 'hat-flower', slot: 'hat', name: 'Flower Crown', value: 'flower', price: 35 },
+  { id: 'outfit-sport', slot: 'outfit', name: 'Sports Jersey', value: 'sport', price: 40 },
+  { id: 'acc-scarf', slot: 'accessory', name: 'Cosy Scarf', value: 'scarf', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -156,7 +173,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 6,
+    version: 7,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -178,28 +195,29 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0 },
   };
 }
 
 // Fill in any stats keys an older save is missing (v1/v2 saves have no
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
-// stats); never wipes a count that is already there.
+// stats; v6 saves have no word stats); never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5 state up to v6 without losing coins, quests
+// Bring a saved v1/v2/v3/v4/v5/v6 state up to v7 without losing coins, quests
 // or avatar: adds the streak record, a category for any quest that lacks
 // one, the v3 colour-game stats, the v4 weekly record + memory-win count,
 // the v5 chibi outfit slots (old avatars keep their hair, hat and
-// accessory and get the free everyday outfit), and the v6 maths stats.
+// accessory and get the free everyday outfit), the v6 maths stats, and the
+// v7 word stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -228,7 +246,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 6;
+  state.version = 7;
   return state;
 }
 
@@ -326,6 +344,7 @@ export const ACHIEVEMENTS = [
   { id: 'memory-champ', title: 'Memory Champion', icon: '🧠', text: 'Win a game of Memory Match!', check: (s) => s.stats.memoryWins >= 1 },
   { id: 'colour-star', title: 'Colour Star', icon: '🎨', text: 'Get 10 Colour Match answers right!', check: (s) => s.stats.colourCorrect >= 10 },
   { id: 'math-whiz', title: 'Math Whiz', icon: '🔢', text: 'Get 10 Quick Math answers right!', check: (s) => s.stats.mathCorrect >= 10 },
+  { id: 'word-wizard', title: 'Word Wizard', icon: '📖', text: 'Get 10 Word Builder answers right!', check: (s) => s.stats.wordCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -364,6 +383,8 @@ export function weeklySummary(state, date = new Date()) {
     colourPlayed: state.stats.colourPlayed,
     mathCorrect: state.stats.mathCorrect,
     mathPlayed: state.stats.mathPlayed,
+    wordCorrect: state.stats.wordCorrect,
+    wordPlayed: state.stats.wordPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -625,4 +646,53 @@ export function awardQuickMathGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return QUICK_MATH_BONUS_COINS;
+}
+
+// ---------- v7: Word Builder ----------
+// One round: a simple three-letter word with one letter blanked out
+// (C_T), plus 4 big letter buttons to choose from (the missing letter
+// plus 3 other letters, shuffled). Words stay short so a child under 12
+// can sound them out.
+export function createWordBuilderRound(random = Math.random) {
+  const word = WORD_BUILDER_WORDS[Math.floor(random() * WORD_BUILDER_WORDS.length)];
+  const missingIndex = Math.floor(random() * word.length);
+  const answer = word[missingIndex];
+  const display = word.slice(0, missingIndex) + '_' + word.slice(missingIndex + 1);
+  // Distractors: other letters of the alphabet, never the answer twice,
+  // never repeated.
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((letter) => letter !== answer);
+  for (let i = letters.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [letters[i], letters[j]] = [letters[j], letters[i]];
+  }
+  const options = [answer, ...letters.slice(0, 3)];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { word, missingIndex, answer, display, options };
+}
+
+export function isWordBuilderPickCorrect(round, letter) {
+  return !!round && typeof round.answer === 'string' && letter === round.answer;
+}
+
+// A correct letter earns WORD_BUILDER_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardWordBuilderPick(state, correct) {
+  ensureStats(state);
+  state.stats.wordPlayed += 1;
+  if (!correct) return 0;
+  state.stats.wordCorrect += 1;
+  state.coins += WORD_BUILDER_COINS;
+  return WORD_BUILDER_COINS;
+}
+
+// Finishing all WORD_BUILDER_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardWordBuilderGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += WORD_BUILDER_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return WORD_BUILDER_BONUS_COINS;
 }

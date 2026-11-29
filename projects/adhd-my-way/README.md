@@ -15,7 +15,8 @@ coins, a customisable avatar, and mini games to keep it fun.
 > achievements + summary screen (done, 22 Nov 2026) · v5 anime-style chibi
 > avatar (done, 24 Nov 2026) · v5.1 proper anime face (done, 24 Nov 2026) ·
 > v6 Quick Math mini game + 5 more avatar items + Math Whiz badge (done,
-> 26 Nov 2026).
+> 26 Nov 2026) · v7 Word Builder mini game + 5 more avatar items + Word
+> Wizard badge (done, 29 Nov 2026).
 >
 > **Update (8 Nov 2026)** — phone-friendly layout (the app now sits in a
 > centred phone-width column on wide screens, with bigger tap targets) and
@@ -80,6 +81,17 @@ coins, a customisable avatar, and mini games to keep it fun.
 > a Sun Hat, a Rainbow Hoodie, a Star Wand and a Rosy skin — the shop now
 > has 54 items. Saved v1–v5 data carries over — coins, quests, avatar
 > choices and streaks are kept, and the maths stats start at zero.
+>
+> **Update — v7 (29 Nov 2026, Day 10 of the restarted challenge)** — a fifth
+> mini game, **Word Builder**: sound out a simple three-letter word with one
+> letter missing (C_T), then tap the missing letter out of 4 big letter
+> buttons — 10 rounds, **+2 coins** per right letter and a **+10 coin**
+> bonus for finishing. A new **Word Wizard** badge joins the wall (get 10
+> Word Builder answers right), so there are now 12 badges, and the summary
+> screen shows the Word Builder score too. Five more shop items: a Hair Bun,
+> a Flower Crown, a Sports Jersey, a Cosy Scarf and a Sunny skin — the shop
+> now has 59 items. Saved v1–v6 data carries over — coins, quests, avatar
+> choices and streaks are kept, and the word stats start at zero.
 
 ## What it does
 
@@ -97,12 +109,13 @@ coins, a customisable avatar, and mini games to keep it fun.
 - **Avatar shop** — coins buy avatar customisations for my anime-style
   chibi: skin colours, hair styles and colours (including Twin Tails, a Bob
   Cut and Messy Anime hair, plus Braids), hats (cap, beanie, party hat, wizard hat, gold
-  crown, a Sun Hat), outfits (Hero Suit, Star Dress, Explorer Jacket, Cosy Pajamas,
-  a Rainbow Hoodie),
+  crown, a Sun Hat, a Flower Crown), outfits (Hero Suit, Star Dress, Explorer Jacket, Cosy Pajamas,
+  a Rainbow Hoodie, a Sports Jersey),
   pants (Jeans, Shorts, Twirl Skirt, Star Leggings), shoes (Sneakers,
   Adventure Boots, Sunny Sandals, Hero Boots), armor worn over the outfit
   (Knight, Star and Dragon Armor) and accessories (star badge, heart badge,
-  glasses, sunglasses, headphones, a cute bow, a hero cape and a star wand). The chibi
+  glasses, sunglasses, headphones, a cute bow, a hero cape, a star wand and a
+  cosy scarf). The chibi
   is drawn from plain shapes and colours.
 - **Mini games** (all earn coins):
   - **Memory Match** — flip cards, find all 6 shape pairs, win **20 coins**.
@@ -112,15 +125,19 @@ coins, a customisable avatar, and mini games to keep it fun.
     10 rounds, **+2 coins** per right tap and a **+10 coin** bonus for finishing.
   - **Quick Math** — solve a small sum, then tap the right answer out of 4.
     10 rounds, **+2 coins** per right answer and a **+10 coin** bonus for finishing.
+  - **Word Builder** — sound out a simple three-letter word with one letter
+    missing, then tap the missing letter out of 4. 10 rounds, **+2 coins**
+    per right letter and a **+10 coin** bonus for finishing.
 - **Weekly star reward** — finish 10 quests in one week (Monday to Sunday)
   and claim **50 bonus coins** from the My Stars tab. The reward can only be
   claimed once per week, and a new week starts fresh.
-- **Achievements** — 11 badges to earn by playing: finishing quests, keeping
-  streaks, winning games, tapping stars, focusing, solving sums, and buying a shop item.
+- **Achievements** — 12 badges to earn by playing: finishing quests, keeping
+  streaks, winning games, tapping stars, focusing, solving sums, spelling words,
+  and buying a shop item.
   A toast celebrates each new badge the moment it is earned.
 - **Summary screen** — the My Stars tab shows everything done so far: quests
   finished, games won, stars tapped, focus sessions, Colour Match score, Quick Math
-  score, best
+  score, Word Builder score, best
   streak, and this week's totals.
 - **Everything persists on the device** via `localStorage` — coins, quests,
   avatar and shop purchases survive closing the app.
@@ -165,12 +182,14 @@ open www/index.html
 
 ```bash
 npm test
-# 46 tests: task coins, daily reset, shop purchases, memory deck, rewards,
-# quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5 save
+# 54 tests: task coins, daily reset, shop purchases, memory deck, rewards,
+# quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5/v6 save
 # migration, colour-match rounds and rewards, v3 shop items, weekly reward
 # (goal, claim-once, week rollover), achievements, summary screen, v5 chibi
 # avatar (new slots, shop catalogue, buy/equip, v4/v1 migration), v6 quick
-# math rounds and rewards, v6 shop items, v5 save migration, math whiz badge
+# math rounds and rewards, v6 shop items, v5 save migration, math whiz badge,
+# v7 word builder rounds and rewards, v7 shop items, v6 save migration, word
+# wizard badge
 ```
 
 ## Project structure

@@ -17,6 +17,10 @@ import {
   TIMER_BONUS_COINS,
   WEEKLY_QUEST_GOAL,
   WEEKLY_REWARD_COINS,
+  WORD_BUILDER_BONUS_COINS,
+  WORD_BUILDER_COINS,
+  WORD_BUILDER_ROUNDS,
+  WORD_BUILDER_WORDS,
   addTask,
   applyDailyReset,
   awardColourGameWin,
@@ -26,16 +30,20 @@ import {
   awardQuickMathPick,
   awardStarTaps,
   awardTimerFinish,
+  awardWordBuilderGameWin,
+  awardWordBuilderPick,
   buyOrEquip,
   claimWeeklyReward,
   createColourRound,
   createDefaultState,
   createMemoryDeck,
   createQuickMathRound,
+  createWordBuilderRound,
   finishFocusSession,
   isColourPickCorrect,
   isMemoryMatch,
   isQuickMathPickCorrect,
+  isWordBuilderPickCorrect,
   migrateState,
   needsDailyReset,
   recordActivity,
@@ -234,7 +242,7 @@ test('v2: migrating a v1 save keeps coins and adds streak + categories', () => {
     stats: { tasksDone: 3, gamesWon: 0, starsTapped: 0, timersFinished: 1 },
   };
   const s = migrateState(v1);
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.coins, 45);
   assert.equal(s.streak.count, 0);
   assert.equal(s.streak.best, 0);
@@ -249,11 +257,13 @@ test('v2: migrating a v1 save keeps coins and adds streak + categories', () => {
   assert.equal(s.tasks[1].done, true);
 });
 
-test('v6: default state is version 6 with weekly record and memory stats at zero', () => {
+test('v7: default state is version 7 with weekly record and memory stats at zero', () => {
   const s = createDefaultState(new Date('2026-11-22T10:00:00'));
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.stats.colourPlayed, 0);
   assert.equal(s.stats.colourCorrect, 0);
+  assert.equal(s.stats.wordPlayed, 0);
+  assert.equal(s.stats.wordCorrect, 0);
   assert.equal(s.stats.memoryWins, 0);
   assert.equal(s.weekly.weekStart, '2026-11-16'); // Sun 22 Nov 2026 belongs to the week of Mon 16 Nov
   assert.equal(s.weekly.quests, 0);
@@ -316,7 +326,7 @@ test('v3: finishing a colour game pays the bonus and counts a game won', () => {
 
 test('v3: shop has the new avatar items at the right prices', () => {
   const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
-  assert.equal(SHOP.length, 54); // 27 through v3 + 22 chibi items in v5 + 5 in v6
+  assert.equal(SHOP.length, 59); // 27 through v3 + 22 chibi items in v5 + 5 in v6 + 5 in v7
   assert.equal(byId['skin-5'].value, '#e8b06a');
   assert.equal(byId['hair-ponytail'].slot, 'hairStyle');
   assert.equal(byId['hair-ponytail'].price, 25);
@@ -354,7 +364,7 @@ test('v3: migrating a v2 save keeps coins and streak and adds colour stats', () 
     stats: { tasksDone: 4, gamesWon: 1, starsTapped: 12, timersFinished: 2 },
   };
   const s = migrateState(v2);
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.coins, 60);
   assert.equal(s.streak.count, 3);
   assert.equal(s.streak.best, 5);
@@ -441,7 +451,7 @@ test('v4: game wins and focus sessions count toward the weekly record', () => {
 
 test('v4: achievements unlock from what the child already did', () => {
   const s = createDefaultState(new Date('2026-11-22T10:00:00'));
-  assert.equal(ACHIEVEMENTS.length, 11);
+  assert.equal(ACHIEVEMENTS.length, 12);
   assert.deepEqual(unlockedAchievements(s), []);
   toggleTask(s, 't1', new Date('2026-11-22T10:00:00'));
   assert.ok(unlockedAchievements(s).includes('first-quest'));
@@ -472,7 +482,10 @@ test('v4: achievements unlock from what the child already did', () => {
   assert.ok(!unlockedAchievements(s).includes('math-whiz'));
   s.stats.mathCorrect = 10;
   assert.ok(unlockedAchievements(s).includes('math-whiz'));
-  assert.equal(unlockedAchievements(s).length, 11);
+  assert.ok(!unlockedAchievements(s).includes('word-wizard'));
+  s.stats.wordCorrect = 10;
+  assert.ok(unlockedAchievements(s).includes('word-wizard'));
+  assert.equal(unlockedAchievements(s).length, 12);
 });
 
 test('v4: achievement ids are unique', () => {
@@ -496,7 +509,7 @@ test('v4: summary screen numbers match the state', () => {
   assert.equal(summary.weeklyQuests, 1);
   assert.equal(summary.weeklyGames, 1);
   assert.equal(summary.badgesUnlocked, 2); // first-quest + memory-champ
-  assert.equal(summary.badgesTotal, 11);
+  assert.equal(summary.badgesTotal, 12);
 });
 
 test('v4: migrating a v3 save keeps coins and streak and adds the weekly record', () => {
@@ -511,7 +524,7 @@ test('v4: migrating a v3 save keeps coins and streak and adds the weekly record'
     stats: { tasksDone: 6, gamesWon: 2, starsTapped: 20, timersFinished: 1, colourPlayed: 10, colourCorrect: 7 },
   };
   const s = migrateState(v3);
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.coins, 80);
   assert.equal(s.streak.count, 2);
   assert.equal(s.streak.best, 4);
@@ -526,7 +539,7 @@ test('v4: migrating a v3 save keeps coins and streak and adds the weekly record'
 
 test('v6: default avatar is a chibi with the free everyday outfit', () => {
   const s = createDefaultState(new Date('2026-11-24T10:00:00'));
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.avatar.outfit, 'casual');
   assert.equal(s.avatar.pants, 'jeans');
   assert.equal(s.avatar.shoes, 'sneakers');
@@ -622,7 +635,7 @@ test('v5: migrating a v4 save keeps the old avatar and adds the free chibi outfi
     weekly: { weekStart: '2026-11-23', quests: 3, games: 1, focus: 0, claimed: false },
   };
   const s = migrateState(v4);
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.coins, 90);
   // Old avatar choices are untouched.
   assert.equal(s.avatar.skin, '#8d5524');
@@ -650,7 +663,7 @@ test('v5: migrating a v1 save gets the chibi defaults too', () => {
     stats: { tasksDone: 1, gamesWon: 0, starsTapped: 0, timersFinished: 0 },
   };
   const s = migrateState(v1);
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.avatar.hairStyle, 'curly');
   assert.equal(s.avatar.hat, 'cap');
   assert.equal(s.avatar.outfit, 'casual');
@@ -729,7 +742,7 @@ test('v6: finishing a quick math game pays the bonus and counts a game won', () 
 
 test('v6: shop has the new avatar items at the right prices', () => {
   const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
-  assert.equal(SHOP.length, 54); // 49 through v5 + 5 in v6
+  assert.equal(SHOP.length, 59); // 49 through v5 + 5 in v6 + 5 in v7
   assert.equal(byId['skin-rose'].slot, 'skin');
   assert.equal(byId['skin-rose'].value, '#f2a594');
   assert.equal(byId['skin-rose'].price, 15);
@@ -767,7 +780,7 @@ test('v6: buying and wearing the new avatar items', () => {
   assert.equal(s.avatar.hairStyle, 'braids');
 });
 
-test('v6: migrating a v5 save keeps coins and avatar and adds the maths stats', () => {
+test('v7: migrating a v5 save keeps coins and avatar and adds the maths and word stats', () => {
   const v5 = {
     version: 5,
     coins: 120,
@@ -780,23 +793,26 @@ test('v6: migrating a v5 save keeps coins and avatar and adds the maths stats', 
     weekly: { weekStart: '2026-11-23', quests: 3, games: 1, focus: 0, claimed: false },
   };
   const s = migrateState(v5);
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.coins, 120);
   assert.equal(s.avatar.hairStyle, 'twin-tails');
   assert.equal(s.avatar.outfit, 'star-dress');
   assert.equal(s.avatar.accessory, 'cape');
   assert.equal(s.stats.mathPlayed, 0);
   assert.equal(s.stats.mathCorrect, 0);
+  assert.equal(s.stats.wordPlayed, 0);
+  assert.equal(s.stats.wordCorrect, 0);
   assert.equal(s.stats.colourCorrect, 8);
   assert.equal(s.streak.count, 2);
-  // The old save already earned badges from what it did — but not Math Whiz yet.
+  // The old save already earned badges from what it did — but not Math Whiz or Word Wizard yet.
   assert.ok(unlockedAchievements(s).includes('first-quest'));
   assert.ok(!unlockedAchievements(s).includes('math-whiz'));
+  assert.ok(!unlockedAchievements(s).includes('word-wizard'));
 });
 
 test('v6: math whiz badge unlocks at 10 right answers', () => {
   const s = createDefaultState();
-  assert.equal(ACHIEVEMENTS.length, 11);
+  assert.equal(ACHIEVEMENTS.length, 12);
   assert.ok(!unlockedAchievements(s).includes('math-whiz'));
   s.stats.mathCorrect = 9;
   assert.ok(!unlockedAchievements(s).includes('math-whiz'));
@@ -804,5 +820,142 @@ test('v6: math whiz badge unlocks at 10 right answers', () => {
   assert.ok(unlockedAchievements(s).includes('math-whiz'));
   const summary = weeklySummary(s);
   assert.equal(summary.mathCorrect, 10);
-  assert.equal(summary.badgesTotal, 11);
+  assert.equal(summary.badgesTotal, 12);
+});
+
+test('v7: word builder round blanks one letter and offers 4 distinct letters', () => {
+  for (let i = 0; i < 50; i += 1) {
+    const round = createWordBuilderRound();
+    assert.ok(WORD_BUILDER_WORDS.includes(round.word), 'word must come from the word list');
+    assert.equal(round.word.length, 3);
+    assert.equal(round.answer, round.word[round.missingIndex]);
+    assert.equal(round.display.length, 3);
+    assert.equal(round.display[round.missingIndex], '_');
+    assert.equal(round.display.replace('_', round.answer), round.word);
+    assert.equal(round.options.length, 4);
+    assert.equal(new Set(round.options).size, 4, 'options must be distinct letters');
+    assert.ok(round.options.includes(round.answer), 'options must include the missing letter');
+  }
+});
+
+test('v7: word builder round is deterministic with a seeded random', () => {
+  const seeded = (seed) => {
+    let value = seed;
+    return () => {
+      value = (value * 1103515245 + 12345) % 2147483648;
+      return value / 2147483648;
+    };
+  };
+  const a = createWordBuilderRound(seeded(42));
+  const b = createWordBuilderRound(seeded(42));
+  assert.equal(a.word, b.word);
+  assert.equal(a.display, b.display);
+  assert.deepEqual(a.options, b.options);
+  const c = createWordBuilderRound(seeded(7));
+  assert.ok(c.word !== a.word || c.display !== a.display || JSON.stringify(c.options) !== JSON.stringify(a.options));
+});
+
+test('v7: word builder picks pay 2 coins when right, 0 when wrong, and count stats', () => {
+  const s = createDefaultState();
+  const round = { word: 'CAT', missingIndex: 1, answer: 'A', display: 'C_T', options: ['A', 'B', 'C', 'D'] };
+  assert.equal(isWordBuilderPickCorrect(round, 'A'), true);
+  assert.equal(isWordBuilderPickCorrect(round, 'B'), false);
+  assert.equal(isWordBuilderPickCorrect(null, 'A'), false);
+  assert.equal(awardWordBuilderPick(s, true), WORD_BUILDER_COINS);
+  assert.equal(s.coins, WORD_BUILDER_COINS);
+  assert.equal(s.stats.wordCorrect, 1);
+  assert.equal(s.stats.wordPlayed, 1);
+  assert.equal(awardWordBuilderPick(s, false), 0);
+  assert.equal(s.coins, WORD_BUILDER_COINS);
+  assert.equal(s.stats.wordCorrect, 1);
+  assert.equal(s.stats.wordPlayed, 2);
+});
+
+test('v7: finishing a word builder game pays the bonus and counts a game won', () => {
+  const s = createDefaultState(new Date('2026-11-29T10:00:00'));
+  assert.equal(WORD_BUILDER_ROUNDS, 10);
+  assert.equal(awardWordBuilderGameWin(s, new Date('2026-11-29T10:00:00')), WORD_BUILDER_BONUS_COINS);
+  assert.equal(s.coins, WORD_BUILDER_BONUS_COINS);
+  assert.equal(s.stats.gamesWon, 1);
+  assert.equal(weeklyRewardStatus(s, new Date('2026-11-29T10:00:00')).games, 1);
+});
+
+test('v7: shop has the new avatar items at the right prices', () => {
+  const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
+  assert.equal(SHOP.length, 59); // 54 through v6 + 5 in v7
+  assert.equal(byId['skin-sunny'].slot, 'skin');
+  assert.equal(byId['skin-sunny'].value, '#f9d976');
+  assert.equal(byId['skin-sunny'].price, 15);
+  assert.equal(byId['hair-bun'].slot, 'hairStyle');
+  assert.equal(byId['hair-bun'].value, 'bun');
+  assert.equal(byId['hair-bun'].price, 25);
+  assert.equal(byId['hat-flower'].slot, 'hat');
+  assert.equal(byId['hat-flower'].price, 35);
+  assert.equal(byId['outfit-sport'].slot, 'outfit');
+  assert.equal(byId['outfit-sport'].price, 40);
+  assert.equal(byId['acc-scarf'].slot, 'accessory');
+  assert.equal(byId['acc-scarf'].price, 30);
+});
+
+test('v7: buying and wearing the new avatar items', () => {
+  const s = createDefaultState();
+  s.coins = 200;
+  const bun = buyOrEquip(s, 'hair-bun');
+  assert.equal(bun.action, 'bought');
+  assert.equal(s.avatar.hairStyle, 'bun');
+  const jersey = buyOrEquip(s, 'outfit-sport');
+  assert.equal(jersey.action, 'bought');
+  assert.equal(s.avatar.outfit, 'sport');
+  const crown = buyOrEquip(s, 'hat-flower');
+  assert.equal(crown.action, 'bought');
+  assert.equal(s.avatar.hat, 'flower');
+  const scarf = buyOrEquip(s, 'acc-scarf');
+  assert.equal(scarf.action, 'bought');
+  assert.equal(s.avatar.accessory, 'scarf');
+  const skin = buyOrEquip(s, 'skin-sunny');
+  assert.equal(skin.action, 'bought');
+  assert.equal(s.avatar.skin, '#f9d976');
+  assert.equal(s.coins, 200 - 25 - 40 - 35 - 30 - 15);
+  // The new hair choice survives the outfit and hat changes.
+  assert.equal(s.avatar.hairStyle, 'bun');
+});
+
+test('v7: migrating a v6 save keeps coins and avatar and adds the word stats', () => {
+  const v6 = {
+    version: 6,
+    coins: 150,
+    date: '2026-11-28',
+    tasks: [{ id: 't1', title: 'Brush my teeth', category: 'morning', coins: 10, custom: false, done: true }],
+    avatar: { skin: '#f2a594', hairStyle: 'braids', hairColor: '#5b3a1e', hat: 'sun', accessory: 'wand', outfit: 'rainbow', pants: 'jeans', shoes: 'sneakers', armor: 'none' },
+    owned: ['skin-1', 'skin-rose', 'hair-braids', 'hat-sun', 'outfit-rainbow', 'acc-wand'],
+    streak: { count: 4, best: 6, lastActiveDate: '2026-11-28' },
+    stats: { tasksDone: 12, gamesWon: 3, memoryWins: 1, starsTapped: 40, timersFinished: 3, colourPlayed: 12, colourCorrect: 10, mathPlayed: 10, mathCorrect: 9 },
+    weekly: { weekStart: '2026-11-23', quests: 5, games: 2, focus: 1, claimed: false },
+  };
+  const s = migrateState(v6);
+  assert.equal(s.version, 7);
+  assert.equal(s.coins, 150);
+  assert.equal(s.avatar.hairStyle, 'braids');
+  assert.equal(s.avatar.outfit, 'rainbow');
+  assert.equal(s.avatar.accessory, 'wand');
+  assert.equal(s.stats.wordPlayed, 0);
+  assert.equal(s.stats.wordCorrect, 0);
+  assert.equal(s.stats.mathCorrect, 9);
+  assert.equal(s.streak.count, 4);
+  // The old save already earned badges from what it did — but not Word Wizard yet.
+  assert.ok(unlockedAchievements(s).includes('colour-star'));
+  assert.ok(!unlockedAchievements(s).includes('word-wizard'));
+});
+
+test('v7: word wizard badge unlocks at 10 right answers', () => {
+  const s = createDefaultState();
+  assert.equal(ACHIEVEMENTS.length, 12);
+  assert.ok(!unlockedAchievements(s).includes('word-wizard'));
+  s.stats.wordCorrect = 9;
+  assert.ok(!unlockedAchievements(s).includes('word-wizard'));
+  s.stats.wordCorrect = 10;
+  assert.ok(unlockedAchievements(s).includes('word-wizard'));
+  const summary = weeklySummary(s);
+  assert.equal(summary.wordCorrect, 10);
+  assert.equal(summary.badgesTotal, 12);
 });
