@@ -114,6 +114,14 @@ button{font-family:inherit;cursor:pointer}
 .emptylog{color:var(--muted);font-size:14px}
 .ending{text-align:center;padding:10px 0}
 .ending .crown{font-family:"Oswald";font-size:clamp(28px,4vw,40px);line-height:1.05;margin:8px 0}
+.newending{margin:12px auto 0;max-width:560px;background:rgba(234,88,12,.14);border:2px solid var(--amber2);border-radius:12px;padding:10px 14px;font-family:"Oswald";font-size:17px;letter-spacing:.03em}
+.newending.old{background:var(--panel2);border-color:var(--line);color:var(--muted)}
+.gallery{margin-top:16px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.gallery>b{font-family:"Oswald";letter-spacing:.05em;font-size:15px}
+.g-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:9px}
+.g-end{font-size:13.5px;color:var(--muted)}
+.g-end.got{color:var(--ink)}
+.g-note{font-size:12.5px;color:var(--muted);margin:9px 0 0}
 .scorebig{font-family:"Oswald";font-size:64px;color:var(--amber2);line-height:1}
 .howto{font-size:14px;line-height:1.55;color:var(--muted)}
 .howto li{margin-bottom:6px}
@@ -345,7 +353,7 @@ var QSEASON=["Jan – Mar · Cold & broke","Apr – Jun · False hope","Jul – 
 function fresh(){
   return {age:18, q:1, hap:55, money:1200, stress:20, credit:620, health:92,
     status:"Single & free", job:"No job yet", salary:0, partner:"—", side:"None. Angel.",
-    kids:0, divorces:0, path:"Unwritten", married:false, gf:0, sideGf:0,
+    kids:0, divorces:0, path:"Unwritten", pathKey:null, married:false, gf:0, sideGf:0,
     alimonyQ:0, childSupportQ:0, degree:false, sugar:false, stepdad:false, overseas:false,
     military:false, deployed:false, depQ:0, lonely:0, herWorks:false,
     dCollege:0, dCredit:0, dMort:0, dCar:0, home:"Renting", rentQ:1950, boardPos:0,
@@ -379,6 +387,7 @@ function partnered(){ return S.married || S.gf>0; }
 function render(){
   if(S.married && !S.flags.marCounted){ S.marriages++; S.flags.marCounted=true; }
   if(!S.married) S.flags.marCounted=false;
+  if(S.married && (S.pathKey==="divorced" || S.pathKey==="bachelor")){ S.pathKey = S.kids>0 ? "family" : null; S.path = S.kids>0 ? "Family Man" : "Remarried"; }
   if(S.money>S.peak) S.peak=S.money;
   document.getElementById("sHap").textContent=S.hap;
   var hEl=document.getElementById("sHealth"); if(hEl){ hEl.textContent=S.health; document.getElementById("mHealth").style.width=S.health+"%"; }
@@ -430,7 +439,7 @@ function qLabel(){ return "AGE "+S.age+" · "+QNAMES[S.q-1]; }
 function logIt(title,why){ S.log.push({age:qLabel(),title:title,why:why}); }
 function queue(evObj){ S.pending=evObj; }
 function breakUp(whyText){
-  if(S.married){ S.married=false; S.divorces++; S.alimonyQ=Math.max(S.alimonyQ, 1400); }
+  if(S.married){ S.married=false; S.divorces++; S.alimonyQ=Math.max(S.alimonyQ, 1400); if(S.pathKey==="family"){ S.pathKey=null; S.path="Divorced"; } queue(DIVORCE_FORK); }
   S.gf=0; S.partner="—"; S.status="Single (fresh wreckage)"; S.lonely=0;
   if(S.kids>0 && S.divorces>0){ S.childSupportQ=Math.min(2700, Math.max(S.childSupportQ, 900*S.kids)); }
 }
@@ -557,13 +566,13 @@ var MILESTONES = {
      ch("🏢 Start the business","The idea you've described at every BBQ for six years. It's time or it's never.",{hap:6,money:-6000,stress:14},"Terrifying. Alive. Your boss becomes you, and he's a jerk about PTO.",function(){S.job="Business owner";S.salary=38000;S.flags.biz=true;}),
      ch("🏋️ Fix the body before it files charges","Doctor, gym, sleep — the boring trilogy that works.",{hap:9,money:-900,stress:-6},"Three months later stairs fear YOU. Witchcraft, apparently.",null),
      ch("🎣 Coast & protect the weekends","No promotion chase. Fish don't care about your title.",{hap:8,money:0,stress:-9},"Lower ceiling, higher sky. The boys approve of this economy.",null),
-     ch("👶 Go all-in on family","Kids (or more kids), minivan energy, calendar Tetris.",{hap:7,money:-2600,stress:10},"Chaos, crumbs, and a love so big it's honestly inconvenient.",function(){if(partnered()){S.kids+=1;} S.status=partnered()?"Family man":"Family-minded";}) ]),
+     ch("👶 Go all-in on family","Kids (or more kids), minivan energy, calendar Tetris.",{hap:7,money:-2600,stress:10},"Chaos, crumbs, and a love so big it's honestly inconvenient.",function(){if(partnered()){S.kids+=1;S.pathKey="family";S.path="Family Man";} S.status=partnered()?"Family man":"Family-minded";}) ]),
  40: ev("Milestone · Age 40","mile","🎂 40: Midlife Crisis Menu","Your back hurts for no reason. You've said 'they don't make them like they used to' unironically. The crisis catalog just arrived — pick one:","Every man buys one of these. The honest ones admit it.",
    [ ch("🏎️ Buy the sports car","Two seats, zero practicality, 100% therapy. The dealership decides your fate in 11 minutes.",{hap:13,money:-11000,stress:-4,credit:-15},"Every drive feels like 25 again — unless your credit got you laughed off the lot, in which case the crisis is a magazine now.",function(){if(S.credit<600){S.money+=11000;S.hap=clamp(S.hap-22,0,100);S.stress=clamp(S.stress+10,0,100);}}),
      ch("💃 Start a secret second life","A 'gym membership' you never use and a phone with a second passcode.",{hap:8,money:-1200,stress:16},"Thrilling. Terrifying. One forgotten birthday text from total collapse.",function(){S.sideGf=1;S.side="Girlfriend #2 (secret)";}),
      ch("🏋️ Get shredded instead","The crisis, but with protein.",{hap:10,money:-700,stress:-5},"Six months later you're unbearable at parties, but your blood pressure is a love letter.",null),
      ch("🏍️ Motorcycle you can't really ride","A helmet, a leather jacket, and a YouTube history of 'beginner mistakes.'",{hap:11,money:-6500,stress:2},"You ride at 45mph like a cautious king. The neighbors hear you coming from space.",null),
-     ch("👨‍👧 Double down on family / the boys","No crisis. More hunting trips, more being present.",{hap:9,money:-800,stress:-7},"Radical move: enjoying your actual life. The boys approve.",null) ]),
+     ch("👨‍👧 Double down on family / the boys","No crisis. More hunting trips, more being present.",{hap:9,money:-800,stress:-7},"Radical move: enjoying your actual life. The boys approve.",function(){if(S.married&&S.kids>0){S.pathKey="family";S.path="Family Man";}}) ]),
  45: ev("Milestone · Age 45","mile","🎂 45: The Sandwich Years","Your parents are aging, your kids (if any) are teenagers, and your career has a visible ceiling with your name on it. Everyone needs something from you, simultaneously, at full volume.","You are the filling in a stress sandwich.",
    [ ch("🧓 Move a parent in / fund their care","The right thing. The expensive, exhausting right thing.",{hap:2,money:-3800,stress:13},"Love, logistics, and a ramp-installation quote that made you sit down.",null),
      ch("🔁 Reinvent the career","New industry, consulting, or the trade you actually like.",{hap:5,money:-1500,stress:9},"Scary at 45. Scarier at 46. You jump.",function(){S.salary+=6000;S.job="Second-act career";}),
@@ -586,11 +595,11 @@ var MILESTONES = {
 function milestone50(){
   if(!partnered()){
     return ev("Milestone · Age 50","mile","🎂 50: No Wife. No Girlfriend. One Offer.","You're 50, single, and your back has a favorite chair. The universe slides one final card across the table: the Sugar Daddy path.","No judgment. Okay, a little judgment. From everyone. Forever.",
-     [ ch("🍬 Become a Sugar Daddy","She calls you 'generous.' You call it mentorship. Everyone else calls it Tuesday.",{hap:13,money:-5000,stress:6},"Dinner dates, allowances, brunch appearances as the 'older friend.' Happy, and everyone knows why.",function(){S.sugar=true;S.path="Sugar Daddy";S.partner="Arrangement(s)";S.status="Sugar Daddy";}),
+     [ ch("🍬 Become a Sugar Daddy","She calls you 'generous.' You call it mentorship. Everyone else calls it Tuesday.",{hap:13,money:-5000,stress:6},"Dinner dates, allowances, brunch appearances as the 'older friend.' Happy, and everyone knows why.",function(){S.sugar=true;S.pathKey="sugar";S.path="Sugar Daddy";S.partner="Arrangement(s)";S.status="Sugar Daddy";}),
        ch("💘 Try real love, one last time","Swipe bravely. Date honestly. Risk it.",{hap:8,money:-1000,stress:5},"It might actually work. Stranger things have happened — like your entire life so far.",function(){S.gf=1;S.partner="Girlfriend (age-appropriate!)";S.status="Taken";S.herWorks=true;}),
-       ch("🐺 Bachelor forever, proudly","Die on this hill, remote in hand, dog at your feet.",{hap:7,money:1500,stress:-10},"No compromises were made. None were needed. A monument to peace.",function(){S.path="Eternal Bachelor";S.status="Single by choice";}),
+       ch("🐺 Bachelor forever, proudly","Die on this hill, remote in hand, dog at your feet.",{hap:7,money:1500,stress:-10},"No compromises were made. None were needed. A monument to peace.",function(){S.pathKey="bachelor";S.path="Eternal Bachelor";S.status="Single by choice";}),
        ch("🧢 Date a single grandma (respectfully)","She has grandkids, a casserole game from another dimension, and zero games left to play.",{hap:10,money:-800,stress:2},"Two grown adults skipping the nonsense. The casserole alone is worth it.",function(){S.gf=1;S.partner="Girlfriend (seasoned)";S.status="Taken";}),
-       ch("✈️ Retire overseas, cheap & free","A beach, a pension that goes 3x further, and neighbors who think you're mysterious.",{hap:11,money:2000,stress:-8},"Sun, cheap living, main-character energy in a town that can't pronounce your name.",function(){S.path="Expat";S.status="Single, abroad";}) ]);
+       ch("✈️ Retire overseas, cheap & free","A beach, a pension that goes 3x further, and neighbors who think you're mysterious.",{hap:11,money:2000,stress:-8},"Sun, cheap living, main-character energy in a town that can't pronounce your name.",function(){S.pathKey="expat";S.path="Expat";S.status="Single, abroad";}) ]);
   }
   return ev("Milestone · Age 50","mile","🎂 50: The Marriage Summit","Fifty, partnered, and still standing — statistically impressive. The relationship needs a decision before the home stretch:","Half a century in. No pressure.",
    [ ch("💍 Renew the vows / go big","A real trip, a real effort, no phones. Romance like the old days.",{hap:11,money:-3500,stress:-5},"Turns out she still likes you. The trip becomes the story you both tell.",null),
@@ -980,6 +989,13 @@ var CHAIN_COURT = ev("Chain Reaction","chain","⚖️ Divorce Court Season","Med
    ch("✌️ Split it clean & fast","Half, signatures, done. Speed over spite.",{hap:-2,money:-1400,stress:7},"The fastest divorce in county history. The judge almost smiles.",null),
    ch("🍺 Boys' trip before the final hearing","One last weekend as a married man, technically.",{hap:7,money:-600,stress:-3},"The boys toast 'to freedom' so loud the lake files a complaint.",null),
    ch("💸 It costs more than the wedding","Final invoice era. Frame it. It's art now.",{hap:-5,money:-3200,stress:12},"Cheaper weddings from now on. If there's a now-on. TBD.",null) ], function(){return S.divorces>0;});
+/* v3 — the divorce fork: a marriage ending locks in your next branch */
+var DIVORCE_FORK = ev("Branching Path","choice","💔 Life After Divorce: Pick Your Next Path","The papers are signed. The house is quiet in a way that echoes. This is a fork in the road, not a dead end — unless you choose the dead end, which is also an option. Your path from here decides your ending.","Every divorce is a character-select screen. Choose the next build.",
+ [ ch("💔 Rebuild alone — the Divorced path","No dating, no drama. Gym, work, and a life that is finally yours again.",{hap:-2,money:-500,stress:8},"Single on purpose now. The ex gets the alimony; you get the remote, the quiet, and the whole bed.",function(){S.pathKey="divorced";S.path="Divorced & rebuilding";S.status="Single (rebuilding)";}),
+   ch("💍 Jump back into dating","New wife, new rules — eventually. First, the apps.",{hap:4,money:-800,stress:5},"Back in the dating pool with a divorce under your belt and a prenup in your pocket this time.",function(){S.pathKey=null;S.status="Single (shopping)";}),
+   ch("🎣 Vanish into the boys' weekends","The lake doesn't ask questions. The boys don't either. They just hand you a rod.",{hap:8,money:-400,stress:-6},"Three weekends a month with the boys. Your happiness recovers faster than your credit.",function(){S.boysTrips++;}),
+   ch("💼 Monk mode: work, gym, silence","No romance. Just iron, overtime, and a savings account with trust issues.",{hap:2,money:300,stress:-4},"Boring quarters, beautiful bank statements. The boys call it 'the cave era.'",function(){S.salary+=3000;}),
+   ch("🍺 Feel sorry for yourself, properly","One legendary bender, then you get up. The getting up is the whole game.",{hap:-6,money:-600,stress:6},"You mourn it like a man: loudly, briefly, then back on your feet.",null) ], function(){return S.divorces>0;});
 var JOB_HUNT = ev("Choice Card","choice","🧭 Job Hunt Season","No salary. The unemployment checks and odd jobs cover just enough to watch the balance bleed slowly. The hunt is the job now.","Every man hits this quarter. The exit is a choice.",
  [ ch("📦 Take the warehouse job today","Not glamorous. Glorious benefits. Starts Monday.",{hap:-2,money:300,stress:4},"Employed by Monday. The forklift respects you.",function(){S.salary=31000;S.job="Warehouse lead";}),
    ch("🚗 Gig-grind: delivery & rideshare","Your car becomes the office, the boss, and the expense report.",{hap:0,money:200,stress:7},"Flexible, grinding, yours. The app rates you 4.6 and pays like it.",function(){S.salary=27000;S.job="Gig driver";}),
@@ -1144,7 +1160,7 @@ function ledgerHtml(tick){ return tick?'<div class="ledger"><b>📒 THE QUARTERL
 function showIntro(){
   setBoardMode(false);
   narrate("🎲 <b>Roll for initiative, mortal.</b> I am the Narrator — I have run this campaign ten thousand times and it has never once gone well. Now with 100% more satire and a love life that will personally bankrupt you. Your life begins at 18. Pick a class… and try to die interestingly, preferably not on Valentine's Day (surge pricing).");
-  stageEl.innerHTML='<span class="cardtag mile">New Board Game · Satire + Romance Edition</span><h2>🎲 Your life starts at 18 — pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll, move, and let the squares decide: payday, debt, love, and public humiliation in roughly equal measure. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything — satirically.</p>';
+  stageEl.innerHTML='<span class="cardtag mile">v3 · Branching Paths + 14 Endings</span><h2>🎲 Your life starts at 18 — pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll, move, and let the squares decide: payday, debt, love, and public humiliation in roughly equal measure. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything — satirically.</p>'+galleryHtml();
   actEl.innerHTML='<button class="bigbtn" id="startBtn">▶ Start Living (Age 18)</button>';
   document.getElementById("startBtn").onclick=function(){ S.started=true; S.milestonesDone[18]=true; showChoice(MILESTONES[18], ""); setBoardMode(false); };
 }
@@ -1334,29 +1350,65 @@ function continueBtn(){
   actEl.innerHTML='<button class="bigbtn" id="contBtn">🎲 Back to the Board — Roll Again</button>';
   document.getElementById("contBtn").onclick=function(){ setBoardMode(true); stageEl.innerHTML='<span class="cardtag mile">The Board · '+qLabel()+'</span><h2>🧍 You are on: '+BOARD[S.boardPos].ic+' '+BOARD[S.boardPos].n+'</h2><p class="desc">Age '+S.age+', '+QNAMES[S.q-1]+'. Health '+S.health+', happiness '+S.hap+', debt '+money(totalDebt())+'.</p><p class="flavor">Take a free move if you want one, then roll the dice on the board above. Every square is time, money, and consequences.</p>'; actEl.innerHTML=""; var gc=document.getElementById("stageScroll"); if(gc){ gc.scrollTop=0; } };
 }
+/* ---------- MULTIPLE ENDINGS (v3) — 14 endings, one per life path ---------- */
+var ENDINGS=[
+ {id:"sugar", icon:"🍬", title:"The Sugar Daddy", verdict:"He left with an arrangement, a dinner reservation under his name, and absolutely no regrets he'd admit to.", when:function(){return S.sugar;}},
+ {id:"speedrunner", icon:"💍", title:"Marriage Speedrunner", verdict:"He treated marriage like a subscription service with a cancellation fee. The lawyers sent flowers. Plural lawyers.", when:function(){return S.divorces>=3;}},
+ {id:"divorced-broke", icon:"💸", title:"Divorced & Broke", verdict:"One marriage ended, the money went with it, and the alimony outlived the love. The bachelor pad is a folding chair and a dream.", when:function(){return S.divorces>=1 && !S.married && (S.money-totalDebt())<10000;}},
+ {id:"dog", icon:"🐕", title:"At Least He Got the Dog", verdict:"Wives came and went. The dog stayed. Judged purely on loyalty-per-dollar, the best relationship of his life had four legs.", when:function(){return S.flags.dog && S.hap>=50;}},
+ {id:"bachelor", icon:"🐺", title:"The Eternal Bachelor", verdict:"Never married, never tamed. His remote, his chair, his rules — a life of total, unbothered peace, ended on his own terms.", when:function(){return S.pathKey==="bachelor" && !S.married && S.marriages===0;}},
+ {id:"family", icon:"👑", title:"The Family King", verdict:"Married, standing, and genuinely happy to the end. Statistically suspicious, personally undeniable.", when:function(){return (S.pathKey==="family" && S.married) || (S.married && S.kids>0 && S.hap>=60);}},
+ {id:"veteran", icon:"🎖️", title:"The Veteran Who Made It", verdict:"He served, survived deployments, distance, and whatever waited at home — and still lived happy. A decorated life.", when:function(){return S.military && S.hap>=55;}},
+ {id:"stepdad", icon:"🧢", title:"Stepdad of the Year", verdict:"He raised kids who weren't his like they were. They showed up. They still call.", when:function(){return S.stepdad && S.hap>=55;}},
+ {id:"expat", icon:"✈️", title:"The Expat", verdict:"He retired to a beach where his pension goes three times further and nobody can pronounce his name. Main-character energy, forever.", when:function(){return S.pathKey==="expat";}},
+ {id:"well-lived", icon:"🏆", title:"A Life Well Lived", verdict:"Top-tier happiness across a whole lifetime of chaos. The boys raised a glass and meant it.", when:function(){return S.hap>=80;}},
+ {id:"content", icon:"😎", title:"The Content Man", verdict:"Not rich, not famous — just a man who mostly enjoyed his own life. Rarer than both.", when:function(){return S.hap>=60;}},
+ {id:"survived", icon:"😐", title:"He Survived Most Of It", verdict:"He made it through with his humor intact and his happiness dented. A very modern achievement.", when:function(){return S.hap>=40;}},
+ {id:"broke", icon:"💸", title:"Broke To The End", verdict:"The money went first. The happiness went second. The stories remain elite — nobody believes them, but elite.", when:function(){return totalDebt()>60000 || S.money<0;}},
+ {id:"cautionary", icon:"🪦", title:"The Cautionary Tale", verdict:"His life is now told at barbecues as a warning. Legacy is legacy.", when:function(){return true;}}
+];
+function endingFor(){
+  for(var i=0;i<ENDINGS.length;i++){ if(ENDINGS[i].when()) return ENDINGS[i]; }
+  return ENDINGS[ENDINGS.length-1];
+}
+/* ---------- ENDING GALLERY (v3) — endings collected across lives, saved on this device ---------- */
+var GALLERY_KEY="lom_endings_v3";
+function galleryStore(){
+  try{ if(typeof localStorage==="undefined") return null; return localStorage; }catch(e){ return null; }
+}
+function loadEndings(){
+  var st=galleryStore(); if(!st) return [];
+  try{ var raw=st.getItem(GALLERY_KEY); if(!raw) return []; var arr=JSON.parse(raw); return Array.isArray(arr)?arr.filter(function(id){return ENDINGS.some(function(e){return e.id===id;});}):[]; }catch(e){ return []; }
+}
+function unlockEnding(id){
+  var st=galleryStore(); var have=loadEndings();
+  if(have.indexOf(id)>=0) return false;
+  have.push(id);
+  if(st){ try{ st.setItem(GALLERY_KEY, JSON.stringify(have)); }catch(e){} }
+  return true;
+}
+function galleryHtml(){
+  var have=loadEndings();
+  var rows=ENDINGS.map(function(e){
+    var got=have.indexOf(e.id)>=0;
+    return '<div class="g-end'+(got?" got":"")+'">'+(got?e.icon+" <b>"+e.title+"</b>":'🔒 <b>???</b> <span>— undiscovered ending</span>')+'</div>';
+  }).join("");
+  return '<div class="gallery"><b>🏆 ENDINGS UNLOCKED: '+have.length+' of '+ENDINGS.length+'</b><div class="g-grid">'+rows+'</div><p class="g-note">Every life ends with one of '+ENDINGS.length+' endings. Live again, choose differently, and collect them all — they are saved on this device.</p></div>';
+}
 function death(){
   if(S.over){ return; }
   S.over=true; setBoardMode(false); render();
   narrate("☠️ <b>And so the campaign ends.</b> The dice are gathered. The character sheet is closed. I have written your epitaph below — I was fair. I was even, occasionally, kind. Read it, then roll a new soul.");
   var diedAge=S.age;
-  var title, verdict;
-  if(S.sugar){ title="🍬 The Sugar Daddy"; verdict="He left with an arrangement, a dinner reservation under his name, and absolutely no regrets he'd admit to."; }
-  else if(S.divorces>=3){ title="💍 Marriage Speedrunner"; verdict="He treated marriage like a subscription service with a cancellation fee. The lawyers sent flowers. Plural lawyers."; }
-  else if(S.flags.dog&&S.hap>=50){ title="🐕 At Least He Got the Dog"; verdict="Wives came and went. The dog stayed. Judged purely on loyalty-per-dollar, the best relationship of his life had four legs."; }
-  else if(S.path==="Eternal Bachelor"){ title="🐺 The Eternal Bachelor"; verdict="Never married, never tamed. His remote, his chair, his rules — a life of total, unbothered peace, ended on his own terms."; }
-  else if(S.military&&S.hap>=55){ title="🎖️ The Veteran Who Made It"; verdict="He served, survived deployments, distance, and whatever waited at home — and still lived happy. A decorated life."; }
-  else if(S.stepdad && S.hap>=55){ title="🧢 Stepdad of the Year"; verdict="He raised kids who weren't his like they were. They showed up. They still call."; }
-  else if(S.married && S.hap>=60){ title="👑 The Family King"; verdict="Married, standing, and genuinely happy to the end. Statistically suspicious, personally undeniable."; }
-  else if(S.hap>=80){ title="🏆 A Life Well Lived"; verdict="Top-tier happiness across a whole lifetime of chaos. The boys raised a glass and meant it."; }
-  else if(S.hap>=60){ title="😎 The Content Man"; verdict="Not rich, not famous — just a man who mostly enjoyed his own life. Rarer than both."; }
-  else if(S.hap>=40){ title="😐 He Survived Most Of It"; verdict="He made it through with his humor intact and his happiness dented. A very modern achievement."; }
-  else if(totalDebt()>60000 || S.money<0){ title="💸 Broke To The End"; verdict="The money went first. The happiness went second. The stories remain elite — nobody believes them, but elite."; }
-  else { title="🪦 The Cautionary Tale"; verdict="His life is now told at barbecues as a warning. Legacy is legacy."; }
+  var end=endingFor();
+  var isNew=unlockEnding(end.id);
+  var title=end.icon+" "+end.title, verdict=end.verdict;
   var net=S.money-totalDebt();
   var highlights=S.log.slice(-6).map(function(e){return "• "+e.title+" ("+e.age+")";}).join("<br>");
   stageEl.innerHTML='<span class="cardtag chaos">☠️ Game Over — He Died at '+diedAge+'</span>'
     +'<div class="tombstone"><p class="rip">R.I.P.</p><div class="tname2">A Man</div><div class="tdates">AGE 18 — DIED AGE '+diedAge+' · '+QNAMES[S.q-1]+'</div>'
     +'<div class="tepitaph">"'+title+'"<br>'+verdict+'</div>'
+    +(isNew?'<div class="newending">🏆 NEW ENDING UNLOCKED — '+loadEndings().length+' of '+ENDINGS.length+' collected!</div>':'<div class="newending old">🏆 Ending already in your collection — '+loadEndings().length+' of '+ENDINGS.length+' collected.</div>')
     +'<div class="tepitaph" style="border-top:2px dashed rgba(0,0,0,.25);padding-top:10px">🗣️ <b>THE NARRATOR, OVER THE GRAVE:</b> '+narratorEpitaph()+'</div>'
     +'<div class="tsum"><b>⚰️ CAUSE OF DEATH:</b> '+(S.cause||"Old age, arriving exactly on schedule.")+'<br>'
     +'<b>😄 FINAL HAPPINESS (HIS SCORE):</b> '+S.hap+'/100 — '+hapWord(S.hap)+'<br>'
@@ -1368,6 +1420,7 @@ function death(){
     +'<b>🛤️ PATH:</b> '+S.path+(S.degree?' · 🎓 Degree':'')+(S.military||S.path==="Veteran"?' · 🪖 Served':'')+(S.sugar?' · 🍬 Sugar Daddy':'')+(S.stepdad?' · 🧢 Stepdad':'')+'<br>'
     +'<b>🎣 WITH THE BOYS:</b> '+S.boysTrips+' trip(s) / legendary weekends · <b>ER stress visits:</b> '+S.erVisits+(S.flags.bankrupt?' · <b>Bankruptcies:</b> '+S.flags.bankrupt:'')+(S.flags.dog?' · 🐕 He got the dog':'')+'<br>'
     +'<b>📖 LAST CHAPTERS:</b><br>'+highlights+'</div></div>'
+    +galleryHtml()
     +'<p class="flavor" style="text-align:center;margin-top:14px">The board is cleared. The debts, mercifully, are no longer his problem. Read the full chronicle in "Your Story So Far" — then live again and make different mistakes.</p>';
   actEl.innerHTML='<button class="bigbtn" id="againBtn">🔄 Live Again (Reincarnate)</button>';
   document.getElementById("againBtn").onclick=function(){ S=fresh(); document.getElementById("dieFace").textContent="?"; render(); showIntro(); };

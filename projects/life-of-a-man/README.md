@@ -45,6 +45,25 @@ or open `index.html`):
 - **Multiple endings** — family man, divorced and broke, sugar daddy,
   bachelor forever, and more, scored by final happiness.
 
+## v3 — Branching paths & multiple endings (Nov 30, 2026)
+
+- **14 endings, one per life path** — The Family King, Divorced & Broke,
+  The Sugar Daddy, The Eternal Bachelor, Marriage Speedrunner, The Veteran
+  Who Made It, Stepdad of the Year, At Least He Got the Dog, The Expat,
+  A Life Well Lived, The Content Man, He Survived Most Of It, Broke To The
+  End, and The Cautionary Tale. Your ending is picked from your actual life
+  at death, in priority order.
+- **Branching paths** — choices lock in a path: go all-in on family at 35,
+  double down on family at 40, or take the sugar daddy / bachelor / expat
+  fork at 50. A divorce opens a fork of its own: rebuild alone, date again,
+  vanish with the boys, monk mode, or feel sorry for yourself properly.
+  Remarrying clears the divorced path.
+- **Ending gallery** — every ending you unlock is saved on your device and
+  shown on the start screen (locked ones show as ???). Die differently to
+  collect all 14.
+- **Tests** — `node --test tests/test_endings.js` (14 tests: ending
+  priority, path locks, divorce fork, gallery persistence, full death flow).
+
 ## Notes
 
 - Single self-contained HTML file — no build step, no dependencies, no
