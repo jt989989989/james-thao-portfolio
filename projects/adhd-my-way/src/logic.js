@@ -34,6 +34,27 @@ export const QUICK_MATH_ROUNDS = 10; // rounds in one Quick Math game
 export const WORD_BUILDER_COINS = 2; // coins per correct Word Builder letter
 export const WORD_BUILDER_BONUS_COINS = 10; // bonus for finishing all Word Builder rounds
 export const WORD_BUILDER_ROUNDS = 10; // rounds in one Word Builder game
+export const PATTERN_COINS = 2; // coins for finishing a Pattern Power round with no mistake
+export const PATTERN_BONUS_COINS = 10; // bonus for finishing all Pattern Power rounds
+export const PATTERN_ROUNDS = 10; // rounds in one Pattern Power game
+
+// Pattern Power (v8): four big coloured pads. The game lights them up in
+// a sequence and the child taps them back in the same order. Sequences
+// start short and grow as the rounds go on.
+export const PATTERN_PADS = [
+  { id: 'red', name: 'Red', color: '#ff6b6b' },
+  { id: 'blue', name: 'Blue', color: '#4dabff' },
+  { id: 'green', name: 'Green', color: '#51cf66' },
+  { id: 'yellow', name: 'Yellow', color: '#f2c94c' },
+];
+
+// How long the pattern is in a given round: 3 pads for rounds 1–3,
+// 4 for rounds 4–6, 5 for rounds 7–10.
+export function patternLengthForRound(round) {
+  if (round <= 3) return 3;
+  if (round <= 6) return 4;
+  return 5;
+}
 
 // Word Builder (v7): simple three-letter words a child under 12 can
 // sound out. One letter is blanked out and the child taps the missing
@@ -146,6 +167,12 @@ export const SHOP = [
   { id: 'hat-flower', slot: 'hat', name: 'Flower Crown', value: 'flower', price: 35 },
   { id: 'outfit-sport', slot: 'outfit', name: 'Sports Jersey', value: 'sport', price: 40 },
   { id: 'acc-scarf', slot: 'accessory', name: 'Cosy Scarf', value: 'scarf', price: 30 },
+  // v8: an ocean skin, pigtails, a top hat, a pirate shirt and a bow tie.
+  { id: 'skin-ocean', slot: 'skin', name: 'Ocean', value: '#7fb3d5', price: 15 },
+  { id: 'hair-pigtails', slot: 'hairStyle', name: 'Pigtails', value: 'pigtails', price: 25 },
+  { id: 'hat-tophat', slot: 'hat', name: 'Top Hat', value: 'tophat', price: 40 },
+  { id: 'outfit-pirate', slot: 'outfit', name: 'Pirate Shirt', value: 'pirate', price: 45 },
+  { id: 'acc-bowtie', slot: 'accessory', name: 'Bow Tie', value: 'bowtie', price: 25 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -173,7 +200,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 7,
+    version: 8,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -195,29 +222,30 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0 },
   };
 }
 
 // Fill in any stats keys an older save is missing (v1/v2 saves have no
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
-// stats; v6 saves have no word stats); never wipes a count that is already there.
+// stats; v6 saves have no word stats; v7 saves have no pattern stats);
+// never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6 state up to v7 without losing coins, quests
-// or avatar: adds the streak record, a category for any quest that lacks
-// one, the v3 colour-game stats, the v4 weekly record + memory-win count,
-// the v5 chibi outfit slots (old avatars keep their hair, hat and
-// accessory and get the free everyday outfit), the v6 maths stats, and the
-// v7 word stats.
+// Bring a saved v1/v2/v3/v4/v5/v6/v7 state up to v8 without losing coins,
+// quests or avatar: adds the streak record, a category for any quest that
+// lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
+// count, the v5 chibi outfit slots (old avatars keep their hair, hat and
+// accessory and get the free everyday outfit), the v6 maths stats, the v7
+// word stats, and the v8 pattern stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -246,7 +274,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 7;
+  state.version = 8;
   return state;
 }
 
@@ -345,6 +373,7 @@ export const ACHIEVEMENTS = [
   { id: 'colour-star', title: 'Colour Star', icon: '🎨', text: 'Get 10 Colour Match answers right!', check: (s) => s.stats.colourCorrect >= 10 },
   { id: 'math-whiz', title: 'Math Whiz', icon: '🔢', text: 'Get 10 Quick Math answers right!', check: (s) => s.stats.mathCorrect >= 10 },
   { id: 'word-wizard', title: 'Word Wizard', icon: '📖', text: 'Get 10 Word Builder answers right!', check: (s) => s.stats.wordCorrect >= 10 },
+  { id: 'pattern-pro', title: 'Pattern Pro', icon: '🧩', text: 'Finish 10 Pattern Power rounds with no mistakes!', check: (s) => s.stats.patternCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -385,6 +414,8 @@ export function weeklySummary(state, date = new Date()) {
     mathPlayed: state.stats.mathPlayed,
     wordCorrect: state.stats.wordCorrect,
     wordPlayed: state.stats.wordPlayed,
+    patternCorrect: state.stats.patternCorrect,
+    patternPlayed: state.stats.patternPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -695,4 +726,49 @@ export function awardWordBuilderGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return WORD_BUILDER_BONUS_COINS;
+}
+
+// ---------- v8: Pattern Power ----------
+// One round: the game lights up PATTERN_PADS in a sequence of
+// patternLengthForRound(round) pads, and the child taps the pads back in
+// the same order. A pad may repeat inside one sequence, just like the
+// real Simon game. Rounds get longer as the game goes on, so memory is
+// the skill being practised — no reading or sums needed.
+export function createPatternSequence(length, random = Math.random) {
+  const sequence = [];
+  for (let i = 0; i < length; i += 1) {
+    sequence.push(PATTERN_PADS[Math.floor(random() * PATTERN_PADS.length)].id);
+  }
+  return sequence;
+}
+
+export function isPatternPickCorrect(sequence, position, padId) {
+  return (
+    Array.isArray(sequence) &&
+    typeof position === 'number' &&
+    position >= 0 &&
+    position < sequence.length &&
+    sequence[position] === padId
+  );
+}
+
+// A round finished with no mistake earns PATTERN_COINS; a round with a
+// wrong tap earns nothing. Every round is counted, so the stats line can
+// show how a child is doing.
+export function awardPatternRound(state, correct) {
+  ensureStats(state);
+  state.stats.patternPlayed += 1;
+  if (!correct) return 0;
+  state.stats.patternCorrect += 1;
+  state.coins += PATTERN_COINS;
+  return PATTERN_COINS;
+}
+
+// Finishing all PATTERN_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardPatternGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += PATTERN_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return PATTERN_BONUS_COINS;
 }

@@ -316,6 +316,42 @@ ion-tab-bar {
   text-align: center;
 }
 
+/* Pattern Power */
+.pattern-question {
+  font-size: 1.4rem;
+  font-weight: bold;
+  text-align: center;
+  margin: 8px 0;
+  color: #e8590c;
+}
+
+.pattern-pads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.pattern-pad {
+  height: 72px;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pattern-pad.lit {
+  opacity: 1;
+  transform: scale(1.04);
+  box-shadow: 0 0 0 4px rgba(35, 42, 51, 0.25), 0 0 18px rgba(35, 42, 51, 0.35);
+}
+
+.pattern-status {
+  font-weight: bold;
+  text-align: center;
+}
+
 /* v4: weekly reward + achievements + summary */
 .weekly-line {
   font-weight: bold;
