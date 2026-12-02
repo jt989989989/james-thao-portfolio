@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Port Scanner v3 — a threaded TCP connect scanner for lab targets only.
+"""Port Scanner v4 — a threaded TCP connect scanner for lab targets only.
 
 Scans a target host over a port range (or a list of ports) and prints
-which ports are OPEN and which are CLOSED, with a short summary. v3
-scans with a thread pool instead of one port at a time, so a sweep of
-slow or filtered ports that took minutes now takes seconds, and adds
---timing presets (fast / normal / slow / paranoid) plus a --threads
-knob so I can trade speed against politeness on a fragile lab box.
+which ports are OPEN and which are CLOSED, with a short summary. v4
+scans the 100 most commonly open TCP ports by default (nmap's frequency
+ranking) and can write the whole scan to a JSON report file with
+--json, so I can keep a record of a lab sweep or feed it to another
+tool. v3 scans with a thread pool instead of one port at a time, so a
+sweep of slow or filtered ports that took minutes now takes seconds,
+and adds --timing presets (fast / normal / slow / paranoid) plus a
+--threads knob so I can trade speed against politeness on a fragile
+lab box.
 
 This is an offensive-security learning tool I built for my own
 penetration-testing practice. It is ONLY for targets I own or have
@@ -31,15 +35,19 @@ threads only run those attempts in parallel. The paranoid timing preset
 (5 threads, 2s timeout) is there for fragile lab machines.
 
 Usage:
+    python port_scanner.py 127.0.0.1                     # top 100 ports
     python port_scanner.py 127.0.0.1 --ports 1-1024
     python port_scanner.py localhost --ports 22,80,443
+    python port_scanner.py 192.168.1.10 --ports top100 --json scan.json
     python port_scanner.py 192.168.1.10 --ports 1-100 --timeout 1
     python port_scanner.py 127.0.0.1 --ports 1-1024 --timing fast
     python port_scanner.py 127.0.0.1 --ports 1-1024 --threads 10 --timeout 2
     python port_scanner.py scanme.example.com --ports 80,443 --i-have-permission
     python port_scanner.py --demo        # scans a local test server; needs no target
+    python port_scanner.py --demo --json demo.json
 
-Exit codes: 0 = scan completed, 2 = usage or authorisation error.
+Exit codes: 0 = scan completed, 2 = usage, authorisation, or
+report-write error.
 Python 3.10+ only, standard library only, no network calls except the
 scan itself.
 """
@@ -48,21 +56,41 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import json
 import socket
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 
-DEFAULT_PORT_SPEC = "1-1024"
+DEFAULT_PORT_SPEC = "top100"
 DEFAULT_TIMEOUT = 0.5
 DEFAULT_THREADS = 50
 DEFAULT_TIMING = "normal"
 MAX_PORTS = 65535
 MAX_THREADS = 500
+
+# The 100 TCP ports most often found open, in nmap's frequency
+# ranking (nmap-services). The usual suspects sit at the front —
+# 80, 23, 443, 21, 22, 25, 3389, 110, 445, 139 — and the long tail
+# runs out through the high ephemeral range. parse_ports() sorts the
+# list, so a default scan still runs in numeric order.
+TOP_100_PORTS = (
+    80, 23, 443, 21, 22, 25, 3389, 110, 445, 139,
+    143, 53, 135, 3306, 8080, 1723, 111, 995, 993, 5900,
+    1025, 587, 8888, 199, 1720, 465, 548, 113, 81, 6001,
+    10000, 514, 5060, 179, 1026, 2000, 8443, 8000, 32768, 554,
+    26, 1433, 49152, 2001, 515, 8008, 49154, 1027, 5666, 646,
+    5000, 5631, 631, 49153, 8081, 2049, 88, 79, 5800, 106,
+    2121, 1110, 49155, 6000, 513, 990, 5357, 427, 49156, 543,
+    544, 5101, 144, 7, 389, 8009, 3128, 444, 9999, 5009,
+    7070, 5190, 3000, 5432, 1900, 3986, 13, 1029, 9, 5051,
+    6646, 49157, 1028, 873, 1755, 2717, 4899, 9100, 119, 37,
+)
 
 # Timing presets: (per-port timeout in seconds, worker threads).
 # fast is for a responsive local lab box; paranoid is for a fragile one.
@@ -99,8 +127,10 @@ class PortResult:
 
 
 def parse_ports(spec: str) -> list[int]:
-    """Parse a port spec like '80', '1-1024', or '22,80,443' into a
-    sorted list of unique port numbers. Raises ValueError on bad input.
+    """Parse a port spec like '80', '1-1024', '22,80,443', or 'top100'
+    into a sorted list of unique port numbers. 'top100' (or 'top-100')
+    stands for the 100 most commonly open TCP ports and can be mixed
+    with other items ('top100,8081'). Raises ValueError on bad input.
     """
     ports: set[int] = set()
     if not spec or not spec.strip():
@@ -109,6 +139,9 @@ def parse_ports(spec: str) -> list[int]:
         part = part.strip()
         if not part:
             raise ValueError(f"empty item in port specification: {spec!r}")
+        if part.lower() in ("top100", "top-100"):
+            ports.update(TOP_100_PORTS)
+            continue
         if "-" in part:
             start_s, _, end_s = part.partition("-")
             try:
@@ -264,8 +297,70 @@ def format_results(
     return "\n".join(lines)
 
 
+def build_report(
+    target: str,
+    resolved_address: str,
+    results: list[PortResult],
+    elapsed: float,
+    timing: str,
+    threads: int,
+) -> dict:
+    """Build the JSON report dict for a finished scan.
+
+    Keeps everything the text report shows, plus the target as given
+    and as resolved, a UTC timestamp, and the timing settings the scan
+    ran with — so a report file stands on its own later.
+    """
+    rate = len(results) / elapsed if elapsed > 0 else float(len(results))
+    return {
+        "tool": "port-scanner",
+        "version": VERSION,
+        "target": target,
+        "resolved_address": resolved_address,
+        "scanned_at": datetime.now(timezone.utc).isoformat(),
+        "ports_scanned": len(results),
+        "open_ports": [r.port for r in results if r.is_open],
+        "closed_ports": [r.port for r in results if not r.is_open],
+        "results": [
+            {"port": r.port, "state": "open" if r.is_open else "closed"}
+            for r in results
+        ],
+        "elapsed_seconds": round(elapsed, 2),
+        "ports_per_second": round(rate, 1),
+        "timing": timing,
+        "threads": threads,
+    }
+
+
+def write_json_report(report: dict, path: str) -> None:
+    """Write a scan report dict to path as indented JSON.
+
+    Raises OSError if the file cannot be written.
+    """
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=2)
+        fh.write("\n")
+
+
+def _write_report_or_error(report: dict, path: str) -> int:
+    """Write the report file, or print the error and return exit 2."""
+    try:
+        write_json_report(report, path)
+    except OSError as exc:
+        print(
+            f"error: cannot write JSON report to {path!r}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
+    print(f"JSON report written to {path}")
+    return 0
+
+
 def run_demo(
-    timeout: float = DEFAULT_TIMEOUT, threads: int = DEFAULT_THREADS
+    timeout: float = DEFAULT_TIMEOUT,
+    threads: int = DEFAULT_THREADS,
+    timing: str = DEFAULT_TIMING,
+    json_path: str | None = None,
 ) -> int:
     """Demo: start a throwaway TCP server on localhost, scan it and its
     neighbours, and show the open port being found. No external target.
@@ -294,6 +389,16 @@ def run_demo(
             "127.0.0.1", ports, timeout=timeout, threads=threads
         )
         print(format_results("127.0.0.1 (demo server)", results, elapsed))
+        if json_path:
+            report = build_report(
+                "127.0.0.1 (demo server)",
+                "127.0.0.1",
+                results,
+                elapsed,
+                timing,
+                threads,
+            )
+            return _write_report_or_error(report, json_path)
         return 0
     finally:
         server.close()
@@ -312,8 +417,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--ports",
         default=DEFAULT_PORT_SPEC,
-        help="Ports to scan: '80', '1-1024', or '22,80,443'"
+        help="Ports to scan: '80', '1-1024', '22,80,443', or 'top100'"
         f" (default: {DEFAULT_PORT_SPEC}).",
+    )
+    parser.add_argument(
+        "--json",
+        metavar="PATH",
+        default=None,
+        help="Write a JSON report of the scan to PATH (e.g. scan.json).",
     )
     parser.add_argument(
         "--timeout",
@@ -358,7 +469,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.demo:
-        return run_demo(timeout=timeout, threads=threads)
+        return run_demo(
+            timeout=timeout,
+            threads=threads,
+            timing=args.timing,
+            json_path=args.json,
+        )
     if not args.target:
         parser.error("a target is required (or use --demo)")
 
@@ -375,6 +491,16 @@ def main(argv: list[str] | None = None) -> int:
 
     results, elapsed = scan(args.target, ports, timeout=timeout, threads=threads)
     print(format_results(args.target, results, elapsed))
+    if args.json:
+        report = build_report(
+            args.target,
+            str(resolve_target(args.target)),
+            results,
+            elapsed,
+            args.timing,
+            threads,
+        )
+        return _write_report_or_error(report, args.json)
     return 0
 
 

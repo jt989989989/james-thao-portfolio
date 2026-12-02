@@ -1,4 +1,4 @@
-"""Tests for the Port Scanner v1 (lab targets only).
+"""Tests for the Port Scanner v4 (lab targets only).
 
 Run from the project folder:
     python -m unittest discover -s tests -v
@@ -7,11 +7,15 @@ All network activity is against localhost only: tests spin up their own
 throwaway TCP servers on 127.0.0.1 and scan those.
 """
 
+import json
+import os
 import socket
 import sys
+import tempfile
 import threading
 import unittest
 import unittest.mock
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -157,6 +161,118 @@ class TestScanning(unittest.TestCase):
         self.assertIn("Open ports: 22", text)
 
 
+class TestTop100Ports(unittest.TestCase):
+    def test_top100_has_exactly_100_unique_valid_ports(self):
+        self.assertEqual(len(port_scanner.TOP_100_PORTS), 100)
+        self.assertEqual(len(set(port_scanner.TOP_100_PORTS)), 100)
+        for port in port_scanner.TOP_100_PORTS:
+            with self.subTest(port=port):
+                self.assertIsInstance(port, int)
+                self.assertTrue(1 <= port <= 65535)
+
+    def test_top100_includes_the_usual_suspects(self):
+        for port in (21, 22, 23, 25, 53, 80, 110, 135, 139, 143, 443,
+                     445, 993, 995, 1723, 3306, 3389, 5900, 8080):
+            with self.subTest(port=port):
+                self.assertIn(port, port_scanner.TOP_100_PORTS)
+
+    def test_top100_starts_with_the_most_common_ports(self):
+        # nmap frequency order: http, telnet, https, ftp, ssh first.
+        self.assertEqual(port_scanner.TOP_100_PORTS[:5], (80, 23, 443, 21, 22))
+
+    def test_parse_ports_top100(self):
+        self.assertEqual(
+            port_scanner.parse_ports("top100"),
+            sorted(port_scanner.TOP_100_PORTS),
+        )
+
+    def test_parse_ports_top100_spelling_variants(self):
+        for spec in ("TOP100", "Top100", "top-100"):
+            with self.subTest(spec=spec):
+                self.assertEqual(
+                    port_scanner.parse_ports(spec),
+                    sorted(port_scanner.TOP_100_PORTS),
+                )
+
+    def test_parse_ports_top100_mixes_with_other_ports(self):
+        # 8082 is not in the top 100, so the union has 101 ports.
+        ports = port_scanner.parse_ports("top100,8082")
+        self.assertEqual(len(ports), 101)
+        self.assertIn(8082, ports)
+        self.assertIn(80, ports)
+
+    def test_default_port_spec_is_top100(self):
+        self.assertEqual(port_scanner.DEFAULT_PORT_SPEC, "top100")
+
+
+class TestJsonReport(unittest.TestCase):
+    def _sample_results(self):
+        return [
+            port_scanner.PortResult(22, True),
+            port_scanner.PortResult(80, False),
+            port_scanner.PortResult(443, True),
+        ]
+
+    def test_build_report_shape(self):
+        report = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", self._sample_results(), 0.5,
+            "normal", 50,
+        )
+        self.assertEqual(report["tool"], "port-scanner")
+        self.assertEqual(report["version"], port_scanner.VERSION)
+        self.assertEqual(report["target"], "127.0.0.1")
+        self.assertEqual(report["resolved_address"], "127.0.0.1")
+        self.assertEqual(report["ports_scanned"], 3)
+        self.assertEqual(report["open_ports"], [22, 443])
+        self.assertEqual(report["closed_ports"], [80])
+        self.assertEqual(
+            report["results"],
+            [
+                {"port": 22, "state": "open"},
+                {"port": 80, "state": "closed"},
+                {"port": 443, "state": "open"},
+            ],
+        )
+        self.assertEqual(report["elapsed_seconds"], 0.5)
+        self.assertEqual(report["ports_per_second"], 6.0)
+        self.assertEqual(report["timing"], "normal")
+        self.assertEqual(report["threads"], 50)
+        # The timestamp is a parseable ISO-8601 time with a zone.
+        scanned_at = datetime.fromisoformat(report["scanned_at"])
+        self.assertIsNotNone(scanned_at.tzinfo)
+
+    def test_build_report_empty_scan(self):
+        report = port_scanner.build_report(
+            "localhost", "127.0.0.1", [], 0.0, "fast", 200
+        )
+        self.assertEqual(report["ports_scanned"], 0)
+        self.assertEqual(report["open_ports"], [])
+        self.assertEqual(report["closed_ports"], [])
+        self.assertEqual(report["ports_per_second"], 0.0)
+
+    def test_write_and_read_round_trip(self):
+        report = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", self._sample_results(), 0.25,
+            "fast", 200,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "scan.json")
+            port_scanner.write_json_report(report, path)
+            with open(path, encoding="utf-8") as fh:
+                loaded = json.load(fh)
+        self.assertEqual(loaded, report)
+
+    def test_write_to_missing_directory_raises(self):
+        report = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", self._sample_results(), 0.1,
+            "normal", 50,
+        )
+        with self.assertRaises(OSError):
+            port_scanner.write_json_report(
+                report, "/nonexistent-dir-xyz/scan.json"
+            )
+
+
 class TestResolveTiming(unittest.TestCase):
     def test_presets(self):
         self.assertEqual(port_scanner.resolve_timing("fast"), (0.2, 200))
@@ -294,6 +410,43 @@ class TestCli(unittest.TestCase):
     def test_bad_timing_preset_exits_2(self):
         with self.assertRaises(SystemExit):
             port_scanner.main(["127.0.0.1", "--timing", "turbo"])
+
+    def test_default_scan_uses_top100_and_writes_json(self):
+        # No --ports: the default top-100 scan runs and writes the report.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "scan.json")
+            self.assertEqual(
+                port_scanner.main(["127.0.0.1", "--json", path]), 0
+            )
+            with open(path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["ports_scanned"], 100)
+        self.assertEqual(report["target"], "127.0.0.1")
+        self.assertEqual(len(report["results"]), 100)
+        self.assertEqual(
+            sorted(r["port"] for r in report["results"]),
+            sorted(port_scanner.TOP_100_PORTS),
+        )
+
+    def test_json_flag_with_demo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.json")
+            self.assertEqual(
+                port_scanner.main(["--demo", "--json", path]), 0
+            )
+            with open(path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["ports_scanned"], 3)
+        self.assertEqual(len(report["open_ports"]), 1)
+
+    def test_unwritable_json_path_exits_2(self):
+        self.assertEqual(
+            port_scanner.main(
+                ["127.0.0.1", "--ports", "80",
+                 "--json", "/nonexistent-dir-xyz/scan.json"]
+            ),
+            2,
+        )
 
 
 if __name__ == "__main__":
