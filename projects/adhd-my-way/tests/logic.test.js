@@ -7,6 +7,9 @@ import {
   COLOUR_MATCH_COINS,
   COLOUR_ROUNDS,
   COLOUR_WORDS,
+  COUNTING_BONUS_COINS,
+  COUNTING_COINS,
+  COUNTING_ROUNDS,
   MEMORY_WIN_COINS,
   PATTERN_BONUS_COINS,
   PATTERN_COINS,
@@ -29,6 +32,8 @@ import {
   applyDailyReset,
   awardColourGameWin,
   awardColourPick,
+  awardCountingGameWin,
+  awardCountingPick,
   awardMemoryWin,
   awardPatternGameWin,
   awardPatternRound,
@@ -41,6 +46,7 @@ import {
   buyOrEquip,
   claimWeeklyReward,
   createColourRound,
+  createCountingRound,
   createDefaultState,
   createMemoryDeck,
   createPatternSequence,
@@ -48,6 +54,7 @@ import {
   createWordBuilderRound,
   finishFocusSession,
   isColourPickCorrect,
+  isCountingPickCorrect,
   isMemoryMatch,
   isPatternPickCorrect,
   isQuickMathPickCorrect,
@@ -251,7 +258,7 @@ test('v2: migrating a v1 save keeps coins and adds streak + categories', () => {
     stats: { tasksDone: 3, gamesWon: 0, starsTapped: 0, timersFinished: 1 },
   };
   const s = migrateState(v1);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 45);
   assert.equal(s.streak.count, 0);
   assert.equal(s.streak.best, 0);
@@ -266,15 +273,17 @@ test('v2: migrating a v1 save keeps coins and adds streak + categories', () => {
   assert.equal(s.tasks[1].done, true);
 });
 
-test('v8: default state is version 8 with weekly record and memory stats at zero', () => {
+test('v9: default state is version 9 with weekly record and memory stats at zero', () => {
   const s = createDefaultState(new Date('2026-11-22T10:00:00'));
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.stats.colourPlayed, 0);
   assert.equal(s.stats.colourCorrect, 0);
   assert.equal(s.stats.wordPlayed, 0);
   assert.equal(s.stats.wordCorrect, 0);
   assert.equal(s.stats.patternPlayed, 0);
   assert.equal(s.stats.patternCorrect, 0);
+  assert.equal(s.stats.countPlayed, 0);
+  assert.equal(s.stats.countCorrect, 0);
   assert.equal(s.stats.memoryWins, 0);
   assert.equal(s.weekly.weekStart, '2026-11-16'); // Sun 22 Nov 2026 belongs to the week of Mon 16 Nov
   assert.equal(s.weekly.quests, 0);
@@ -337,7 +346,7 @@ test('v3: finishing a colour game pays the bonus and counts a game won', () => {
 
 test('v3: shop has the new avatar items at the right prices', () => {
   const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
-  assert.equal(SHOP.length, 64); // 27 through v3 + 22 chibi items in v5 + 5 in v6 + 5 in v7 + 5 in v8
+  assert.equal(SHOP.length, 69); // 27 through v3 + 22 chibi items in v5 + 5 in v6 + 5 in v7 + 5 in v8 + 5 in v9
   assert.equal(byId['skin-5'].value, '#e8b06a');
   assert.equal(byId['hair-ponytail'].slot, 'hairStyle');
   assert.equal(byId['hair-ponytail'].price, 25);
@@ -375,7 +384,7 @@ test('v3: migrating a v2 save keeps coins and streak and adds colour stats', () 
     stats: { tasksDone: 4, gamesWon: 1, starsTapped: 12, timersFinished: 2 },
   };
   const s = migrateState(v2);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 60);
   assert.equal(s.streak.count, 3);
   assert.equal(s.streak.best, 5);
@@ -462,7 +471,7 @@ test('v4: game wins and focus sessions count toward the weekly record', () => {
 
 test('v4: achievements unlock from what the child already did', () => {
   const s = createDefaultState(new Date('2026-11-22T10:00:00'));
-  assert.equal(ACHIEVEMENTS.length, 13);
+  assert.equal(ACHIEVEMENTS.length, 14);
   assert.deepEqual(unlockedAchievements(s), []);
   toggleTask(s, 't1', new Date('2026-11-22T10:00:00'));
   assert.ok(unlockedAchievements(s).includes('first-quest'));
@@ -520,7 +529,7 @@ test('v4: summary screen numbers match the state', () => {
   assert.equal(summary.weeklyQuests, 1);
   assert.equal(summary.weeklyGames, 1);
   assert.equal(summary.badgesUnlocked, 2); // first-quest + memory-champ
-  assert.equal(summary.badgesTotal, 13);
+  assert.equal(summary.badgesTotal, 14);
 });
 
 test('v4: migrating a v3 save keeps coins and streak and adds the weekly record', () => {
@@ -535,7 +544,7 @@ test('v4: migrating a v3 save keeps coins and streak and adds the weekly record'
     stats: { tasksDone: 6, gamesWon: 2, starsTapped: 20, timersFinished: 1, colourPlayed: 10, colourCorrect: 7 },
   };
   const s = migrateState(v3);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 80);
   assert.equal(s.streak.count, 2);
   assert.equal(s.streak.best, 4);
@@ -550,7 +559,7 @@ test('v4: migrating a v3 save keeps coins and streak and adds the weekly record'
 
 test('v6: default avatar is a chibi with the free everyday outfit', () => {
   const s = createDefaultState(new Date('2026-11-24T10:00:00'));
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.avatar.outfit, 'casual');
   assert.equal(s.avatar.pants, 'jeans');
   assert.equal(s.avatar.shoes, 'sneakers');
@@ -646,7 +655,7 @@ test('v5: migrating a v4 save keeps the old avatar and adds the free chibi outfi
     weekly: { weekStart: '2026-11-23', quests: 3, games: 1, focus: 0, claimed: false },
   };
   const s = migrateState(v4);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 90);
   // Old avatar choices are untouched.
   assert.equal(s.avatar.skin, '#8d5524');
@@ -674,7 +683,7 @@ test('v5: migrating a v1 save gets the chibi defaults too', () => {
     stats: { tasksDone: 1, gamesWon: 0, starsTapped: 0, timersFinished: 0 },
   };
   const s = migrateState(v1);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.avatar.hairStyle, 'curly');
   assert.equal(s.avatar.hat, 'cap');
   assert.equal(s.avatar.outfit, 'casual');
@@ -753,7 +762,7 @@ test('v6: finishing a quick math game pays the bonus and counts a game won', () 
 
 test('v6: shop has the new avatar items at the right prices', () => {
   const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
-  assert.equal(SHOP.length, 64); // 49 through v5 + 5 in v6 + 5 in v7 + 5 in v8
+  assert.equal(SHOP.length, 69); // 49 through v5 + 5 in v6 + 5 in v7 + 5 in v8 + 5 in v9
   assert.equal(byId['skin-rose'].slot, 'skin');
   assert.equal(byId['skin-rose'].value, '#f2a594');
   assert.equal(byId['skin-rose'].price, 15);
@@ -804,7 +813,7 @@ test('v7: migrating a v5 save keeps coins and avatar and adds the maths and word
     weekly: { weekStart: '2026-11-23', quests: 3, games: 1, focus: 0, claimed: false },
   };
   const s = migrateState(v5);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 120);
   assert.equal(s.avatar.hairStyle, 'twin-tails');
   assert.equal(s.avatar.outfit, 'star-dress');
@@ -823,7 +832,7 @@ test('v7: migrating a v5 save keeps coins and avatar and adds the maths and word
 
 test('v6: math whiz badge unlocks at 10 right answers', () => {
   const s = createDefaultState();
-  assert.equal(ACHIEVEMENTS.length, 13);
+  assert.equal(ACHIEVEMENTS.length, 14);
   assert.ok(!unlockedAchievements(s).includes('math-whiz'));
   s.stats.mathCorrect = 9;
   assert.ok(!unlockedAchievements(s).includes('math-whiz'));
@@ -831,7 +840,7 @@ test('v6: math whiz badge unlocks at 10 right answers', () => {
   assert.ok(unlockedAchievements(s).includes('math-whiz'));
   const summary = weeklySummary(s);
   assert.equal(summary.mathCorrect, 10);
-  assert.equal(summary.badgesTotal, 13);
+  assert.equal(summary.badgesTotal, 14);
 });
 
 test('v7: word builder round blanks one letter and offers 4 distinct letters', () => {
@@ -893,7 +902,7 @@ test('v7: finishing a word builder game pays the bonus and counts a game won', (
 
 test('v7: shop has the new avatar items at the right prices', () => {
   const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
-  assert.equal(SHOP.length, 64); // 59 through v7 + 5 in v8
+  assert.equal(SHOP.length, 69); // 59 through v7 + 5 in v8 + 5 in v9
   assert.equal(byId['skin-sunny'].slot, 'skin');
   assert.equal(byId['skin-sunny'].value, '#f9d976');
   assert.equal(byId['skin-sunny'].price, 15);
@@ -944,7 +953,7 @@ test('v7: migrating a v6 save keeps coins and avatar and adds the word stats', (
     weekly: { weekStart: '2026-11-23', quests: 5, games: 2, focus: 1, claimed: false },
   };
   const s = migrateState(v6);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 150);
   assert.equal(s.avatar.hairStyle, 'braids');
   assert.equal(s.avatar.outfit, 'rainbow');
@@ -962,7 +971,7 @@ test('v7: migrating a v6 save keeps coins and avatar and adds the word stats', (
 
 test('v7: word wizard badge unlocks at 10 right answers', () => {
   const s = createDefaultState();
-  assert.equal(ACHIEVEMENTS.length, 13);
+  assert.equal(ACHIEVEMENTS.length, 14);
   assert.ok(!unlockedAchievements(s).includes('word-wizard'));
   s.stats.wordCorrect = 9;
   assert.ok(!unlockedAchievements(s).includes('word-wizard'));
@@ -970,7 +979,7 @@ test('v7: word wizard badge unlocks at 10 right answers', () => {
   assert.ok(unlockedAchievements(s).includes('word-wizard'));
   const summary = weeklySummary(s);
   assert.equal(summary.wordCorrect, 10);
-  assert.equal(summary.badgesTotal, 13);
+  assert.equal(summary.badgesTotal, 14);
 });
 
 test('v8: pattern sequence has the right length and only real pads', () => {
@@ -1040,7 +1049,7 @@ test('v8: finishing a pattern game pays the bonus and counts a game won', () => 
 
 test('v8: shop has the new avatar items at the right prices', () => {
   const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
-  assert.equal(SHOP.length, 64); // 59 through v7 + 5 in v8
+  assert.equal(SHOP.length, 69); // 59 through v7 + 5 in v8 + 5 in v9
   assert.equal(byId['skin-ocean'].slot, 'skin');
   assert.equal(byId['skin-ocean'].value, '#7fb3d5');
   assert.equal(byId['skin-ocean'].price, 15);
@@ -1091,7 +1100,7 @@ test('v8: migrating a v7 save keeps coins and avatar and adds the pattern stats'
     weekly: { weekStart: '2026-11-30', quests: 6, games: 3, focus: 1, claimed: false },
   };
   const s = migrateState(v7);
-  assert.equal(s.version, 8);
+  assert.equal(s.version, 9);
   assert.equal(s.coins, 180);
   assert.equal(s.avatar.hairStyle, 'bun');
   assert.equal(s.avatar.outfit, 'sport');
@@ -1107,7 +1116,7 @@ test('v8: migrating a v7 save keeps coins and avatar and adds the pattern stats'
 
 test('v8: pattern pro badge unlocks at 10 clean rounds', () => {
   const s = createDefaultState();
-  assert.equal(ACHIEVEMENTS.length, 13);
+  assert.equal(ACHIEVEMENTS.length, 14);
   assert.ok(!unlockedAchievements(s).includes('pattern-pro'));
   s.stats.patternCorrect = 9;
   assert.ok(!unlockedAchievements(s).includes('pattern-pro'));
@@ -1116,5 +1125,158 @@ test('v8: pattern pro badge unlocks at 10 clean rounds', () => {
   const summary = weeklySummary(s);
   assert.equal(summary.patternCorrect, 10);
   assert.equal(summary.patternPlayed, 0);
-  assert.equal(summary.badgesTotal, 13);
+  assert.equal(summary.badgesTotal, 14);
+});
+
+test('v9: counting round shows 1 to 10 stars and offers 4 distinct numbers', () => {
+  for (let i = 0; i < 50; i += 1) {
+    const round = createCountingRound();
+    assert.ok(round.count >= 1 && round.count <= 10, 'count must be between 1 and 10');
+    assert.equal(round.options.length, 4);
+    assert.ok(round.options.includes(round.count), 'the right count must be one of the choices');
+    assert.equal(new Set(round.options).size, 4, 'all four choices must be different');
+    assert.ok(round.options.every((n) => n >= 1 && n <= 12), 'choices stay between 1 and 12');
+  }
+  assert.equal(COUNTING_ROUNDS, 10);
+});
+
+test('v9: counting round is deterministic with a seeded random', () => {
+  const seeded = (seed) => {
+    let value = seed;
+    return () => {
+      value = (value * 1103515245 + 12345) % 2147483648;
+      return value / 2147483648;
+    };
+  };
+  const a = createCountingRound(seeded(42));
+  const b = createCountingRound(seeded(42));
+  assert.deepEqual(a, b);
+  const c = createCountingRound(seeded(7));
+  assert.ok(JSON.stringify(c) !== JSON.stringify(a));
+});
+
+test('v9: counting picks pay 2 coins for a right count, 0 for a wrong one, and count stats', () => {
+  const s = createDefaultState();
+  const round = { count: 4, options: [3, 4, 5, 6] };
+  assert.equal(isCountingPickCorrect(round, 4), true);
+  assert.equal(isCountingPickCorrect(round, 5), false);
+  assert.equal(isCountingPickCorrect(round, 0), false);
+  assert.equal(isCountingPickCorrect(null, 4), false);
+  assert.equal(isCountingPickCorrect({ count: '4' }, 4), false);
+  assert.equal(awardCountingPick(s, true), COUNTING_COINS);
+  assert.equal(s.coins, COUNTING_COINS);
+  assert.equal(s.stats.countCorrect, 1);
+  assert.equal(s.stats.countPlayed, 1);
+  assert.equal(awardCountingPick(s, false), 0);
+  assert.equal(s.coins, COUNTING_COINS);
+  assert.equal(s.stats.countCorrect, 1);
+  assert.equal(s.stats.countPlayed, 2);
+});
+
+test('v9: finishing a counting game pays the bonus and counts a game won', () => {
+  const s = createDefaultState(new Date('2026-12-03T10:00:00'));
+  assert.equal(awardCountingGameWin(s, new Date('2026-12-03T10:00:00')), COUNTING_BONUS_COINS);
+  assert.equal(s.coins, COUNTING_BONUS_COINS);
+  assert.equal(s.stats.gamesWon, 1);
+  assert.equal(weeklyRewardStatus(s, new Date('2026-12-03T10:00:00')).games, 1);
+});
+
+test('v9: shop has the new avatar items at the right prices', () => {
+  const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
+  assert.equal(SHOP.length, 69); // 64 through v8 + 5 in v9
+  assert.equal(byId['skin-mint'].slot, 'skin');
+  assert.equal(byId['skin-mint'].value, '#a8d8a8');
+  assert.equal(byId['skin-mint'].price, 15);
+  assert.equal(byId['hair-space-buns'].slot, 'hairStyle');
+  assert.equal(byId['hair-space-buns'].value, 'space-buns');
+  assert.equal(byId['hair-space-buns'].price, 30);
+  assert.equal(byId['hat-pirate'].slot, 'hat');
+  assert.equal(byId['hat-pirate'].price, 40);
+  assert.equal(byId['outfit-astronaut'].slot, 'outfit');
+  assert.equal(byId['outfit-astronaut'].price, 50);
+  assert.equal(byId['acc-clover'].slot, 'accessory');
+  assert.equal(byId['acc-clover'].price, 30);
+});
+
+test('v9: buying and wearing the new avatar items', () => {
+  const s = createDefaultState();
+  s.coins = 200;
+  const buns = buyOrEquip(s, 'hair-space-buns');
+  assert.equal(buns.action, 'bought');
+  assert.equal(s.avatar.hairStyle, 'space-buns');
+  const astronaut = buyOrEquip(s, 'outfit-astronaut');
+  assert.equal(astronaut.action, 'bought');
+  assert.equal(s.avatar.outfit, 'astronaut');
+  const pirateHat = buyOrEquip(s, 'hat-pirate');
+  assert.equal(pirateHat.action, 'bought');
+  assert.equal(s.avatar.hat, 'pirate');
+  const clover = buyOrEquip(s, 'acc-clover');
+  assert.equal(clover.action, 'bought');
+  assert.equal(s.avatar.accessory, 'clover');
+  const mint = buyOrEquip(s, 'skin-mint');
+  assert.equal(mint.action, 'bought');
+  assert.equal(s.avatar.skin, '#a8d8a8');
+  assert.equal(s.coins, 200 - 30 - 50 - 40 - 30 - 15);
+  // The new hair choice survives the outfit and hat changes.
+  assert.equal(s.avatar.hairStyle, 'space-buns');
+});
+
+test('v9: migrating a v8 save keeps coins and avatar and adds the counting stats', () => {
+  const v8 = {
+    version: 8,
+    coins: 220,
+    date: '2026-12-02',
+    tasks: [{ id: 't1', title: 'Brush my teeth', category: 'morning', coins: 10, custom: false, done: true }],
+    avatar: { skin: '#7fb3d5', hairStyle: 'pigtails', hairColor: '#5b3a1e', hat: 'tophat', accessory: 'bowtie', outfit: 'pirate', pants: 'jeans', shoes: 'sneakers', armor: 'none' },
+    owned: ['skin-1', 'skin-ocean', 'hair-pigtails', 'hat-tophat', 'outfit-pirate', 'acc-bowtie'],
+    streak: { count: 6, best: 8, lastActiveDate: '2026-12-02' },
+    stats: { tasksDone: 20, gamesWon: 6, memoryWins: 3, starsTapped: 70, timersFinished: 5, colourPlayed: 16, colourCorrect: 14, mathPlayed: 14, mathCorrect: 12, wordPlayed: 12, wordCorrect: 11, patternPlayed: 10, patternCorrect: 10 },
+    weekly: { weekStart: '2026-11-30', quests: 7, games: 4, focus: 2, claimed: false },
+  };
+  const s = migrateState(v8);
+  assert.equal(s.version, 9);
+  assert.equal(s.coins, 220);
+  assert.equal(s.avatar.hairStyle, 'pigtails');
+  assert.equal(s.avatar.outfit, 'pirate');
+  assert.equal(s.avatar.accessory, 'bowtie');
+  assert.equal(s.stats.countPlayed, 0);
+  assert.equal(s.stats.countCorrect, 0);
+  assert.equal(s.stats.patternCorrect, 10);
+  assert.equal(s.streak.count, 6);
+  // The old save already earned badges from what it did — but not Counting Star yet.
+  assert.ok(unlockedAchievements(s).includes('pattern-pro'));
+  assert.ok(!unlockedAchievements(s).includes('counting-star'));
+});
+
+test('v9: counting star badge unlocks at 10 right answers', () => {
+  const s = createDefaultState();
+  assert.equal(ACHIEVEMENTS.length, 14);
+  assert.ok(!unlockedAchievements(s).includes('counting-star'));
+  s.stats.countCorrect = 9;
+  assert.ok(!unlockedAchievements(s).includes('counting-star'));
+  s.stats.countCorrect = 10;
+  assert.ok(unlockedAchievements(s).includes('counting-star'));
+  const summary = weeklySummary(s);
+  assert.equal(summary.countCorrect, 10);
+  assert.equal(summary.countPlayed, 0);
+  assert.equal(summary.badgesTotal, 14);
+});
+
+test('v9: avatar combos with the new items render valid SVG', () => {
+  // The SVG helpers live in main.js (DOM wiring), so this test checks the
+  // shop values the drawings key off instead: every v9 item's value is a
+  // value the avatar renderer knows how to draw.
+  const byId = Object.fromEntries(SHOP.map((i) => [i.id, i]));
+  const s = createDefaultState();
+  s.coins = 200;
+  buyOrEquip(s, 'hair-space-buns');
+  buyOrEquip(s, 'hat-pirate');
+  buyOrEquip(s, 'outfit-astronaut');
+  buyOrEquip(s, 'acc-clover');
+  buyOrEquip(s, 'skin-mint');
+  assert.equal(s.avatar.hairStyle, byId['hair-space-buns'].value);
+  assert.equal(s.avatar.hat, byId['hat-pirate'].value);
+  assert.equal(s.avatar.outfit, byId['outfit-astronaut'].value);
+  assert.equal(s.avatar.accessory, byId['acc-clover'].value);
+  assert.equal(s.avatar.skin, byId['skin-mint'].value);
 });

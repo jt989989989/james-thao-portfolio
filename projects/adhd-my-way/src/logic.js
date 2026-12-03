@@ -37,6 +37,9 @@ export const WORD_BUILDER_ROUNDS = 10; // rounds in one Word Builder game
 export const PATTERN_COINS = 2; // coins for finishing a Pattern Power round with no mistake
 export const PATTERN_BONUS_COINS = 10; // bonus for finishing all Pattern Power rounds
 export const PATTERN_ROUNDS = 10; // rounds in one Pattern Power game
+export const COUNTING_COINS = 2; // coins per correct Counting Stars answer
+export const COUNTING_BONUS_COINS = 10; // bonus for finishing all Counting Stars rounds
+export const COUNTING_ROUNDS = 10; // rounds in one Counting Stars game
 
 // Pattern Power (v8): four big coloured pads. The game lights them up in
 // a sequence and the child taps them back in the same order. Sequences
@@ -173,6 +176,12 @@ export const SHOP = [
   { id: 'hat-tophat', slot: 'hat', name: 'Top Hat', value: 'tophat', price: 40 },
   { id: 'outfit-pirate', slot: 'outfit', name: 'Pirate Shirt', value: 'pirate', price: 45 },
   { id: 'acc-bowtie', slot: 'accessory', name: 'Bow Tie', value: 'bowtie', price: 25 },
+  // v9: a mint skin, space buns, a pirate hat, an astronaut suit and a lucky clover.
+  { id: 'skin-mint', slot: 'skin', name: 'Mint', value: '#a8d8a8', price: 15 },
+  { id: 'hair-space-buns', slot: 'hairStyle', name: 'Space Buns', value: 'space-buns', price: 30 },
+  { id: 'hat-pirate', slot: 'hat', name: 'Pirate Hat', value: 'pirate', price: 40 },
+  { id: 'outfit-astronaut', slot: 'outfit', name: 'Astronaut Suit', value: 'astronaut', price: 50 },
+  { id: 'acc-clover', slot: 'accessory', name: 'Lucky Clover', value: 'clover', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -200,7 +209,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 8,
+    version: 9,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -222,30 +231,31 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0 },
   };
 }
 
 // Fill in any stats keys an older save is missing (v1/v2 saves have no
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
-// stats; v6 saves have no word stats; v7 saves have no pattern stats);
+// stats; v6 saves have no word stats; v7 saves have no pattern stats;
+// v8 saves have no counting stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7 state up to v8 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8 state up to v9 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
-// word stats, and the v8 pattern stats.
+// word stats, the v8 pattern stats, and the v9 counting stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -274,7 +284,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 8;
+  state.version = 9;
   return state;
 }
 
@@ -374,6 +384,7 @@ export const ACHIEVEMENTS = [
   { id: 'math-whiz', title: 'Math Whiz', icon: '🔢', text: 'Get 10 Quick Math answers right!', check: (s) => s.stats.mathCorrect >= 10 },
   { id: 'word-wizard', title: 'Word Wizard', icon: '📖', text: 'Get 10 Word Builder answers right!', check: (s) => s.stats.wordCorrect >= 10 },
   { id: 'pattern-pro', title: 'Pattern Pro', icon: '🧩', text: 'Finish 10 Pattern Power rounds with no mistakes!', check: (s) => s.stats.patternCorrect >= 10 },
+  { id: 'counting-star', title: 'Counting Star', icon: '✨', text: 'Get 10 Counting Stars answers right!', check: (s) => s.stats.countCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -416,6 +427,8 @@ export function weeklySummary(state, date = new Date()) {
     wordPlayed: state.stats.wordPlayed,
     patternCorrect: state.stats.patternCorrect,
     patternPlayed: state.stats.patternPlayed,
+    countCorrect: state.stats.countCorrect,
+    countPlayed: state.stats.countPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -771,4 +784,54 @@ export function awardPatternGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return PATTERN_BONUS_COINS;
+}
+
+// ---------- v9: Counting Stars ----------
+// One round: a row of 1–10 stars to count, plus 4 big number buttons to
+// choose from (the right count plus 3 close distractors, shuffled).
+// Counting is the skill being practised — no reading or sums needed.
+export function createCountingRound(random = Math.random) {
+  const count = 1 + Math.floor(random() * 10); // 1–10 stars
+  // Distractors: close to the count (off by 1, 2 or 3), never below 1,
+  // never above 12, never the count twice, never repeated.
+  const options = [count];
+  const offsets = [1, -1, 2, -2, 3, -3];
+  for (let i = offsets.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [offsets[i], offsets[j]] = [offsets[j], offsets[i]];
+  }
+  for (const offset of offsets) {
+    if (options.length >= 4) break;
+    const candidate = count + offset;
+    if (candidate >= 1 && candidate <= 12 && !options.includes(candidate)) options.push(candidate);
+  }
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { count, options };
+}
+
+export function isCountingPickCorrect(round, value) {
+  return !!round && typeof round.count === 'number' && value === round.count;
+}
+
+// A correct count earns COUNTING_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardCountingPick(state, correct) {
+  ensureStats(state);
+  state.stats.countPlayed += 1;
+  if (!correct) return 0;
+  state.stats.countCorrect += 1;
+  state.coins += COUNTING_COINS;
+  return COUNTING_COINS;
+}
+
+// Finishing all COUNTING_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardCountingGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += COUNTING_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return COUNTING_BONUS_COINS;
 }

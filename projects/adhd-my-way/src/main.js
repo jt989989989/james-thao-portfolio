@@ -8,6 +8,8 @@ import {
   CATEGORIES,
   COLOUR_GAME_BONUS_COINS,
   COLOUR_ROUNDS,
+  COUNTING_BONUS_COINS,
+  COUNTING_ROUNDS,
   MEMORY_WIN_COINS,
   PATTERN_BONUS_COINS,
   PATTERN_ROUNDS,
@@ -24,6 +26,8 @@ import {
   applyDailyReset,
   awardColourGameWin,
   awardColourPick,
+  awardCountingGameWin,
+  awardCountingPick,
   awardMemoryWin,
   awardPatternGameWin,
   awardPatternRound,
@@ -35,6 +39,7 @@ import {
   categoryById,
   claimWeeklyReward,
   createColourRound,
+  createCountingRound,
   createDefaultState,
   createMemoryDeck,
   createPatternSequence,
@@ -42,6 +47,7 @@ import {
   createWordBuilderRound,
   finishFocusSession,
   isColourPickCorrect,
+  isCountingPickCorrect,
   isMemoryMatch,
   isPatternPickCorrect,
   isQuickMathPickCorrect,
@@ -66,12 +72,12 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
-    // pattern stats) are filled in by migrateState.
+    // pattern stats, counting stats) are filled in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
     return state;
@@ -164,6 +170,10 @@ function hairSvg(style, color) {
       // v8: the same cap, with two short puffs tied low on the sides.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><ellipse cx="42" cy="112" rx="11" ry="20" fill="${color}"/><ellipse cx="158" cy="112" rx="11" ry="20" fill="${color}"/><rect x="34" y="88" width="16" height="8" rx="4" fill="#ff6b9d"/><rect x="150" y="88" width="16" height="8" rx="4" fill="#ff6b9d"/>`;
       break;
+    case 'space-buns':
+      // v9: the same cap, with two round buns riding high on top.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="56" cy="16" r="15" fill="${color}"/><circle cx="144" cy="16" r="15" fill="${color}"/><path d="M44 10 Q56 0 68 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/><path d="M132 10 Q144 0 156 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -191,6 +201,9 @@ function hatSvg(hat) {
     case 'tophat':
       // v8: a tall black top hat with a brim and a gold band.
       return `<rect x="72" y="6" width="56" height="38" rx="4" fill="#222222"/><rect x="56" y="40" width="88" height="9" rx="4" fill="#222222"/><rect x="72" y="34" width="56" height="8" fill="#f2c94c"/>`;
+    case 'pirate':
+      // v9: a pirate tricorn — a wide three-cornered hat with a gold trim.
+      return `<path d="M34 52 Q48 6 100 6 Q152 6 166 52 Q140 38 100 38 Q60 38 34 52 Z" fill="#222222"/><path d="M40 46 Q100 26 160 46" fill="none" stroke="#f2c94c" stroke-width="3"/><circle cx="100" cy="26" r="5" fill="#e63946"/>`;
     default:
       return '';
   }
@@ -219,6 +232,9 @@ function accessorySvg(acc) {
     case 'bowtie':
       // v8: a little bow tie at the neck.
       return `<path d="M100 124 L84 114 L84 134 Z" fill="#e63946"/><path d="M100 124 L116 114 L116 134 Z" fill="#e63946"/><circle cx="100" cy="124" r="5" fill="#c1121f"/>`;
+    case 'clover':
+      // v9: a lucky four-leaf clover badge on the chest.
+      return `<circle cx="116" cy="162" r="6" fill="#51cf66"/><circle cx="128" cy="162" r="6" fill="#51cf66"/><circle cx="116" cy="174" r="6" fill="#51cf66"/><circle cx="128" cy="174" r="6" fill="#51cf66"/><path d="M122 178 Q122 188 116 192" fill="none" stroke="#2e7d32" stroke-width="2.5" stroke-linecap="round"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -248,6 +264,9 @@ function outfitSvg(outfit) {
     case 'pirate':
       // v8: a pirate shirt — navy with white stripes and a gold coin button.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#2b3a55"/><rect x="68" y="146" width="64" height="8" fill="#ffffff"/><rect x="68" y="166" width="64" height="8" fill="#ffffff"/><rect x="68" y="186" width="64" height="8" fill="#ffffff"/><circle cx="100" cy="156" r="6" fill="#f2c94c" stroke="#b8860b" stroke-width="1.5"/>`;
+    case 'astronaut':
+      // v9: an astronaut suit — white with a grey chest panel and coloured buttons.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#f5f5f5" stroke="#b8c4cc" stroke-width="2"/><rect x="82" y="142" width="36" height="26" rx="6" fill="#b8c4cc"/><circle cx="92" cy="152" r="3.5" fill="#e63946"/><circle cx="104" cy="152" r="3.5" fill="#51cf66"/><circle cx="110" cy="162" r="3.5" fill="#4dabff"/><line x1="100" y1="168" x2="100" y2="196" stroke="#b8c4cc" stroke-width="3"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -517,7 +536,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -562,7 +581,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -967,6 +986,65 @@ function advancePatternRound() {
   showPatternSequence();
 }
 
+// ---------- counting stars ----------
+// v9: count the stars shown, tap the right number. 10 rounds;
+// +2 coins per right count, +10 bonus for finishing the game.
+const countGame = { playing: false, round: 0, correct: 0, current: null };
+
+function renderCounting() {
+  const question = $('#count-question');
+  const stars = $('#count-stars');
+  const options = $('#count-options');
+  const status = $('#count-status');
+  if (!countGame.playing) {
+    question.textContent = 'Press Start and count the stars!';
+    stars.textContent = '⭐⭐⭐';
+    options.innerHTML = '';
+    status.textContent = `${COUNTING_ROUNDS} rounds · +2 coins for every right count · finish all ${COUNTING_ROUNDS} for a +${COUNTING_BONUS_COINS} bonus!`;
+    $('#count-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = 'How many stars do you see?';
+  stars.textContent = '⭐'.repeat(countGame.current.count);
+  options.innerHTML = '';
+  for (const value of countGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'count-btn';
+    btn.textContent = String(value);
+    btn.setAttribute('aria-label', `Count ${value}`);
+    btn.addEventListener('click', () => pickCount(value));
+    options.append(btn);
+  }
+  status.textContent = `Round ${countGame.round} of ${COUNTING_ROUNDS} · ${countGame.correct} right so far`;
+  $('#count-start').textContent = 'Playing…';
+}
+
+function pickCount(value) {
+  if (!countGame.playing || !countGame.current) return;
+  const right = isCountingPickCorrect(countGame.current, value);
+  awardCountingPick(state, right);
+  if (right) countGame.correct += 1;
+  save();
+  renderCoins();
+  if (countGame.round >= COUNTING_ROUNDS) {
+    countGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardCountingGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderCounting();
+    toast(`Counting Stars done! ${countGame.correct} of ${COUNTING_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  countGame.round += 1;
+  countGame.current = createCountingRound();
+  renderCounting();
+}
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1150,6 +1228,17 @@ function init() {
     showPatternSequence();
   });
   renderPattern();
+
+  // Counting Stars.
+  $('#count-start').addEventListener('click', () => {
+    if (countGame.playing) return;
+    countGame.playing = true;
+    countGame.round = 1;
+    countGame.correct = 0;
+    countGame.current = createCountingRound();
+    renderCounting();
+  });
+  renderCounting();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;
