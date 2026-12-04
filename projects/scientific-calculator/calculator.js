@@ -4,7 +4,9 @@
  * Recursive-descent parser: expression -> term -> factor -> postfix -> primary.
  *
  * Supports: + - * / % ^ (right-associative), parentheses, unary minus,
- * implicit multiplication (2(3+4), 2pi), factorial (n!), constants pi / e / Ans,
+ * implicit multiplication (2(3+4), 2pi), factorial (n!), permutations
+ * perm(n, k) / npr(n, k) and combinations comb(n, k) / ncr(n, k),
+ * constants pi / e / Ans,
  * sin cos tan asin acos atan sinh cosh tanh, log (base 10), ln, sqrt, cbrt,
  * abs, exp, floor, ceil, round.
  * Trig uses degrees when context.angleMode is 'deg', radians otherwise.
@@ -30,6 +32,13 @@
     sin: 1, cos: 1, tan: 1, asin: 1, acos: 1, atan: 1,
     sinh: 1, cosh: 1, tanh: 1, log: 1, ln: 1, sqrt: 1,
     cbrt: 1, abs: 1, exp: 1, floor: 1, ceil: 1, round: 1,
+  };
+
+  // Two-argument functions: permutations perm(n, k) / npr(n, k),
+  // combinations comb(n, k) / ncr(n, k). n and k must be whole numbers
+  // with 0 <= k <= n.
+  const TWO_ARG_FUNCTIONS = {
+    perm: 1, npr: 1, comb: 1, ncr: 1,
   };
 
   function tokenize(input) {
@@ -176,6 +185,17 @@
         else throw new CalculatorError("Missing closing parenthesis");
         return this.applyFunction(name, arg);
       }
+      if (name in TWO_ARG_FUNCTIONS) {
+        if (this.peek().value === "(") this.next();
+        else throw new CalculatorError("Function '" + name + "' needs parentheses");
+        const first = this.parseExpression();
+        if (this.peek().value === ",") this.next();
+        else throw new CalculatorError("Function '" + name + "' needs two values, like " + name + "(5, 2)");
+        const second = this.parseExpression();
+        if (this.peek().value === ")") this.next();
+        else throw new CalculatorError("Missing closing parenthesis");
+        return this.applyTwoArgFunction(name, first, second);
+      }
       throw new CalculatorError("Unknown name '" + name + "'");
     }
     throw new CalculatorError("Expected a number, function, or '('");
@@ -220,6 +240,17 @@
       case "round": return Math.round(x);
       default: throw new CalculatorError("Unknown function '" + name + "'");
     }
+  };
+
+  Parser.prototype.applyTwoArgFunction = function (name, n, k) {
+    if (!Number.isInteger(n) || !Number.isInteger(k) || n < 0 || k < 0 || k > n) {
+      throw new CalculatorError(name + " needs whole numbers with 0 <= k <= n");
+    }
+    if (n > 170) throw new CalculatorError(name + " result is too large");
+    if (name === "perm" || name === "npr") {
+      return factorial(n) / factorial(n - k);
+    }
+    return factorial(n) / (factorial(k) * factorial(n - k));
   };
 
   function calculate(expression, context) {

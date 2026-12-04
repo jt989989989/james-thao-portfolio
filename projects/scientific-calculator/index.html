@@ -32,6 +32,8 @@
   #historyList li { padding:6px 4px; border-bottom:1px solid var(--line); cursor:pointer; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
   #historyList li:hover { color:var(--accent); }
   .empty { color:var(--muted); font-size:13px; }
+  .keys-help { color:var(--muted); font-size:12px; margin:0 0 12px; line-height:1.7; }
+  .keys-help kbd { background:var(--fn); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
   kbd { font-family:ui-monospace,Menlo,monospace; }
 </style>
 </head>
@@ -44,6 +46,8 @@
     <input id="expr" type="text" placeholder="e.g. sin(30)+2^10" autocomplete="off" spellcheck="false" aria-label="Expression" />
     <div id="result" aria-live="polite"></div>
   </div>
+
+  <p class="keys-help" id="keysHelp">Keyboard: <kbd>Enter</kbd> calculate &middot; <kbd>Esc</kbd> clear &middot; <kbd>Backspace</kbd> delete a character &middot; <kbd>?</kbd> show or hide this help</p>
 
   <div class="row">
     <button id="degBtn" class="active" type="button">DEG</button>
@@ -81,6 +85,7 @@
 (function () {
   var exprInput = document.getElementById("expr");
   var resultEl = document.getElementById("result");
+  var keysHelp = document.getElementById("keysHelp");
   var historyList = document.getElementById("historyList");
   var degBtn = document.getElementById("degBtn");
   var radBtn = document.getElementById("radBtn");
@@ -94,6 +99,7 @@
     ["4", ""], ["5", ""], ["6", ""], ["*", "op"], ["/", "op"],
     ["1", ""], ["2", ""], ["3", ""], ["+", "op"], ["-", "op"],
     ["0", ""], [".", ""], ["^", "op"], ["!", "op"], ["floor(", "fn"],
+    ["perm(", "fn"], ["comb(", "fn"], ["ceil(", "fn"], ["round(", "fn"], ["sinh(", "fn"],
   ];
 
   var keysEl = document.getElementById("keys");
@@ -181,6 +187,7 @@
   exprInput.addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); evaluate(); }
     else if (e.key === "Escape") { exprInput.value = ""; showResult("", false); }
+    else if (e.key === "?") { e.preventDefault(); keysHelp.style.display = keysHelp.style.display === "none" ? "" : "none"; }
   });
 
   exprInput.focus();

@@ -42,6 +42,33 @@ test("Ans reuse", () => {
   assert.equal(calculate("Ans+1", { ans: 41 }), 42);
 });
 
+test("permutations and combinations", () => {
+  assert.equal(calculate("perm(5, 2)"), 20);
+  assert.equal(calculate("perm(5, 5)"), 120);
+  assert.equal(calculate("perm(5, 0)"), 1);
+  assert.equal(calculate("perm(10, 3)"), 720);
+  assert.equal(calculate("npr(5, 2)"), 20); // nPr alias
+  assert.equal(calculate("comb(5, 2)"), 10);
+  assert.equal(calculate("comb(10, 3)"), 120);
+  assert.equal(calculate("comb(5, 5)"), 1);
+  assert.equal(calculate("comb(5, 0)"), 1);
+  assert.equal(calculate("ncr(10, 3)"), 120); // nCr alias
+  assert.equal(calculate("2*comb(6, 2)"), 30);
+  assert.equal(calculate("comb(5, 2)!"), 3628800); // (10)! via postfix factorial
+  assert.equal(calculate("perm(4, 2)+comb(4, 2)"), 18);
+});
+
+test("permutation and combination errors are clear, not crashes", () => {
+  assert.throws(() => calculate("perm(5, 6)"), /0 <= k <= n/);
+  assert.throws(() => calculate("comb(5, 6)"), /0 <= k <= n/);
+  assert.throws(() => calculate("perm(2.5, 1)"), /whole numbers/);
+  assert.throws(() => calculate("comb(0-1, 0)"), /whole numbers/);
+  assert.throws(() => calculate("perm(200, 1)"), /too large/);
+  assert.throws(() => calculate("perm(5)"), /needs two values/);
+  assert.throws(() => calculate("perm(5, 2, 3)"), /closing parenthesis/);
+  assert.throws(() => calculate("perm(5, 2"), /closing parenthesis/);
+});
+
 test("errors are clear, not crashes", () => {
   assert.throws(() => calculate("1/0"), /divide by zero/);
   assert.throws(() => calculate("sqrt(0-1)"), /sqrt/);
