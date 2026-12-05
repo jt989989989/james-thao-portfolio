@@ -15,6 +15,12 @@ Usage:
     python log_analyzer.py sample_auth.log --threshold 5 --window-minutes 10 --output report.json
     python log_analyzer.py sample_auth.log --normal-hours 07:00-19:00
     python log_analyzer.py sample_auth.log --known-ips known_ips.json
+    python log_analyzer.py sample_auth.log --csv findings.csv --daily-summary
+
+The CSV export writes one row per finding (date, type, severity, user,
+ip, count, first/last seen, detail) so the findings open in a spreadsheet.
+The daily summary groups the same findings by calendar day, for a
+day-by-day handover view.
 
 The known-IP list is a JSON file mapping each user to the IPs they
 normally log in from, e.g. {"jthao": ["203.0.113.10"]}. A successful
@@ -33,6 +39,7 @@ Only the Python standard library is used.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -47,7 +54,7 @@ LINE_RE = re.compile(
     r"user=(?P<user>\S+)\s+ip=(?P<ip>\S+)\s*$"
 )
 TS_FORMAT = "%Y-%m-%d %H:%M:%S"
-__version__ = "4.0.0"
+__version__ = "5.0.0"
 
 
 @dataclass(frozen=True)
@@ -284,6 +291,108 @@ def find_success_after_failures(events: list[LoginEvent]) -> list[dict]:
     return findings
 
 
+def finding_date(finding: dict) -> str:
+    """The calendar day a finding belongs to, as YYYY-MM-DD.
+
+    Each finding type carries its date in a different field, so this one
+    helper is the single place that knows where to look.
+    """
+    for field in ("window_start", "timestamp", "first_seen"):
+        if field in finding:
+            return finding[field][:10]
+    raise KeyError(f"Finding has no date field: {finding!r}")
+
+
+def finding_to_csv_row(finding: dict) -> dict:
+    """Flatten one finding into a CSV row.
+
+    Columns: date, type, severity, user, ip, count, first_seen,
+    last_seen, detail. Fields a finding type does not carry stay empty.
+    """
+    finding_type = finding["type"]
+    row = {
+        "date": finding_date(finding),
+        "type": finding_type,
+        "severity": finding.get("severity", ""),
+        "user": finding.get("user", ""),
+        "ip": finding.get("ip", ""),
+        "count": "",
+        "first_seen": "",
+        "last_seen": "",
+        "detail": finding.get("note", ""),
+    }
+    if finding_type == "brute_force":
+        row["count"] = finding["failed_in_window"]
+        row["first_seen"] = finding["window_start"]
+        row["detail"] = (
+            f"{finding['failed_in_window']} failures in "
+            f"{finding['window_minutes']} min "
+            f"(total {finding['total_failed']})"
+        )
+    elif finding_type == "new_ip_login":
+        row["count"] = finding["successful_logins"]
+        row["first_seen"] = finding["first_seen"]
+    elif finding_type in ("unusual_hours_login", "success_after_failures"):
+        row["count"] = 1
+        row["first_seen"] = finding["timestamp"]
+    return row
+
+
+CSV_COLUMNS = [
+    "date", "type", "severity", "user", "ip",
+    "count", "first_seen", "last_seen", "detail",
+]
+
+
+def all_findings(report: dict) -> list[dict]:
+    """Every finding in a report, in one flat list."""
+    findings: list[dict] = []
+    for key in ("brute_force", "success_after_failures",
+                "unusual_hours_logins", "new_ip_logins"):
+        findings.extend(report.get(key, []))
+    return findings
+
+
+def findings_to_csv_rows(report: dict) -> list[dict]:
+    """All findings as CSV rows, sorted by date then type."""
+    rows = [finding_to_csv_row(f) for f in all_findings(report)]
+    return sorted(rows, key=lambda r: (r["date"], r["type"]))
+
+
+def write_findings_csv(report: dict, path: Path) -> int:
+    """Write the report's findings to a CSV file. Returns the row count."""
+    rows = findings_to_csv_rows(report)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
+
+
+def finding_short_line(finding: dict) -> str:
+    """One-line human summary of a finding for the daily summary print."""
+    row = finding_to_csv_row(finding)
+    who = " ".join(part for part in (row["user"], row["ip"]) if part)
+    line = f"[{row['severity'] or '-'}] {row['type']} {who} — {row['detail']}"
+    return line.rstrip(" —")
+
+
+def daily_summary(report: dict) -> dict:
+    """Group findings by calendar day.
+
+    Returns {date: {"total": n, "by_type": {type: count},
+    "findings": [...]}} with days in chronological order.
+    """
+    days: dict[str, dict] = {}
+    for finding in all_findings(report):
+        day = finding_date(finding)
+        entry = days.setdefault(day, {"total": 0, "by_type": {}, "findings": []})
+        entry["total"] += 1
+        entry["by_type"][finding["type"]] = entry["by_type"].get(finding["type"], 0) + 1
+        entry["findings"].append(finding)
+    return dict(sorted(days.items()))
+
+
 def summarize(events: list[LoginEvent]) -> dict:
     total = len(events)
     failed = sum(1 for e in events if e.result == "FAILED")
@@ -318,7 +427,7 @@ def analyze(
     known_ips: dict[str, set[str]] | None = None,
 ) -> dict:
     brute_force = find_brute_force(events, threshold, window_minutes)
-    return {
+    report = {
         "summary": summarize(events),
         "brute_force": brute_force,
         "success_after_failures": find_success_after_failures(events),
@@ -329,6 +438,8 @@ def analyze(
             suspicious_ips={f["ip"] for f in brute_force},
         ),
     }
+    report["daily_summary"] = daily_summary(report)
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -349,6 +460,12 @@ def main(argv: list[str] | None = None) -> int:
                              "new-IP check is skipped).")
     parser.add_argument("--output", type=Path, default=None,
                         help="Optional JSON report path")
+    parser.add_argument("--csv", type=Path, default=None,
+                        help="Optional CSV export of the findings "
+                             "(one row per finding)")
+    parser.add_argument("--daily-summary", action="store_true",
+                        help="Print findings grouped by day after the "
+                             "normal output")
     args = parser.parse_args(argv)
 
     try:
@@ -411,9 +528,28 @@ def main(argv: list[str] | None = None) -> int:
                   f"first seen {finding['first_seen']} "
                   f"({finding['successful_logins']} successful login(s))")
 
+    if args.daily_summary:
+        print("\nDaily summary:")
+        for day, entry in report["daily_summary"].items():
+            by_type = ", ".join(
+                f"{finding_type} {count}"
+                for finding_type, count in sorted(entry["by_type"].items())
+            )
+            print(f"  {day} — {entry['total']} finding(s) ({by_type})")
+            for finding in entry["findings"]:
+                print(f"    {finding_short_line(finding)}")
+
     if args.output:
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(f"\nReport written to {args.output}")
+    if args.csv:
+        try:
+            rows = write_findings_csv(report, args.csv)
+        except OSError as exc:
+            print(f"Error: could not write CSV report to {args.csv}: {exc}",
+                  file=sys.stderr)
+            return 2
+        print(f"\nCSV findings written to {args.csv} ({rows} rows)")
     return 0
 
 

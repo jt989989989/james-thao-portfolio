@@ -8,16 +8,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from log_analyzer import (
+    CSV_COLUMNS,
     analyze,
+    daily_summary,
     find_brute_force,
     find_new_ip_logins,
     find_unusual_hours,
+    finding_date,
+    finding_to_csv_row,
+    findings_to_csv_rows,
     is_outside_normal_hours,
     load_known_ips,
     main,
     parse_line,
     parse_log,
     parse_normal_hours,
+    write_findings_csv,
 )
 from datetime import time
 
@@ -110,7 +116,7 @@ class TestUnusualHours(unittest.TestCase):
         report = analyze(events)
         self.assertEqual(len(report["brute_force"]), 1)
         self.assertEqual(len(report["success_after_failures"]), 2)
-        self.assertEqual(len(report["unusual_hours_logins"]), 2)
+        self.assertEqual(len(report["unusual_hours_logins"]), 3)
         self.assertEqual(skipped, 1)
 
     def test_sample_file_new_ip_counts(self):
@@ -118,15 +124,15 @@ class TestUnusualHours(unittest.TestCase):
         events, _ = parse_log((project / "sample_auth.log").read_text(encoding="utf-8"))
         known = load_known_ips(project / "known_ips.json")
         report = analyze(events, known_ips=known)
-        self.assertEqual(len(report["new_ip_logins"]), 2)
-        by_user = {f["user"]: f for f in report["new_ip_logins"]}
+        self.assertEqual(len(report["new_ip_logins"]), 3)
+        by_pair = {(f["user"], f["ip"]): f for f in report["new_ip_logins"]}
         # admin's 03:12 success comes from the brute-forcing IP: high severity.
-        self.assertEqual(by_user["admin"]["ip"], "198.51.100.23")
-        self.assertEqual(by_user["admin"]["severity"], "high")
+        self.assertEqual(by_pair[("admin", "198.51.100.23")]["severity"], "high")
         # jthao's 14:05 success comes from an IP he has never used: medium.
-        self.assertEqual(by_user["jthao"]["ip"], "203.0.113.99")
-        self.assertEqual(by_user["jthao"]["severity"], "medium")
-        self.assertEqual(by_user["jthao"]["successful_logins"], 1)
+        self.assertEqual(by_pair[("jthao", "203.0.113.99")]["severity"], "medium")
+        self.assertEqual(by_pair[("jthao", "203.0.113.99")]["successful_logins"], 1)
+        # jthao's Nov 8 success comes from yet another new IP: medium.
+        self.assertEqual(by_pair[("jthao", "203.0.113.55")]["severity"], "medium")
 
 
 class TestNewIpLogins(unittest.TestCase):
@@ -244,6 +250,193 @@ class TestNewIpLogins(unittest.TestCase):
             code = main([str(project / "sample_auth.log"),
                          "--known-ips", str(project / "no-such-file.json")])
         self.assertEqual(code, 2)
+
+
+class TestCsvExportAndDailySummary(unittest.TestCase):
+    def _events(self, text):
+        events, _ = parse_log(text)
+        return events
+
+    def test_finding_date_each_type(self):
+        self.assertEqual(
+            finding_date({"type": "brute_force",
+                          "window_start": "2026-11-07 10:15:22"}),
+            "2026-11-07")
+        self.assertEqual(
+            finding_date({"type": "unusual_hours_login",
+                          "timestamp": "2026-11-08 03:12:44"}),
+            "2026-11-08")
+        self.assertEqual(
+            finding_date({"type": "new_ip_login",
+                          "first_seen": "2026-11-08 15:00:27"}),
+            "2026-11-08")
+        self.assertEqual(
+            finding_date({"type": "success_after_failures",
+                          "timestamp": "2026-11-07 09:15:05"}),
+            "2026-11-07")
+
+    def test_csv_row_brute_force(self):
+        events = self._events("\n".join(
+            f"2026-11-07 10:15:{i:02d} FAILED LOGIN user=admin ip=198.51.100.23"
+            for i in range(0, 30, 5)
+        ))
+        finding = find_brute_force(events, threshold=5, window_minutes=10)[0]
+        row = finding_to_csv_row(finding)
+        self.assertEqual(row["date"], "2026-11-07")
+        self.assertEqual(row["type"], "brute_force")
+        self.assertEqual(row["ip"], "198.51.100.23")
+        self.assertEqual(row["user"], "")
+        self.assertEqual(row["count"], 6)
+        self.assertEqual(row["first_seen"], "2026-11-07 10:15:00")
+        self.assertEqual(row["last_seen"], "")
+        self.assertIn("6 failures in 10 min", row["detail"])
+
+    def test_csv_row_new_ip(self):
+        events = self._events(
+            "2026-11-07 09:00:00 SUCCESS LOGIN user=jthao ip=203.0.113.99\n"
+            "2026-11-07 10:00:00 SUCCESS LOGIN user=jthao ip=203.0.113.99\n"
+        )
+        finding = find_new_ip_logins(events, {"jthao": {"203.0.113.10"}})[0]
+        row = finding_to_csv_row(finding)
+        self.assertEqual(row["date"], "2026-11-07")
+        self.assertEqual(row["type"], "new_ip_login")
+        self.assertEqual(row["user"], "jthao")
+        self.assertEqual(row["count"], 2)
+        self.assertEqual(row["first_seen"], "2026-11-07 09:00:00")
+        self.assertEqual(row["severity"], "medium")
+
+    def test_csv_row_success_after_failures_has_no_severity(self):
+        events = self._events(
+            "2026-11-07 09:14:03 FAILED LOGIN user=jthao ip=203.0.113.10\n"
+            "2026-11-07 09:15:05 SUCCESS LOGIN user=jthao ip=203.0.113.10\n"
+        )
+        report = analyze(events)
+        row = finding_to_csv_row(report["success_after_failures"][0])
+        self.assertEqual(row["type"], "success_after_failures")
+        self.assertEqual(row["severity"], "")
+        self.assertEqual(row["count"], 1)
+        self.assertEqual(row["first_seen"], "2026-11-07 09:15:05")
+
+    def test_csv_rows_sorted_by_date_then_type(self):
+        events = self._events(
+            "2026-11-08 03:12:44 SUCCESS LOGIN user=admin ip=198.51.100.23\n"
+            "2026-11-07 03:12:44 SUCCESS LOGIN user=admin ip=198.51.100.23\n"
+        )
+        report = analyze(events)
+        rows = findings_to_csv_rows(report)
+        self.assertEqual([r["date"] for r in rows], ["2026-11-07", "2026-11-08"])
+        self.assertTrue(all(set(r) == set(CSV_COLUMNS) for r in rows))
+
+    def test_daily_summary_groups_by_day(self):
+        events = self._events(
+            "2026-11-07 03:12:44 SUCCESS LOGIN user=admin ip=198.51.100.23\n"
+            "2026-11-07 09:02:11 SUCCESS LOGIN user=jthao ip=203.0.113.10\n"
+            "2026-11-08 02:30:15 SUCCESS LOGIN user=mlee ip=203.0.113.42\n"
+        )
+        report = analyze(events)
+        summary = daily_summary(report)
+        self.assertEqual(list(summary), ["2026-11-07", "2026-11-08"])
+        self.assertEqual(summary["2026-11-07"]["total"], 1)
+        self.assertEqual(summary["2026-11-07"]["by_type"],
+                         {"unusual_hours_login": 1})
+        self.assertEqual(summary["2026-11-08"]["total"], 1)
+        self.assertEqual(summary["2026-11-08"]["by_type"],
+                         {"unusual_hours_login": 1})
+
+    def test_daily_summary_empty_when_no_findings(self):
+        events = self._events(
+            "2026-11-07 09:02:11 SUCCESS LOGIN user=jthao ip=203.0.113.10\n"
+        )
+        self.assertEqual(daily_summary(analyze(events)), {})
+
+    def test_analyze_includes_daily_summary(self):
+        events = self._events(
+            "2026-11-07 03:12:44 SUCCESS LOGIN user=admin ip=198.51.100.23\n"
+        )
+        report = analyze(events)
+        self.assertIn("daily_summary", report)
+        self.assertEqual(report["daily_summary"]["2026-11-07"]["total"], 1)
+
+    def test_sample_file_daily_summary_counts(self):
+        project = Path(__file__).resolve().parents[1]
+        events, _ = parse_log((project / "sample_auth.log").read_text(encoding="utf-8"))
+        known = load_known_ips(project / "known_ips.json")
+        report = analyze(events, known_ips=known)
+        summary = report["daily_summary"]
+        self.assertEqual(list(summary), ["2026-11-07", "2026-11-08"])
+        self.assertEqual(summary["2026-11-07"]["total"], 7)
+        self.assertEqual(summary["2026-11-07"]["by_type"], {
+            "brute_force": 1,
+            "success_after_failures": 2,
+            "unusual_hours_login": 2,
+            "new_ip_login": 2,
+        })
+        self.assertEqual(summary["2026-11-08"]["total"], 2)
+        self.assertEqual(summary["2026-11-08"]["by_type"], {
+            "unusual_hours_login": 1,
+            "new_ip_login": 1,
+        })
+
+    def test_csv_file_round_trip_on_sample(self):
+        import csv
+        import tempfile
+
+        project = Path(__file__).resolve().parents[1]
+        events, _ = parse_log((project / "sample_auth.log").read_text(encoding="utf-8"))
+        known = load_known_ips(project / "known_ips.json")
+        report = analyze(events, known_ips=known)
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as tmp:
+            path = Path(tmp.name)
+        try:
+            rows_written = write_findings_csv(report, path)
+            self.assertEqual(rows_written, 9)
+            with path.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                self.assertEqual(reader.fieldnames, CSV_COLUMNS)
+                rows = list(reader)
+            self.assertEqual(len(rows), 9)
+            self.assertEqual(rows[0]["date"], "2026-11-07")
+            self.assertEqual(rows[-1]["date"], "2026-11-08")
+            types = {r["type"] for r in rows}
+            self.assertEqual(types, {"brute_force", "success_after_failures",
+                                     "unusual_hours_login", "new_ip_login"})
+        finally:
+            path.unlink()
+
+    def test_cli_csv_writes_file(self):
+        import tempfile
+
+        project = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "findings.csv"
+            code = main([str(project / "sample_auth.log"), "--csv", str(csv_path)])
+            self.assertEqual(code, 0)
+            self.assertTrue(csv_path.exists())
+            lines = csv_path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 10)  # header + 9 findings
+
+    def test_cli_csv_bad_path_exits_2(self):
+        import io
+        from contextlib import redirect_stderr
+
+        project = Path(__file__).resolve().parents[1]
+        with redirect_stderr(io.StringIO()):
+            code = main([str(project / "sample_auth.log"),
+                         "--csv", str(project / "no-such-dir" / "findings.csv")])
+        self.assertEqual(code, 2)
+
+    def test_cli_daily_summary_prints_section(self):
+        import io
+        from contextlib import redirect_stdout
+
+        project = Path(__file__).resolve().parents[1]
+        with redirect_stdout(io.StringIO()) as out:
+            code = main([str(project / "sample_auth.log"), "--daily-summary"])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn("Daily summary:", text)
+        self.assertIn("2026-11-07 — 7 finding(s)", text)
+        self.assertIn("2026-11-08 — 2 finding(s)", text)
 
 
 class TestParseLine(unittest.TestCase):
