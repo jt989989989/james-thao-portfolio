@@ -40,6 +40,9 @@ export const PATTERN_ROUNDS = 10; // rounds in one Pattern Power game
 export const COUNTING_COINS = 2; // coins per correct Counting Stars answer
 export const COUNTING_BONUS_COINS = 10; // bonus for finishing all Counting Stars rounds
 export const COUNTING_ROUNDS = 10; // rounds in one Counting Stars game
+export const SHAPE_COINS = 2; // coins per correct Shape Sorter tap
+export const SHAPE_BONUS_COINS = 10; // bonus for finishing all Shape Sorter rounds
+export const SHAPE_ROUNDS = 10; // rounds in one Shape Sorter game
 
 // Pattern Power (v8): four big coloured pads. The game lights them up in
 // a sequence and the child taps them back in the same order. Sequences
@@ -65,6 +68,18 @@ export function patternLengthForRound(round) {
 export const WORD_BUILDER_WORDS = [
   'CAT', 'DOG', 'SUN', 'PIG', 'BUS', 'EGG', 'ANT', 'BEE', 'FOX', 'HEN',
   'COW', 'OWL', 'BAT', 'PEN', 'CUP', 'MAP', 'TOP', 'JAM', 'BED', 'RED',
+];
+
+// Shape Sorter (v10): the shapes the child already knows from Memory
+// Match, now by name. The game names one shape and the child taps it out
+// of four big shape buttons.
+export const SHAPE_SHAPES = [
+  { id: 'circle', name: 'Circle', color: '#ff6b6b' },
+  { id: 'square', name: 'Square', color: '#4dabff' },
+  { id: 'triangle', name: 'Triangle', color: '#51cf66' },
+  { id: 'diamond', name: 'Diamond', color: '#f2c94c' },
+  { id: 'star', name: 'Star', color: '#9775fa' },
+  { id: 'heart', name: 'Heart', color: '#ff8fab' },
 ];
 
 // v4: weekly star reward — finish WEEKLY_QUEST_GOAL quests in one week
@@ -182,6 +197,12 @@ export const SHOP = [
   { id: 'hat-pirate', slot: 'hat', name: 'Pirate Hat', value: 'pirate', price: 40 },
   { id: 'outfit-astronaut', slot: 'outfit', name: 'Astronaut Suit', value: 'astronaut', price: 50 },
   { id: 'acc-clover', slot: 'accessory', name: 'Lucky Clover', value: 'clover', price: 30 },
+  // v10: a lavender skin, an afro, a viking helmet, a tuxedo and moon boots.
+  { id: 'skin-lavender', slot: 'skin', name: 'Lavender', value: '#c5b3f2', price: 15 },
+  { id: 'hair-afro', slot: 'hairStyle', name: 'Afro', value: 'afro', price: 30 },
+  { id: 'hat-viking', slot: 'hat', name: 'Viking Helmet', value: 'viking', price: 45 },
+  { id: 'outfit-tuxedo', slot: 'outfit', name: 'Tuxedo', value: 'tuxedo', price: 50 },
+  { id: 'shoes-moon-boots', slot: 'shoes', name: 'Moon Boots', value: 'moon-boots', price: 35 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -209,7 +230,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 9,
+    version: 10,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -231,31 +252,32 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0 },
   };
 }
 
 // Fill in any stats keys an older save is missing (v1/v2 saves have no
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
 // stats; v6 saves have no word stats; v7 saves have no pattern stats;
-// v8 saves have no counting stats);
+// v8 saves have no counting stats; v9 saves have no shape stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8 state up to v9 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9 state up to v10 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
-// word stats, the v8 pattern stats, and the v9 counting stats.
+// word stats, the v8 pattern stats, the v9 counting stats, and the v10
+// shape stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -284,7 +306,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 9;
+  state.version = 10;
   return state;
 }
 
@@ -385,6 +407,7 @@ export const ACHIEVEMENTS = [
   { id: 'word-wizard', title: 'Word Wizard', icon: '📖', text: 'Get 10 Word Builder answers right!', check: (s) => s.stats.wordCorrect >= 10 },
   { id: 'pattern-pro', title: 'Pattern Pro', icon: '🧩', text: 'Finish 10 Pattern Power rounds with no mistakes!', check: (s) => s.stats.patternCorrect >= 10 },
   { id: 'counting-star', title: 'Counting Star', icon: '✨', text: 'Get 10 Counting Stars answers right!', check: (s) => s.stats.countCorrect >= 10 },
+  { id: 'shape-star', title: 'Shape Star', icon: '🔷', text: 'Get 10 Shape Sorter answers right!', check: (s) => s.stats.shapeCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -429,6 +452,8 @@ export function weeklySummary(state, date = new Date()) {
     patternPlayed: state.stats.patternPlayed,
     countCorrect: state.stats.countCorrect,
     countPlayed: state.stats.countPlayed,
+    shapeCorrect: state.stats.shapeCorrect,
+    shapePlayed: state.stats.shapePlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -834,4 +859,47 @@ export function awardCountingGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return COUNTING_BONUS_COINS;
+}
+
+// ---------- v10: Shape Sorter ----------
+// One round: a target shape name plus 4 big shape buttons to choose from
+// (the target plus 3 other shapes, shuffled). The shapes are the ones the
+// child already knows from Memory Match — this game teaches their names.
+export function createShapeRound(random = Math.random) {
+  const target = SHAPE_SHAPES[Math.floor(random() * SHAPE_SHAPES.length)];
+  const others = SHAPE_SHAPES.filter((s) => s.id !== target.id);
+  for (let i = others.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [others[i], others[j]] = [others[j], others[i]];
+  }
+  const options = [target, ...others.slice(0, 3)];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { target, options };
+}
+
+export function isShapePickCorrect(round, shapeId) {
+  return !!round && !!round.target && round.target.id === shapeId;
+}
+
+// A correct tap earns SHAPE_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardShapePick(state, correct) {
+  ensureStats(state);
+  state.stats.shapePlayed += 1;
+  if (!correct) return 0;
+  state.stats.shapeCorrect += 1;
+  state.coins += SHAPE_COINS;
+  return SHAPE_COINS;
+}
+
+// Finishing all SHAPE_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardShapeGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += SHAPE_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return SHAPE_BONUS_COINS;
 }

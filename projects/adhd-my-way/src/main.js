@@ -15,6 +15,8 @@ import {
   PATTERN_ROUNDS,
   QUICK_MATH_BONUS_COINS,
   QUICK_MATH_ROUNDS,
+  SHAPE_BONUS_COINS,
+  SHAPE_ROUNDS,
   SHOP,
   STAR_TAP_COINS,
   STORAGE_KEY,
@@ -33,6 +35,8 @@ import {
   awardPatternRound,
   awardQuickMathGameWin,
   awardQuickMathPick,
+  awardShapeGameWin,
+  awardShapePick,
   awardWordBuilderGameWin,
   awardWordBuilderPick,
   buyOrEquip,
@@ -44,6 +48,7 @@ import {
   createMemoryDeck,
   createPatternSequence,
   createQuickMathRound,
+  createShapeRound,
   createWordBuilderRound,
   finishFocusSession,
   isColourPickCorrect,
@@ -51,6 +56,7 @@ import {
   isMemoryMatch,
   isPatternPickCorrect,
   isQuickMathPickCorrect,
+  isShapePickCorrect,
   isWordBuilderPickCorrect,
   migrateState,
   needsDailyReset,
@@ -72,12 +78,12 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
-    // pattern stats, counting stats) are filled in by migrateState.
+    // pattern stats, counting stats, shape stats) are filled in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
     return state;
@@ -174,6 +180,10 @@ function hairSvg(style, color) {
       // v9: the same cap, with two round buns riding high on top.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="56" cy="16" r="15" fill="${color}"/><circle cx="144" cy="16" r="15" fill="${color}"/><path d="M44 10 Q56 0 68 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/><path d="M132 10 Q144 0 156 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
       break;
+    case 'afro':
+      // v10: the same cap, with a big round puff of curls on top.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="52" cy="34" r="17" fill="${color}"/><circle cx="74" cy="20" r="19" fill="${color}"/><circle cx="100" cy="14" r="20" fill="${color}"/><circle cx="126" cy="20" r="19" fill="${color}"/><circle cx="148" cy="34" r="17" fill="${color}"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -204,6 +214,9 @@ function hatSvg(hat) {
     case 'pirate':
       // v9: a pirate tricorn — a wide three-cornered hat with a gold trim.
       return `<path d="M34 52 Q48 6 100 6 Q152 6 166 52 Q140 38 100 38 Q60 38 34 52 Z" fill="#222222"/><path d="M40 46 Q100 26 160 46" fill="none" stroke="#f2c94c" stroke-width="3"/><circle cx="100" cy="26" r="5" fill="#e63946"/>`;
+    case 'viking':
+      // v10: a viking helmet — a grey dome with two curved horns.
+      return `<path d="M56 48 Q56 12 100 12 Q144 12 144 48 L144 54 L56 54 Z" fill="#b8c4cc" stroke="#7f8c8d" stroke-width="2"/><path d="M60 34 Q36 26 34 6 Q56 12 64 28 Z" fill="#f5f5f5" stroke="#b8c4cc" stroke-width="2"/><path d="M140 34 Q164 26 166 6 Q144 12 136 28 Z" fill="#f5f5f5" stroke="#b8c4cc" stroke-width="2"/><rect x="56" y="46" width="88" height="8" rx="4" fill="#7f8c8d"/>`;
     default:
       return '';
   }
@@ -267,6 +280,9 @@ function outfitSvg(outfit) {
     case 'astronaut':
       // v9: an astronaut suit — white with a grey chest panel and coloured buttons.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#f5f5f5" stroke="#b8c4cc" stroke-width="2"/><rect x="82" y="142" width="36" height="26" rx="6" fill="#b8c4cc"/><circle cx="92" cy="152" r="3.5" fill="#e63946"/><circle cx="104" cy="152" r="3.5" fill="#51cf66"/><circle cx="110" cy="162" r="3.5" fill="#4dabff"/><line x1="100" y1="168" x2="100" y2="196" stroke="#b8c4cc" stroke-width="3"/>`;
+    case 'tuxedo':
+      // v10: a smart tuxedo — black jacket, white shirt front, gold buttons.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#222222"/><path d="M90 130 L100 158 L110 130 L110 196 L90 196 Z" fill="#ffffff"/><circle cx="100" cy="150" r="3" fill="#f2c94c"/><circle cx="100" cy="168" r="3" fill="#f2c94c"/><circle cx="100" cy="186" r="3" fill="#f2c94c"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -296,6 +312,9 @@ function shoesSvg(shoes) {
       return `<rect x="74" y="232" width="26" height="8" rx="4" fill="#d2a679"/><rect x="100" y="232" width="26" height="8" rx="4" fill="#d2a679"/><line x1="80" y1="232" x2="94" y2="226" stroke="#8d5524" stroke-width="2"/><line x1="106" y1="232" x2="120" y2="226" stroke="#8d5524" stroke-width="2"/>`;
     case 'hero-boots':
       return `<rect x="76" y="216" width="22" height="26" rx="6" fill="#1e88e5"/><rect x="102" y="216" width="22" height="26" rx="6" fill="#1e88e5"/><rect x="76" y="216" width="22" height="6" fill="#f2c94c"/><rect x="102" y="216" width="22" height="6" fill="#f2c94c"/>`;
+    case 'moon-boots':
+      // v10: chunky silver moon boots — big rounded boots with a gold stripe.
+      return `<rect x="74" y="212" width="26" height="30" rx="10" fill="#cfd8dc" stroke="#90a4ae" stroke-width="2"/><rect x="100" y="212" width="26" height="30" rx="10" fill="#cfd8dc" stroke="#90a4ae" stroke-width="2"/><rect x="74" y="222" width="26" height="5" fill="#f2c94c"/><rect x="100" y="222" width="26" height="5" fill="#f2c94c"/>`;
     default: // sneakers
       return `<rect x="74" y="228" width="26" height="14" rx="7" fill="#ffffff" stroke="#dfe6e9" stroke-width="1"/><rect x="100" y="228" width="26" height="14" rx="7" fill="#ffffff" stroke="#dfe6e9" stroke-width="1"/><rect x="74" y="232" width="26" height="4" fill="#e63946"/><rect x="100" y="232" width="26" height="4" fill="#e63946"/>`;
   }
@@ -536,7 +555,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -581,7 +600,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -1045,6 +1064,83 @@ function pickCount(value) {
   renderCounting();
 }
 
+// ---------- shape sorter ----------
+// v10: read the shape name, tap the matching shape. 10 rounds;
+// +2 coins per right tap, +10 bonus for finishing the game.
+const shapeGame = { playing: false, round: 0, correct: 0, current: null };
+
+// One shape drawn big enough to tap — a plain SVG shape in its colour.
+function shapeSvg(shape) {
+  const c = shape.color;
+  switch (shape.id) {
+    case 'circle':
+      return `<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" fill="${c}"/></svg>`;
+    case 'square':
+      return `<svg viewBox="0 0 60 60" aria-hidden="true"><rect x="8" y="8" width="44" height="44" rx="6" fill="${c}"/></svg>`;
+    case 'triangle':
+      return `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 8 L54 52 L6 52 Z" fill="${c}"/></svg>`;
+    case 'diamond':
+      return `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 6 L54 30 L30 54 L6 30 Z" fill="${c}"/></svg>`;
+    case 'star':
+      return `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 6 l7 16 17 1 -13 11 4 17 -15 -9 -15 9 4 -17 -13 -11 17 -1 Z" fill="${c}"/></svg>`;
+    case 'heart':
+      return `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 52 C10 36 8 18 20 12 C26 9 30 14 30 18 C30 14 34 9 40 12 C52 18 50 36 30 52 Z" fill="${c}"/></svg>`;
+    default:
+      return '';
+  }
+}
+
+function renderShape() {
+  const question = $('#shape-question');
+  const options = $('#shape-options');
+  const status = $('#shape-status');
+  if (!shapeGame.playing) {
+    question.textContent = 'Press Start and find the shapes!';
+    options.innerHTML = '';
+    status.textContent = `${SHAPE_ROUNDS} rounds · +2 coins for every right shape · finish all ${SHAPE_ROUNDS} for a +${SHAPE_BONUS_COINS} bonus!`;
+    $('#shape-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = `Find the ${shapeGame.current.target.name}!`;
+  options.innerHTML = '';
+  for (const shape of shapeGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'shape-btn';
+    btn.innerHTML = shapeSvg(shape);
+    btn.setAttribute('aria-label', shape.name);
+    btn.addEventListener('click', () => pickShape(shape.id));
+    options.append(btn);
+  }
+  status.textContent = `Round ${shapeGame.round} of ${SHAPE_ROUNDS} · ${shapeGame.correct} right so far`;
+  $('#shape-start').textContent = 'Playing…';
+}
+
+function pickShape(shapeId) {
+  if (!shapeGame.playing || !shapeGame.current) return;
+  const right = isShapePickCorrect(shapeGame.current, shapeId);
+  awardShapePick(state, right);
+  if (right) shapeGame.correct += 1;
+  save();
+  renderCoins();
+  if (shapeGame.round >= SHAPE_ROUNDS) {
+    shapeGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardShapeGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderShape();
+    toast(`Shape Sorter done! ${shapeGame.correct} of ${SHAPE_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  shapeGame.round += 1;
+  shapeGame.current = createShapeRound();
+  renderShape();
+}
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1239,6 +1335,17 @@ function init() {
     renderCounting();
   });
   renderCounting();
+
+  // Shape Sorter.
+  $('#shape-start').addEventListener('click', () => {
+    if (shapeGame.playing) return;
+    shapeGame.playing = true;
+    shapeGame.round = 1;
+    shapeGame.correct = 0;
+    shapeGame.current = createShapeRound();
+    renderShape();
+  });
+  renderShape();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;

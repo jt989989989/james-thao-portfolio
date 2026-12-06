@@ -174,6 +174,19 @@
 
             <ion-card>
               <ion-card-header>
+                <ion-card-title>Shape Sorter</ion-card-title>
+                <ion-card-subtitle>Read the shape name, then tap the matching shape. 10 rounds — +2 coins per right shape, +10 bonus for finishing!</ion-card-subtitle>
+              </ion-card-header>
+              <ion-card-content>
+                <p class="shape-question" id="shape-question">Press Start and find the shapes!</p>
+                <div class="shape-options" id="shape-options"></div>
+                <p class="shape-status" id="shape-status">10 rounds · +2 coins for every right shape · finish all 10 for a +10 bonus!</p>
+                <ion-button id="shape-start" expand="block" color="primary">Start game</ion-button>
+              </ion-card-content>
+            </ion-card>
+
+            <ion-card>
+              <ion-card-header>
                 <ion-card-title>Tap the Star</ion-card-title>
                 <ion-card-subtitle>Tap the star as many times as you can in 30 seconds. Each tap is +2 coins!</ion-card-subtitle>
               </ion-card-header>
@@ -220,7 +233,7 @@
             <ion-card>
               <ion-card-header>
                 <ion-card-title>My badges 🏆</ion-card-title>
-                <ion-card-subtitle id="achievements-line">0 of 14 badges earned — keep going!</ion-card-subtitle>
+                <ion-card-subtitle id="achievements-line">0 of 15 badges earned — keep going!</ion-card-subtitle>
               </ion-card-header>
               <ion-card-content>
                 <div class="badge-grid" id="achievements-grid"></div>
