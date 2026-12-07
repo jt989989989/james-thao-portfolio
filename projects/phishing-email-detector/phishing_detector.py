@@ -33,6 +33,15 @@ Usage
     python phishing_detector.py email.txt --json
     python phishing_detector.py --model-info
 
+    # v3 — train on your own labeled examples and measure accuracy:
+    python phishing_detector.py --train my_emails --evaluate testset
+    python phishing_detector.py --train my_emails --save-model my_model.json
+    python phishing_detector.py --load-model my_model.json --evaluate testset
+
+A labeled folder holds two subfolders, phishing/ and legit/, each full of
+plain-text email files in the same format as the samples. Training ADDS
+your examples to the built-in corpus; --load-model replaces it.
+
 Email files are plain text with simple headers (From / Reply-To / Subject /
 Date), a blank line, then the body. Attachment lines look like
 "Attachment: invoice.zip (184 KB)".
@@ -57,7 +66,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlparse
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 
 # ---------------------------------------------------------------------------
 # Built-in training corpus (fictional emails only — no real mail, no personal data)
@@ -315,8 +324,208 @@ class WordModel:
         top_words = [w for w in top_words if word_scores[w] > 0]
         return probability, top_words
 
+    def to_dict(self) -> dict:
+        """Plain-data form of the model, for saving as JSON."""
+        return {
+            "format": "phishing-detector-model",
+            "version": 1,
+            "n_phish": self.n_phish,
+            "n_legit": self.n_legit,
+            "phish_counts": dict(self.phish_counts),
+            "legit_counts": dict(self.legit_counts),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "WordModel":
+        """Rebuild a model from to_dict() output. Raises ValueError on bad data."""
+        if not isinstance(data, dict) or data.get("format") != "phishing-detector-model":
+            raise ValueError("not a phishing-detector model file")
+        model = cls.__new__(cls)
+        try:
+            model.n_phish = int(data["n_phish"])
+            model.n_legit = int(data["n_legit"])
+            model.phish_counts = Counter(
+                {str(k): int(v) for k, v in data["phish_counts"].items()}
+            )
+            model.legit_counts = Counter(
+                {str(k): int(v) for k, v in data["legit_counts"].items()}
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"model file is missing or malformed: {exc}") from exc
+        if model.n_phish <= 0 or model.n_legit <= 0:
+            raise ValueError("model file has no training emails")
+        model.vocab = set(model.phish_counts) | set(model.legit_counts)
+        return model
+
+    def save(self, path: str | Path) -> None:
+        """Write the model as JSON. Plain counts only — loading it later
+        can never run code, unlike pickle."""
+        Path(path).write_text(
+            json.dumps(self.to_dict(), indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+
+    @classmethod
+    def load(cls, path: str | Path) -> "WordModel":
+        """Load a model saved with save(). Raises FileNotFoundError or
+        ValueError (bad JSON or wrong shape) — the caller turns those into
+        a clear exit-2 message."""
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"model file is not valid JSON: {exc}") from exc
+        return cls.from_dict(data)
+
 
 MODEL = WordModel(PHISHING_TRAINING, LEGIT_TRAINING)
+
+
+# ---------------------------------------------------------------------------
+# v3 — training on your own examples + accuracy reports
+# ---------------------------------------------------------------------------
+
+def load_labeled_dir(path: str | Path) -> dict[str, list[tuple[str, str]]]:
+    """Load a labeled folder: phishing/*.txt + legit/*.txt.
+
+    Returns {"phishing": [(name, text), ...], "legit": [(name, text), ...]}.
+    Non-.txt files are ignored. Raises FileNotFoundError if the folder is
+    missing, ValueError if a subfolder is missing or a side has no emails —
+    training or evaluating on an empty side would silently lie about the
+    result, so that fails loudly instead.
+    """
+    root = Path(path)
+    if not root.is_dir():
+        raise FileNotFoundError(f"no such folder: {path}")
+    labeled: dict[str, list[tuple[str, str]]] = {}
+    for label in ("phishing", "legit"):
+        side = root / label
+        if not side.is_dir():
+            raise ValueError(
+                f"{root} needs a {label}/ subfolder of labeled emails"
+            )
+        emails = [
+            (file.stem, file.read_text(encoding="utf-8"))
+            for file in sorted(side.glob("*.txt"))
+        ]
+        if not emails:
+            raise ValueError(f"{side} has no .txt emails in it")
+        labeled[label] = emails
+    return labeled
+
+
+def build_model(
+    extra_phishing: list[str], extra_legit: list[str]
+) -> WordModel:
+    """A model trained on the built-in corpus PLUS your examples.
+
+    Your examples are added, never a replacement: the built-in corpus is
+    what keeps the model useful when you only have a few of your own.
+    """
+    return WordModel(
+        PHISHING_TRAINING + list(extra_phishing),
+        LEGIT_TRAINING + list(extra_legit),
+    )
+
+
+def compute_metrics(
+    rows: list[dict],
+) -> dict:
+    """Precision / recall / F1 / accuracy from evaluated rows.
+
+    Each row carries expected ("phishing"/"legit") and predicted_phishing
+    (True only on a PHISHING verdict — SUSPICIOUS counts as a miss on both
+    sides, which is the honest, conservative call). A zero denominator
+    means the metric is undefined, reported as 0.0 rather than crashing.
+    """
+    tp = sum(1 for r in rows if r["expected"] == "phishing" and r["predicted_phishing"])
+    fp = sum(1 for r in rows if r["expected"] == "legit" and r["predicted_phishing"])
+    tn = sum(1 for r in rows if r["expected"] == "legit" and not r["predicted_phishing"])
+    fn = sum(1 for r in rows if r["expected"] == "phishing" and not r["predicted_phishing"])
+    total = len(rows)
+    accuracy = (tp + tn) / total if total else 0.0
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if (precision + recall)
+        else 0.0
+    )
+    return {
+        "total": total,
+        "true_positives": tp,
+        "false_positives": fp,
+        "true_negatives": tn,
+        "false_negatives": fn,
+        "suspicious": sum(1 for r in rows if r["verdict"] == "SUSPICIOUS"),
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+    }
+
+
+def evaluate(
+    model: WordModel, labeled: dict[str, list[tuple[str, str]]]
+) -> dict:
+    """Score every labeled email with a model and report how it did.
+
+    Returns {"rows": [...], "metrics": {...}}. A row holds the file name,
+    the true label, the score, the verdict, and whether the call was right.
+    """
+    rows = []
+    for label in ("phishing", "legit"):
+        for name, text in labeled[label]:
+            report = analyze(text, model=model)
+            rows.append({
+                "name": name,
+                "expected": label,
+                "score": report["score"],
+                "verdict": report["verdict"],
+                "predicted_phishing": report["verdict"] == "PHISHING",
+                "correct": (
+                    (label == "phishing" and report["verdict"] == "PHISHING")
+                    or (label == "legit" and report["verdict"] == "LEGITIMATE")
+                ),
+            })
+    return {"rows": rows, "metrics": compute_metrics(rows)}
+
+
+def format_evaluation(result: dict) -> str:
+    """Plain-text accuracy report: confusion matrix, metrics, misses."""
+    metrics = result["metrics"]
+    lines = [
+        "Accuracy report",
+        "",
+        "Confusion matrix (predicted PHISHING = score 70+):",
+        f"  Real phishing, called phishing:     {metrics['true_positives']:>3}  (caught)",
+        f"  Real phishing, missed:              {metrics['false_negatives']:>3}  (slipped through)",
+        f"  Real legit, called phishing:        {metrics['false_positives']:>3}  (false alarms)",
+        f"  Real legit, called legit:           {metrics['true_negatives']:>3}  (rightly cleared)",
+        "",
+        f"  Accuracy:  {metrics['accuracy'] * 100:5.1f}%  — of all emails, how many I got right",
+        f"  Precision: {metrics['precision'] * 100:5.1f}%  — of the emails I called phishing, how many really were",
+        f"  Recall:    {metrics['recall'] * 100:5.1f}%  — of the real phishing emails, how many I caught",
+        f"  F1 score:  {metrics['f1'] * 100:5.1f}%  — precision and recall combined",
+        f"  In the SUSPICIOUS band (40-69, counted as a miss): {metrics['suspicious']}",
+        "",
+        "Per email:",
+    ]
+    for row in result["rows"]:
+        mark = "OK  " if row["correct"] else "MISS"
+        lines.append(
+            f"  {mark}  {row['name']:<38} expected {row['expected']:<8} "
+            f"{row['score']:>3}/100 {row['verdict']}"
+        )
+    misses = [r for r in result["rows"] if not r["correct"]]
+    if misses:
+        lines.append("")
+        lines.append("Misses to look at (train on more emails like these, or check the rules):")
+        for row in misses:
+            lines.append(
+                f"  • {row['name']} — expected {row['expected']}, "
+                f"scored {row['score']}/100 ({row['verdict']})"
+            )
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -642,11 +851,16 @@ def verdict_for(score: int) -> str:
     return "LEGITIMATE"
 
 
-def analyze(text: str) -> dict:
-    """Score one email (raw text) and return the full report dict."""
+def analyze(text: str, model: WordModel | None = None) -> dict:
+    """Score one email (raw text) and return the full report dict.
+
+    model defaults to the built-in MODEL; pass a trained or loaded model
+    to score with that one instead.
+    """
+    model = model or MODEL
     email = parse_email(text)
     full_text = f"{email['subject']}\n{email['body']}"
-    model_prob, top_words = MODEL.phishing_probability(full_text)
+    model_prob, top_words = model.phishing_probability(full_text)
     model_score = round(model_prob * 100)
 
     signals = rule_signals(email)
@@ -740,15 +954,94 @@ def main(argv: list[str] | None = None) -> int:
                         help="Print the report as JSON")
     parser.add_argument("--model-info", action="store_true",
                         help="Show training-corpus stats and exit")
+    parser.add_argument("--train", metavar="DIR",
+                        help="Add labeled emails from DIR (phishing/ + legit/ "
+                        "subfolders) to the model for this run")
+    parser.add_argument("--save-model", metavar="FILE",
+                        help="Save the current model (built-in + --train, if "
+                        "given) as JSON, for --load-model later")
+    parser.add_argument("--load-model", metavar="FILE",
+                        help="Score with a model saved by --save-model, "
+                        "instead of the built-in corpus")
+    parser.add_argument("--evaluate", metavar="DIR",
+                        help="Score every labeled email in DIR (phishing/ + "
+                        "legit/ subfolders) and print an accuracy report "
+                        "(precision / recall / F1)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     args = parser.parse_args(argv)
 
+    # Resolve which model this run scores with, and how to describe it.
+    model = MODEL
+    model_source = (
+        f"built-in corpus ({MODEL.n_phish} phishing, {MODEL.n_legit} legitimate)"
+    )
+    if args.load_model and args.train:
+        print("Error: --load-model and --train do not mix — pick one model "
+              "source.", file=sys.stderr)
+        return 2
+    if args.load_model:
+        try:
+            model = WordModel.load(args.load_model)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"Error: cannot load model: {exc}", file=sys.stderr)
+            return 2
+        model_source = (
+            f"loaded from {args.load_model} "
+            f"({model.n_phish} phishing, {model.n_legit} legitimate)"
+        )
+    if args.train:
+        try:
+            labeled = load_labeled_dir(args.train)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"Error: cannot train: {exc}", file=sys.stderr)
+            return 2
+        model = build_model(
+            [text for _, text in labeled["phishing"]],
+            [text for _, text in labeled["legit"]],
+        )
+        model_source = (
+            f"built-in corpus + {len(labeled['phishing'])} phishing and "
+            f"{len(labeled['legit'])} legitimate examples from {args.train} "
+            f"({model.n_phish} phishing, {model.n_legit} legitimate in total)"
+        )
+
+    if args.save_model:
+        try:
+            model.save(args.save_model)
+        except OSError as exc:
+            print(f"Error: cannot save model: {exc}", file=sys.stderr)
+            return 2
+        print(f"Model saved to {args.save_model} ({model_source})")
+        # Saving the model was the whole job — nothing left to score.
+        if not (args.file or args.demo or args.sample or args.list_samples):
+            return 0
+
     if args.model_info:
         print(f"Phishing Email Detector {VERSION} — local Naive Bayes word model")
-        print(f"  Training emails: {MODEL.n_phish} phishing, {MODEL.n_legit} legitimate")
-        print(f"  Vocabulary: {len(MODEL.vocab)} words")
-        print("  Training data: built-in fictional samples only. No network, no API key.")
+        print(f"  Training emails: {model.n_phish} phishing, {model.n_legit} legitimate")
+        print(f"  Vocabulary: {len(model.vocab)} words")
+        print(f"  Model source: {model_source}")
+        print("  Training data: built-in fictional samples only, unless --train "
+              "or --load-model was given. No network, no API key.")
         return 0
+
+    if args.evaluate:
+        try:
+            eval_labeled = load_labeled_dir(args.evaluate)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"Error: cannot evaluate: {exc}", file=sys.stderr)
+            return 2
+        result = evaluate(model, eval_labeled)
+        print(f"Phishing Email Detector {VERSION} — accuracy report for "
+              f"{args.evaluate}")
+        print(f"Model: {model_source}\n")
+        print(format_evaluation(result))
+        print()
+        print("Tip: evaluate on emails the model has never seen. Scoring the "
+              "same folder you trained on flatters the result — keep a "
+              "separate test folder (like the built-in testset/) for honest "
+              "numbers.")
+        return 0 if result["metrics"]["accuracy"] >= 0.8 else 1
 
     if args.list_samples:
         for path in sorted(samples_dir().glob("*.txt")):
@@ -764,7 +1057,7 @@ def main(argv: list[str] | None = None) -> int:
         except FileNotFoundError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
-        report = analyze(text)
+        report = analyze(text, model=model)
         if args.json:
             print(json.dumps(report, indent=2))
         else:
@@ -778,7 +1071,7 @@ def main(argv: list[str] | None = None) -> int:
     if not path.exists():
         print(f"Error: file not found: {args.file}", file=sys.stderr)
         return 2
-    report = analyze(path.read_text(encoding="utf-8"))
+    report = analyze(path.read_text(encoding="utf-8"), model=model)
     if args.json:
         print(json.dumps(report, indent=2))
     else:

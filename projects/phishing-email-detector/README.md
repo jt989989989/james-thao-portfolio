@@ -43,6 +43,29 @@ key, no data leaves the device:
      (`.docm`, `.xlsm`, `.pptm`), and password-protected attachments
      where the email hands over the password itself.
 
+4. **v3 — train it on your own mail and measure it** (new in this
+   version):
+   - **Trainable model**: put your own labeled emails in a folder —
+     `phishing/` and `legit/` subfolders of plain-text files — and
+     `--train` adds them to the built-in corpus. The model is saved as
+     plain JSON (`--save-model`), so loading it later (`--load-model`)
+     can never run code.
+   - **Accuracy report**: `--evaluate` scores every labeled email in a
+     folder and prints a confusion matrix plus accuracy, precision,
+     recall and F1 — in plain words, so the numbers mean something:
+     precision is "of the emails I called phishing, how many really
+     were", recall is "of the real phishing emails, how many I caught".
+     A file only counts as predicted-phishing on a PHISHING verdict
+     (70+); SUSPICIOUS counts as a miss on both sides, which is the
+     honest, conservative call.
+   - **Held-out test set**: `testset/` holds 4 phishing + 4 legit
+     fictional emails the model has never been trained on, so
+     `--evaluate testset` is a real check, not a re-test of training
+     data. The built-in model scores **8/8 on it — 100% accuracy,
+     precision and recall, no false alarms**. That is a tiny test set,
+     so read it as "the model works on mail like this", not as a
+     guarantee.
+
 The final score blends the model and the rules 50/50. Verdict bands:
 **0–39 LEGITIMATE, 40–69 SUSPICIOUS, 70–100 PHISHING.**
 
@@ -65,6 +88,16 @@ python phishing_detector.py samples/legit_01_order_confirmation.txt --json
 
 # See the training-corpus stats
 python phishing_detector.py --model-info
+
+# Train on your own labeled emails (a folder with phishing/ + legit/ subfolders)
+python phishing_detector.py --train my_emails --save-model my_model.json
+
+# Score with a saved model instead of the built-in corpus
+python phishing_detector.py --load-model my_model.json samples/phishing_01_account_locked.txt
+
+# Accuracy report on a labeled folder — confusion matrix + precision / recall / F1
+# (exits 0 when accuracy is 80% or better, else 1)
+python phishing_detector.py --evaluate testset
 ```
 
 Exit code is `0` for LEGITIMATE and `1` for SUSPICIOUS / PHISHING (demo
@@ -97,18 +130,45 @@ them in the body. `legit_05` is a genuine support-ticket reply with a
 subdomain link (`help.clouddesk.example`) — it stays LEGITIMATE, so the
 new checks do not cry wolf on real mail.
 
+New in v3: `testset/` holds 8 held-out fictional emails (4 phishing, 4
+legit) the model was never trained on. The built-in model scores **8/8 —
+100% accuracy, precision and recall, no false alarms** on it:
+
+```text
+$ python phishing_detector.py --evaluate testset
+  Real phishing, called phishing:     4  (caught)
+  Real phishing, missed:              0  (slipped through)
+  Real legit, called phishing:        0  (false alarms)
+  Real legit, called legit:           4  (rightly cleared)
+
+  Accuracy:  100.0%  — of all emails, how many I got right
+  Precision: 100.0%  — of the emails I called phishing, how many really were
+  Recall:    100.0%  — of the real phishing emails, how many I caught
+  F1 score:  100.0%  — precision and recall combined
+```
+
+Two things to keep in mind: the test set is small (8 emails), so 100%
+means "works on mail like this", not "never misses". And always evaluate
+on emails the model has never seen — scoring the same folder you trained
+on flatters the result, which is why the tool prints that warning.
+
 ## Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-38 unit tests: parsing, every rule signal, the word model, verdict bands,
+64 unit tests: parsing, every rule signal, the word model, verdict bands,
 lookalike-domain detection (edit distance, hyphen tricks, brand smuggled
 into an unrelated domain), suspicious-URL checks (punycode, @ trick,
 percent-encoded host, subdomains, per-link coverage), attachment-risk
-checks (double extension, macro files, password hint), and all 11
-built-in samples classified as expected.
+checks (double extension, macro files, password hint), all 11
+built-in samples classified as expected, plus v3: labeled-folder loading
+(valid / missing / empty / non-txt files), model save/load round trip
+(JSON format marker, bad JSON, wrong shape), training on new phrasing,
+accuracy metrics on a hand-built confusion case, the held-out testset
+(8/8), and the `--train` / `--save-model` / `--load-model` / `--evaluate`
+CLI (bad paths, conflicting flags, exit codes).
 
 ## Safety note
 
@@ -124,8 +184,11 @@ site address yourself, or call the number on the back of your card).
 - **v2** (Mon Nov 23, 2026) — DONE: lookalike-domain detection
   (typosquatting) + suspicious-URL + attachment-risk checks. 38 tests,
   11 samples (6 phishing, 5 legit).
-- **v3**: trainable model — add your own examples, accuracy report
-  (precision / recall on a test set)
+- **v3** (Mon Dec 7, 2026) — DONE: trainable model — add your own
+  labeled examples (`--train`, `--save-model` / `--load-model` as JSON),
+  accuracy report (`--evaluate`: confusion matrix + precision / recall /
+  F1, plain-word explanations), and a held-out `testset/` (4 phishing +
+  4 legit) scoring 8/8 with the built-in model. 64 tests.
 - **v4**: header analysis (SPF / DKIM-style checks on sample headers) +
   HTML email parsing
 - **v5+**: batch scanning a folder of emails + report export

@@ -1,0 +1,14 @@
+From: CloudDesk Security <security@clouddesk-verify.example>
+Subject: Action required: verify your CloudDesk account now
+Date: Tue, 01 Dec 2026 11:40:00 +0000
+
+Dear Customer,
+
+We detected unusual activity on your CloudDesk account. Your account will be locked within 24 hours unless you verify your identity immediately.
+
+Verify your account here:
+[clouddesk.example/login](https://clouddesk-verify.example/signin)
+
+Enter your password to confirm your account now or you will lose access.
+
+CloudDesk Security Team

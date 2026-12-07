@@ -1,0 +1,12 @@
+From: ShopSphere Orders <orders@shopsphere.example>
+Subject: Your order has shipped
+Date: Tue, 01 Dec 2026 10:30:00 +0000
+
+Hi Alex,
+
+Thanks for your order. Your parcel shipped this morning and should arrive Thursday. You can track it from your account on our site:
+
+https://shopsphere.example/track/88412
+
+Thanks for shopping with us,
+The ShopSphere Team

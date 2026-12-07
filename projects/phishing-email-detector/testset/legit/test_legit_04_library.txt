@@ -1,0 +1,11 @@
+From: Riverside Library <notices@riverside-library.example>
+Subject: Your library books are due back next week
+Date: Wed, 02 Dec 2026 16:45:00 +0000
+
+Hello,
+
+Your library books are due back next week. You can renew them online or at the front desk. There is no charge for renewing before the due date.
+
+Thank you for using the library.
+
+Riverside Library

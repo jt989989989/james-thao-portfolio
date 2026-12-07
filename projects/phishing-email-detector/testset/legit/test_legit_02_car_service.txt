@@ -1,0 +1,12 @@
+From: Riverside Auto <service@riverside-auto.example>
+Subject: Your car service is booked for Friday
+Date: Tue, 01 Dec 2026 14:15:00 +0000
+
+Hi Sam,
+
+Your car service is confirmed for Friday at 9am at our Riverside garage. The oil change and tyre check should take about an hour.
+
+Reply to this message if you need to reschedule.
+
+Thanks,
+Riverside Auto
