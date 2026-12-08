@@ -19,7 +19,8 @@ coins, a customisable avatar, and mini games to keep it fun.
 > Wizard badge (done, 29 Nov 2026) · v8 Pattern Power mini game + 5 more
 > avatar items + Pattern Pro badge (done, 1 Dec 2026) · v9 Counting Stars
 > mini game + 5 more avatar items + Counting Star badge (done, 3 Dec 2026) · v10 Shape Sorter
-> mini game + 5 more avatar items + Shape Star badge (done, 6 Dec 2026).
+> mini game + 5 more avatar items + Shape Star badge (done, 6 Dec 2026) · v11 Odd One Out
+> mini game + 5 more avatar items + Odd One Out badge (done, 8 Dec 2026).
 >
 > **Update (8 Nov 2026)** — phone-friendly layout (the app now sits in a
 > centred phone-width column on wide screens, with bigger tap targets) and
@@ -130,6 +131,17 @@ coins, a customisable avatar, and mini games to keep it fun.
 > Moon Boots and a Lavender skin. The shop now has 74 items. Saved v1 to
 > v9 data carries over, coins, quests, avatar choices and streaks are kept,
 > and the shape stats start at zero.
+>
+> **Update v11 (8 Dec 2026, Day 19 of the restarted challenge)** — a ninth
+> mini game, **Odd One Out**: three things from one group (fruits, animals,
+> vehicles or toys) plus one that does not belong — spot the odd one out
+> from 4 big picture buttons. 10 rounds, **+2 coins** per right tap and a
+> **+10 coin** bonus for finishing. A new **Odd One Out** badge joins the
+> wall (spot 10 odd ones out), so there are now 16 badges, and the summary
+> screen shows the Odd One Out score too. Five more shop items: a Mohawk, a
+> Santa Hat, a Raincoat, Rain Boots and a Berry skin. The shop now has 79
+> items. Saved v1 to v10 data carries over, coins, quests, avatar choices
+> and streaks are kept, and the odd-one-out stats start at zero.
 
 ## What it does
 
@@ -175,16 +187,19 @@ coins, a customisable avatar, and mini games to keep it fun.
   - **Shape Sorter** — read the shape name, then tap the matching shape out
     of 4 big shape buttons. 10 rounds, **+2 coins** per right shape and a
     **+10 coin** bonus for finishing.
+  - **Odd One Out** — three things from one group plus one that does not
+    belong; spot the odd one out from 4 big picture buttons. 10 rounds,
+    **+2 coins** per right tap and a **+10 coin** bonus for finishing.
 - **Weekly star reward** — finish 10 quests in one week (Monday to Sunday)
   and claim **50 bonus coins** from the My Stars tab. The reward can only be
   claimed once per week, and a new week starts fresh.
-- **Achievements** — 15 badges to earn by playing: finishing quests, keeping
+- **Achievements** — 16 badges to earn by playing: finishing quests, keeping
   streaks, winning games, tapping stars, focusing, solving sums, spelling words,
-  remembering patterns, counting stars, sorting shapes, and buying a shop item.
+  remembering patterns, counting stars, sorting shapes, spotting the odd one out, and buying a shop item.
   A toast celebrates each new badge the moment it is earned.
 - **Summary screen** — the My Stars tab shows everything done so far: quests
   finished, games won, stars tapped, focus sessions, Colour Match score, Quick Math
-  score, Word Builder score, Pattern Power score, Counting Stars score, Shape Sorter score, best
+  score, Word Builder score, Pattern Power score, Counting Stars score, Shape Sorter score, Odd One Out score, best
   streak, and this week's totals.
 - **Everything persists on the device** via `localStorage` — coins, quests,
   avatar and shop purchases survive closing the app.
@@ -229,8 +244,8 @@ open www/index.html
 
 ```bash
 npm test
-# 81 tests: task coins, daily reset, shop purchases, memory deck, rewards,
-# quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5/v6/v7/v8/v9 save
+# 90 tests: task coins, daily reset, shop purchases, memory deck, rewards,
+# quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5/v6/v7/v8/v9/v10 save
 # migration, colour-match rounds and rewards, v3 shop items, weekly reward
 # (goal, claim-once, week rollover), achievements, summary screen, v5 chibi
 # avatar (new slots, shop catalogue, buy/equip, v4/v1 migration), v6 quick
@@ -239,7 +254,8 @@ npm test
 # wizard badge, v8 pattern power rounds and rewards, v8 shop items, v7 save
 # migration, pattern pro badge, v9 counting stars rounds and rewards, v9 shop
 # items, v8 save migration, counting star badge, v10 shape sorter rounds and
-# rewards, v10 shop items, v9 save migration, shape star badge
+# rewards, v10 shop items, v9 save migration, shape star badge, v11 odd one out
+# rounds and rewards, v11 shop items, v10 save migration, odd one out badge
 ```
 
 ## Project structure
@@ -257,7 +273,7 @@ adhd-my-way/
 │   ├── logic.js          # pure rules (coins, tasks, shop, decks) — tested
 │   └── style.css         # bright, simple, kid-friendly styling
 ├── tests/
-│   └── logic.test.js     # 72 Node tests for src/logic.js
+│   └── logic.test.js     # 90 Node tests for src/logic.js
 └── www/                  # production build output (built by running npm run build)
 ```
 

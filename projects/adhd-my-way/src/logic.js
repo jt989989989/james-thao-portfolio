@@ -43,6 +43,9 @@ export const COUNTING_ROUNDS = 10; // rounds in one Counting Stars game
 export const SHAPE_COINS = 2; // coins per correct Shape Sorter tap
 export const SHAPE_BONUS_COINS = 10; // bonus for finishing all Shape Sorter rounds
 export const SHAPE_ROUNDS = 10; // rounds in one Shape Sorter game
+export const ODD_COINS = 2; // coins per correct Odd One Out tap
+export const ODD_BONUS_COINS = 10; // bonus for finishing all Odd One Out rounds
+export const ODD_ROUNDS = 10; // rounds in one Odd One Out game
 
 // Pattern Power (v8): four big coloured pads. The game lights them up in
 // a sequence and the child taps them back in the same order. Sequences
@@ -68,6 +71,55 @@ export function patternLengthForRound(round) {
 export const WORD_BUILDER_WORDS = [
   'CAT', 'DOG', 'SUN', 'PIG', 'BUS', 'EGG', 'ANT', 'BEE', 'FOX', 'HEN',
   'COW', 'OWL', 'BAT', 'PEN', 'CUP', 'MAP', 'TOP', 'JAM', 'BED', 'RED',
+];
+
+// Odd One Out (v11): four categories a child under 12 knows — fruits,
+// animals, vehicles and toys. Each round shows three items from one
+// category and one odd item from another; the child taps the odd one out.
+// Emoji are the pictures (Counting Stars already shows emoji, and the
+// badges use them too), with a word label under each one so a child who
+// does not recognise a picture can read the word instead.
+export const ODD_CATEGORIES = [
+  {
+    id: 'fruits',
+    name: 'Fruits',
+    items: [
+      { id: 'apple', label: 'Apple', icon: '🍎' },
+      { id: 'banana', label: 'Banana', icon: '🍌' },
+      { id: 'orange', label: 'Orange', icon: '🍊' },
+      { id: 'grapes', label: 'Grapes', icon: '🍇' },
+    ],
+  },
+  {
+    id: 'animals',
+    name: 'Animals',
+    items: [
+      { id: 'dog', label: 'Dog', icon: '🐶' },
+      { id: 'cat', label: 'Cat', icon: '🐱' },
+      { id: 'bird', label: 'Bird', icon: '🐦' },
+      { id: 'fish', label: 'Fish', icon: '🐟' },
+    ],
+  },
+  {
+    id: 'vehicles',
+    name: 'Vehicles',
+    items: [
+      { id: 'car', label: 'Car', icon: '🚗' },
+      { id: 'bus', label: 'Bus', icon: '🚌' },
+      { id: 'train', label: 'Train', icon: '🚂' },
+      { id: 'plane', label: 'Plane', icon: '✈️' },
+    ],
+  },
+  {
+    id: 'toys',
+    name: 'Toys',
+    items: [
+      { id: 'ball', label: 'Ball', icon: '⚽' },
+      { id: 'teddy', label: 'Teddy', icon: '🧸' },
+      { id: 'balloon', label: 'Balloon', icon: '🎈' },
+      { id: 'dice', label: 'Dice', icon: '🎲' },
+    ],
+  },
 ];
 
 // Shape Sorter (v10): the shapes the child already knows from Memory
@@ -203,6 +255,12 @@ export const SHOP = [
   { id: 'hat-viking', slot: 'hat', name: 'Viking Helmet', value: 'viking', price: 45 },
   { id: 'outfit-tuxedo', slot: 'outfit', name: 'Tuxedo', value: 'tuxedo', price: 50 },
   { id: 'shoes-moon-boots', slot: 'shoes', name: 'Moon Boots', value: 'moon-boots', price: 35 },
+  // v11: a berry skin, a mohawk, a santa hat, a raincoat and rain boots.
+  { id: 'skin-berry', slot: 'skin', name: 'Berry', value: '#e07a9b', price: 15 },
+  { id: 'hair-mohawk', slot: 'hairStyle', name: 'Mohawk', value: 'mohawk', price: 30 },
+  { id: 'hat-santa', slot: 'hat', name: 'Santa Hat', value: 'santa', price: 40 },
+  { id: 'outfit-raincoat', slot: 'outfit', name: 'Raincoat', value: 'raincoat', price: 45 },
+  { id: 'shoes-rain-boots', slot: 'shoes', name: 'Rain Boots', value: 'rain-boots', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -230,7 +288,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 10,
+    version: 11,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -252,32 +310,33 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0 },
   };
 }
 
 // Fill in any stats keys an older save is missing (v1/v2 saves have no
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
 // stats; v6 saves have no word stats; v7 saves have no pattern stats;
-// v8 saves have no counting stats; v9 saves have no shape stats);
+// v8 saves have no counting stats; v9 saves have no shape stats;
+// v10 saves have no odd-one-out stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9 state up to v10 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10 state up to v11 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
-// word stats, the v8 pattern stats, the v9 counting stats, and the v10
-// shape stats.
+// word stats, the v8 pattern stats, the v9 counting stats, the v10
+// shape stats, and the v11 odd-one-out stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -306,7 +365,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 10;
+  state.version = 11;
   return state;
 }
 
@@ -408,6 +467,7 @@ export const ACHIEVEMENTS = [
   { id: 'pattern-pro', title: 'Pattern Pro', icon: '🧩', text: 'Finish 10 Pattern Power rounds with no mistakes!', check: (s) => s.stats.patternCorrect >= 10 },
   { id: 'counting-star', title: 'Counting Star', icon: '✨', text: 'Get 10 Counting Stars answers right!', check: (s) => s.stats.countCorrect >= 10 },
   { id: 'shape-star', title: 'Shape Star', icon: '🔷', text: 'Get 10 Shape Sorter answers right!', check: (s) => s.stats.shapeCorrect >= 10 },
+  { id: 'odd-one-out', title: 'Odd One Out', icon: '🔍', text: 'Spot 10 odd ones out!', check: (s) => s.stats.oddCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -454,6 +514,8 @@ export function weeklySummary(state, date = new Date()) {
     countPlayed: state.stats.countPlayed,
     shapeCorrect: state.stats.shapeCorrect,
     shapePlayed: state.stats.shapePlayed,
+    oddCorrect: state.stats.oddCorrect,
+    oddPlayed: state.stats.oddPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -902,4 +964,52 @@ export function awardShapeGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return SHAPE_BONUS_COINS;
+}
+
+// ---------- v11: Odd One Out ----------
+// One round: three items from one category plus one odd item from a
+// different category, shuffled into four big buttons. The child taps the
+// item that does not belong with the others — the skill being practised
+// is sorting things into groups, not reading, counting or sums.
+export function createOddRound(random = Math.random) {
+  const category = ODD_CATEGORIES[Math.floor(random() * ODD_CATEGORIES.length)];
+  const others = ODD_CATEGORIES.filter((c) => c.id !== category.id);
+  const oddCategory = others[Math.floor(random() * others.length)];
+  const oddItem = oddCategory.items[Math.floor(random() * oddCategory.items.length)];
+  // Three distinct items from the target category, shuffled.
+  const group = [...category.items];
+  for (let i = group.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [group[i], group[j]] = [group[j], group[i]];
+  }
+  const options = [...group.slice(0, 3), oddItem];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { category, options, oddId: oddItem.id };
+}
+
+export function isOddPickCorrect(round, itemId) {
+  return !!round && typeof round.oddId === 'string' && itemId === round.oddId;
+}
+
+// A correct tap earns ODD_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardOddPick(state, correct) {
+  ensureStats(state);
+  state.stats.oddPlayed += 1;
+  if (!correct) return 0;
+  state.stats.oddCorrect += 1;
+  state.coins += ODD_COINS;
+  return ODD_COINS;
+}
+
+// Finishing all ODD_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardOddGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += ODD_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return ODD_BONUS_COINS;
 }
