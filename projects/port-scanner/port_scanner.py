@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Port Scanner v4 — a threaded TCP connect scanner for lab targets only.
+"""Port Scanner v5 — a threaded TCP connect scanner for lab targets only.
 
 Scans a target host over a port range (or a list of ports) and prints
-which ports are OPEN and which are CLOSED, with a short summary. v4
+which ports are OPEN and which are CLOSED, with a short summary. v5
+adds service detection: with --banner it grabs the greeting text
+(the banner) each open port sends back and guesses which service is
+running there — SSH, HTTP, FTP, MySQL, and friends — so a lab sweep
+says what is actually listening, not just that something is. v4
 scans the 100 most commonly open TCP ports by default (nmap's frequency
 ranking) and can write the whole scan to a JSON report file with
 --json, so I can keep a record of a lab sweep or feed it to another
@@ -42,9 +46,11 @@ Usage:
     python port_scanner.py 192.168.1.10 --ports 1-100 --timeout 1
     python port_scanner.py 127.0.0.1 --ports 1-1024 --timing fast
     python port_scanner.py 127.0.0.1 --ports 1-1024 --threads 10 --timeout 2
+    python port_scanner.py 127.0.0.1 --banner        # grab banners, guess services
+    python port_scanner.py 127.0.0.1 --banner --banner-timeout 2
     python port_scanner.py scanme.example.com --ports 80,443 --i-have-permission
     python port_scanner.py --demo        # scans a local test server; needs no target
-    python port_scanner.py --demo --json demo.json
+    python port_scanner.py --demo --banner --json demo.json
 
 Exit codes: 0 = scan completed, 2 = usage, authorisation, or
 report-write error.
@@ -65,12 +71,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-VERSION = "4.0.0"
+VERSION = "5.0.0"
 
 DEFAULT_PORT_SPEC = "top100"
 DEFAULT_TIMEOUT = 0.5
 DEFAULT_THREADS = 50
 DEFAULT_TIMING = "normal"
+DEFAULT_BANNER_TIMEOUT = 1.0
+MAX_BANNER_CHARS = 200
 MAX_PORTS = 65535
 MAX_THREADS = 500
 
@@ -101,6 +109,64 @@ TIMING_PRESETS = {
     "paranoid": (2.0, 5),
 }
 
+# Best-guess service for a port when no banner says otherwise.
+# Only the ports a lab box is likely to show; anything else stays
+# unknown rather than guessed wrong.
+KNOWN_SERVICES = {
+    21: "FTP",
+    22: "SSH",
+    23: "Telnet",
+    25: "SMTP",
+    53: "DNS",
+    80: "HTTP",
+    110: "POP3",
+    111: "RPC",
+    135: "MSRPC",
+    139: "NetBIOS",
+    143: "IMAP",
+    443: "HTTPS",
+    445: "SMB",
+    465: "SMTPS",
+    993: "IMAPS",
+    995: "POP3S",
+    1723: "PPTP",
+    3306: "MySQL",
+    3389: "RDP",
+    5432: "PostgreSQL",
+    5900: "VNC",
+    6379: "Redis",
+    8080: "HTTP",
+    8443: "HTTPS",
+}
+
+# (banner keyword, service) in the order they are checked — the
+# banner wins over the port table, and the first match wins, so the
+# most specific markers sit first. Matched case-insensitively.
+BANNER_PATTERNS = (
+    ("SSH-", "SSH"),
+    ("HTTP/", "HTTP"),
+    ("FTP", "FTP"),
+    ("SMTP", "SMTP"),
+    ("ESMTP", "SMTP"),
+    ("POP3", "POP3"),
+    ("IMAP", "IMAP"),
+    ("MySQL", "MySQL"),
+    ("PostgreSQL", "PostgreSQL"),
+    ("Redis", "Redis"),
+    ("RFB", "VNC"),
+    ("VNC", "VNC"),
+    ("RDP", "RDP"),
+)
+
+# Ports where the reply is TLS-encrypted: probing one returns
+# handshake bytes, not a readable banner, so grab_banner() skips
+# them and the service comes from the port table instead.
+TLS_PORTS = frozenset({443, 465, 993, 995})
+
+# Plain-HTTP ports: these stay silent until spoken to, so the banner
+# grab sends a tiny HEAD request first to coax a response out.
+HTTP_PROBE_PORTS = frozenset({80, 8000, 8008, 8080, 8081, 8443, 8888, 3128})
+
 # Lab networks the scanner will touch without the permission flag:
 # loopback, RFC 1918 private ranges, and link-local. Everything else
 # needs --i-have-permission.
@@ -124,6 +190,8 @@ LAB_TARGET_EXAMPLES = (
 class PortResult:
     port: int
     is_open: bool
+    banner: str | None = None
+    service: str | None = None
 
 
 def parse_ports(spec: str) -> list[int]:
@@ -253,15 +321,71 @@ def scan_port(host: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> bool:
         return False
 
 
+def guess_service(port: int, banner: str | None) -> str | None:
+    """Guess which service is listening, from its banner first and
+    from the port number second. Returns None when neither says
+    anything I recognise — unknown beats a wrong guess.
+    """
+    if banner:
+        upper = banner.upper()
+        for needle, service in BANNER_PATTERNS:
+            if needle.upper() in upper:
+                return service
+    return KNOWN_SERVICES.get(port)
+
+
+def grab_banner(
+    host: str, port: int, timeout: float = DEFAULT_BANNER_TIMEOUT
+) -> str | None:
+    """Grab the greeting text (banner) a service sends on connect.
+
+    TLS-wrapped ports are skipped — their reply is handshake bytes,
+    not a readable banner. Plain-HTTP ports get a tiny HEAD request
+    first, since they stay silent until spoken to; every other port
+    is read passively, as SSH / FTP / SMTP greet on connect. Returns
+    the first line, trimmed to 200 characters, or None when the
+    service says nothing before the timeout.
+    """
+    if port in TLS_PORTS:
+        return None
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as sock:
+            sock.settimeout(timeout)
+            if port in HTTP_PROBE_PORTS:
+                sock.sendall(
+                    f"HEAD / HTTP/1.0\r\nHost: {host}\r\n\r\n".encode(
+                        "ascii", errors="ignore"
+                    )
+                )
+            try:
+                raw = sock.recv(1024)
+            except (OSError, socket.timeout):
+                return None
+    except (OSError, socket.timeout):
+        return None
+    if not raw:
+        return None
+    text = raw.decode("utf-8", errors="replace").strip()
+    if not text:
+        return None
+    first_line = text.splitlines()[0].strip()
+    return first_line[:MAX_BANNER_CHARS] or None
+
+
 def scan(
     host: str,
     ports: list[int],
     timeout: float = DEFAULT_TIMEOUT,
     threads: int = DEFAULT_THREADS,
+    banner: bool = False,
+    banner_timeout: float = DEFAULT_BANNER_TIMEOUT,
 ) -> tuple[list[PortResult], float]:
     """Scan ports on host with a thread pool. Results come back in port
     order (ThreadPoolExecutor.map preserves it), however fast each
-    connection is. Returns (results, elapsed seconds)."""
+    connection is. With banner=True, each open port also gets a banner
+    grab and a service guess (sequentially — open ports are usually
+    few, and a second connection per open port is cheap). Returns
+    (results, elapsed seconds)."""
     if threads < 1:
         raise ValueError("--threads must be at least 1")
     started = time.monotonic()
@@ -273,13 +397,21 @@ def scan(
     results = [
         PortResult(port, is_open) for port, is_open in zip(ports, open_flags)
     ]
+    if banner:
+        for result in results:
+            if not result.is_open:
+                continue
+            result.banner = grab_banner(host, result.port, banner_timeout)
+            result.service = guess_service(result.port, result.banner)
     return results, time.monotonic() - started
 
 
 def format_results(
     host: str, results: list[PortResult], elapsed: float
 ) -> str:
-    """Human-readable scan report, including the scan rate."""
+    """Human-readable scan report, including the scan rate. When a
+    service was guessed it shows after the state, with the banner
+    after a dash when one was grabbed."""
     rate = len(results) / elapsed if elapsed > 0 else float(len(results))
     lines = [
         f"Scan of {host} — {len(results)} port(s) in {elapsed:.2f}s"
@@ -287,7 +419,12 @@ def format_results(
     ]
     for result in results:
         state = "OPEN  " if result.is_open else "closed"
-        lines.append(f"  {result.port:>5}/tcp  {state}")
+        line = f"  {result.port:>5}/tcp  {state}"
+        if result.is_open and result.service:
+            line += f"  {result.service}"
+            if result.banner:
+                line += f" — {result.banner}"
+        lines.append(line)
     open_ports = [r.port for r in results if r.is_open]
     lines.append(
         f"\n{len(open_ports)} open, {len(results) - len(open_ports)} closed."
@@ -304,12 +441,15 @@ def build_report(
     elapsed: float,
     timing: str,
     threads: int,
+    banner_grabbing: bool = False,
 ) -> dict:
     """Build the JSON report dict for a finished scan.
 
     Keeps everything the text report shows, plus the target as given
     and as resolved, a UTC timestamp, and the timing settings the scan
-    ran with — so a report file stands on its own later.
+    ran with — so a report file stands on its own later. When banner
+    grabbing ran, each result also carries its guessed service and
+    the banner text (null when unknown).
     """
     rate = len(results) / elapsed if elapsed > 0 else float(len(results))
     return {
@@ -322,13 +462,19 @@ def build_report(
         "open_ports": [r.port for r in results if r.is_open],
         "closed_ports": [r.port for r in results if not r.is_open],
         "results": [
-            {"port": r.port, "state": "open" if r.is_open else "closed"}
+            {
+                "port": r.port,
+                "state": "open" if r.is_open else "closed",
+                "service": r.service,
+                "banner": r.banner,
+            }
             for r in results
         ],
         "elapsed_seconds": round(elapsed, 2),
         "ports_per_second": round(rate, 1),
         "timing": timing,
         "threads": threads,
+        "banner_grabbing": banner_grabbing,
     }
 
 
@@ -361,9 +507,13 @@ def run_demo(
     threads: int = DEFAULT_THREADS,
     timing: str = DEFAULT_TIMING,
     json_path: str | None = None,
+    banner: bool = False,
+    banner_timeout: float = DEFAULT_BANNER_TIMEOUT,
 ) -> int:
     """Demo: start a throwaway TCP server on localhost, scan it and its
     neighbours, and show the open port being found. No external target.
+    The demo server sends a fake SSH banner, so --banner shows the
+    service guess working end to end.
     """
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -375,6 +525,10 @@ def run_demo(
         while True:
             try:
                 conn, _ = server.accept()
+                try:
+                    conn.sendall(b"SSH-2.0-DemoLab_1.0\r\n")
+                except OSError:
+                    pass
                 conn.close()
             except OSError:
                 return
@@ -386,7 +540,12 @@ def run_demo(
         ports = [p for p in ports if 1 <= p <= 65535]
         print(f"Demo server listening on 127.0.0.1:{demo_port}")
         results, elapsed = scan(
-            "127.0.0.1", ports, timeout=timeout, threads=threads
+            "127.0.0.1",
+            ports,
+            timeout=timeout,
+            threads=threads,
+            banner=banner,
+            banner_timeout=banner_timeout,
         )
         print(format_results("127.0.0.1 (demo server)", results, elapsed))
         if json_path:
@@ -397,6 +556,7 @@ def run_demo(
                 elapsed,
                 timing,
                 threads,
+                banner_grabbing=banner,
             )
             return _write_report_or_error(report, json_path)
         return 0
@@ -450,6 +610,20 @@ def main(argv: list[str] | None = None) -> int:
         f" 5 threads) (default: {DEFAULT_TIMING}).",
     )
     parser.add_argument(
+        "--banner",
+        action="store_true",
+        help="Grab the banner from each open port and guess the service"
+        " running there (SSH, HTTP, FTP, ...). Off by default —"
+        " banner grabs cost a short wait per open port.",
+    )
+    parser.add_argument(
+        "--banner-timeout",
+        type=float,
+        default=DEFAULT_BANNER_TIMEOUT,
+        help="Seconds to wait for a banner on each open port"
+        f" (default: {DEFAULT_BANNER_TIMEOUT}).",
+    )
+    parser.add_argument(
         "--i-have-permission",
         action="store_true",
         help="Confirm you own the target or have written permission to"
@@ -467,6 +641,9 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.banner_timeout <= 0:
+        print("error: --banner-timeout must be greater than 0", file=sys.stderr)
+        return 2
 
     if args.demo:
         return run_demo(
@@ -474,6 +651,8 @@ def main(argv: list[str] | None = None) -> int:
             threads=threads,
             timing=args.timing,
             json_path=args.json,
+            banner=args.banner,
+            banner_timeout=args.banner_timeout,
         )
     if not args.target:
         parser.error("a target is required (or use --demo)")
@@ -489,7 +668,14 @@ def main(argv: list[str] | None = None) -> int:
     if not allowed:
         return 2
 
-    results, elapsed = scan(args.target, ports, timeout=timeout, threads=threads)
+    results, elapsed = scan(
+        args.target,
+        ports,
+        timeout=timeout,
+        threads=threads,
+        banner=args.banner,
+        banner_timeout=args.banner_timeout,
+    )
     print(format_results(args.target, results, elapsed))
     if args.json:
         report = build_report(
@@ -499,6 +685,7 @@ def main(argv: list[str] | None = None) -> int:
             elapsed,
             args.timing,
             threads,
+            banner_grabbing=args.banner,
         )
         return _write_report_or_error(report, args.json)
     return 0

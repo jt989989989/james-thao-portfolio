@@ -1,4 +1,4 @@
-"""Tests for the Port Scanner v4 (lab targets only).
+"""Tests for the Port Scanner v5 (lab targets only).
 
 Run from the project folder:
     python -m unittest discover -s tests -v
@@ -51,6 +51,53 @@ class _TestServer:
                 conn.close()
             except OSError:
                 return
+
+    def close(self) -> None:
+        self.sock.close()
+
+
+class _BannerServer:
+    """A throwaway TCP server on 127.0.0.1 that sends a banner to each
+    client, then closes. Pass banner=None for a server that accepts
+    and stays silent (the banner grab times out). Pass
+    wait_for_request=True for a server that only replies once the
+    client speaks first (an HTTP-style server)."""
+
+    def __init__(
+        self,
+        banner: bytes | None = b"SSH-2.0-TestServer_1.0\r\n",
+        wait_for_request: bool = False,
+    ) -> None:
+        self.banner = banner
+        self.wait_for_request = wait_for_request
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(5)
+        self.port = self.sock.getsockname()[1]
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+
+    def _serve(self) -> None:
+        while True:
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            try:
+                if self.wait_for_request:
+                    conn.settimeout(2)
+                    try:
+                        conn.recv(1024)
+                    except (OSError, socket.timeout):
+                        conn.close()
+                        continue
+                if self.banner is not None:
+                    conn.sendall(self.banner)
+            except OSError:
+                pass
+            finally:
+                conn.close()
 
     def close(self) -> None:
         self.sock.close()
@@ -208,9 +255,11 @@ class TestTop100Ports(unittest.TestCase):
 class TestJsonReport(unittest.TestCase):
     def _sample_results(self):
         return [
-            port_scanner.PortResult(22, True),
+            port_scanner.PortResult(
+                22, True, banner="SSH-2.0-OpenSSH_8.9", service="SSH"
+            ),
             port_scanner.PortResult(80, False),
-            port_scanner.PortResult(443, True),
+            port_scanner.PortResult(443, True, service="HTTPS"),
         ]
 
     def test_build_report_shape(self):
@@ -228,18 +277,41 @@ class TestJsonReport(unittest.TestCase):
         self.assertEqual(
             report["results"],
             [
-                {"port": 22, "state": "open"},
-                {"port": 80, "state": "closed"},
-                {"port": 443, "state": "open"},
+                {
+                    "port": 22,
+                    "state": "open",
+                    "service": "SSH",
+                    "banner": "SSH-2.0-OpenSSH_8.9",
+                },
+                {
+                    "port": 80,
+                    "state": "closed",
+                    "service": None,
+                    "banner": None,
+                },
+                {
+                    "port": 443,
+                    "state": "open",
+                    "service": "HTTPS",
+                    "banner": None,
+                },
             ],
         )
         self.assertEqual(report["elapsed_seconds"], 0.5)
         self.assertEqual(report["ports_per_second"], 6.0)
         self.assertEqual(report["timing"], "normal")
         self.assertEqual(report["threads"], 50)
+        self.assertFalse(report["banner_grabbing"])
         # The timestamp is a parseable ISO-8601 time with a zone.
         scanned_at = datetime.fromisoformat(report["scanned_at"])
         self.assertIsNotNone(scanned_at.tzinfo)
+
+    def test_build_report_with_banner_grabbing_flag(self):
+        report = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", self._sample_results(), 0.5,
+            "normal", 50, banner_grabbing=True,
+        )
+        self.assertTrue(report["banner_grabbing"])
 
     def test_build_report_empty_scan(self):
         report = port_scanner.build_report(
@@ -447,6 +519,187 @@ class TestCli(unittest.TestCase):
             ),
             2,
         )
+
+    def test_demo_with_banner_exits_zero(self):
+        self.assertEqual(port_scanner.main(["--demo", "--banner"]), 0)
+
+    def test_demo_with_banner_and_json_reports_service(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.json")
+            self.assertEqual(
+                port_scanner.main(["--demo", "--banner", "--json", path]), 0
+            )
+            with open(path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertTrue(report["banner_grabbing"])
+        open_results = [r for r in report["results"] if r["state"] == "open"]
+        self.assertEqual(len(open_results), 1)
+        self.assertEqual(open_results[0]["service"], "SSH")
+        self.assertEqual(open_results[0]["banner"], "SSH-2.0-DemoLab_1.0")
+
+    def test_bad_banner_timeout_exits_2(self):
+        for bad in ("0", "-1"):
+            with self.subTest(bad=bad):
+                self.assertEqual(
+                    port_scanner.main(
+                        ["127.0.0.1", "--ports", "80",
+                         "--banner-timeout", bad]
+                    ),
+                    2,
+                )
+
+
+class TestGuessService(unittest.TestCase):
+    def test_banner_keywords_identify_services(self):
+        cases = (
+            ("SSH-2.0-OpenSSH_8.9", "SSH"),
+            ("HTTP/1.1 200 OK", "HTTP"),
+            ("220 ProFTPD ready", "FTP"),
+            ("220 mail.example ESMTP Postfix", "SMTP"),
+            ("+OK POP3 ready", "POP3"),
+            ("* OK IMAP ready", "IMAP"),
+            ("5.7.40-log MySQL Community Server", "MySQL"),
+            ("PostgreSQL 15.2 on x86_64", "PostgreSQL"),
+            ("-ERR Redis server", "Redis"),
+            ("RFB 003.008", "VNC"),
+        )
+        for banner, service in cases:
+            with self.subTest(banner=banner):
+                # Any port: the banner alone must decide it.
+                self.assertEqual(
+                    port_scanner.guess_service(9999, banner), service
+                )
+
+    def test_banner_wins_over_the_port_table(self):
+        # An SSH banner on port 80 is SSH, not HTTP.
+        self.assertEqual(
+            port_scanner.guess_service(80, "SSH-2.0-OpenSSH_8.9"), "SSH"
+        )
+
+    def test_port_table_is_the_fallback(self):
+        for port, service in ((22, "SSH"), (80, "HTTP"), (443, "HTTPS"),
+                              (3306, "MySQL"), (5432, "PostgreSQL"),
+                              (3389, "RDP"), (5900, "VNC")):
+            with self.subTest(port=port):
+                self.assertEqual(port_scanner.guess_service(port, None), service)
+
+    def test_unknown_port_and_no_banner_is_unknown(self):
+        self.assertIsNone(port_scanner.guess_service(9999, None))
+        self.assertIsNone(port_scanner.guess_service(9999, "hello there"))
+
+    def test_banner_matching_is_case_insensitive(self):
+        self.assertEqual(port_scanner.guess_service(9999, "ssh-2.0-test"), "SSH")
+        self.assertEqual(port_scanner.guess_service(9999, "http/1.0 200 ok"), "HTTP")
+
+
+class TestGrabBanner(unittest.TestCase):
+    def test_grabs_a_banner(self):
+        server = _BannerServer(b"SSH-2.0-TestServer_1.0\r\n")
+        try:
+            self.assertEqual(
+                port_scanner.grab_banner("127.0.0.1", server.port, 1.0),
+                "SSH-2.0-TestServer_1.0",
+            )
+        finally:
+            server.close()
+
+    def test_silent_server_returns_none(self):
+        server = _BannerServer(banner=None)
+        try:
+            self.assertIsNone(
+                port_scanner.grab_banner("127.0.0.1", server.port, 0.2)
+            )
+        finally:
+            server.close()
+
+    def test_only_the_first_line_is_kept(self):
+        server = _BannerServer(b"SSH-2.0-Test\r\nsecond line here\r\n")
+        try:
+            self.assertEqual(
+                port_scanner.grab_banner("127.0.0.1", server.port, 1.0),
+                "SSH-2.0-Test",
+            )
+        finally:
+            server.close()
+
+    def test_long_banner_is_truncated(self):
+        server = _BannerServer(b"X" * 300 + b"\r\n")
+        try:
+            banner = port_scanner.grab_banner("127.0.0.1", server.port, 1.0)
+            self.assertEqual(len(banner), port_scanner.MAX_BANNER_CHARS)
+        finally:
+            server.close()
+
+    def test_tls_ports_are_never_probed(self):
+        # grab_banner must not even connect on a TLS port.
+        with unittest.mock.patch(
+            "socket.create_connection"
+        ) as mock_connect:
+            self.assertIsNone(
+                port_scanner.grab_banner("127.0.0.1", 443, 1.0)
+            )
+        mock_connect.assert_not_called()
+
+    def test_http_probe_coaxes_a_response(self):
+        server = _BannerServer(
+            b"HTTP/1.0 200 OK\r\nServer: Test\r\n\r\n",
+            wait_for_request=True,
+        )
+        try:
+            # Pretend this server sits on an HTTP port so the probe fires.
+            with unittest.mock.patch.object(
+                port_scanner, "HTTP_PROBE_PORTS", frozenset({server.port})
+            ):
+                banner = port_scanner.grab_banner(
+                    "127.0.0.1", server.port, 1.0
+                )
+            self.assertEqual(banner, "HTTP/1.0 200 OK")
+        finally:
+            server.close()
+
+    def test_closed_port_returns_none(self):
+        self.assertIsNone(
+            port_scanner.grab_banner("127.0.0.1", _free_port(), 0.2)
+        )
+
+
+class TestScanWithBanner(unittest.TestCase):
+    def test_scan_with_banner_identifies_the_service(self):
+        server = _BannerServer(b"SSH-2.0-TestServer_1.0\r\n")
+        closed = _free_port()
+        try:
+            results, _ = port_scanner.scan(
+                "127.0.0.1", [server.port, closed], banner=True
+            )
+            by_port = {r.port: r for r in results}
+            self.assertEqual(by_port[server.port].service, "SSH")
+            self.assertEqual(
+                by_port[server.port].banner, "SSH-2.0-TestServer_1.0"
+            )
+            self.assertIsNone(by_port[closed].service)
+            self.assertIsNone(by_port[closed].banner)
+        finally:
+            server.close()
+
+    def test_scan_without_banner_leaves_service_blank(self):
+        server = _BannerServer(b"SSH-2.0-TestServer_1.0\r\n")
+        try:
+            results, _ = port_scanner.scan("127.0.0.1", [server.port])
+            self.assertIsNone(results[0].service)
+            self.assertIsNone(results[0].banner)
+        finally:
+            server.close()
+
+    def test_format_results_shows_service_and_banner(self):
+        results = [
+            port_scanner.PortResult(
+                22, True, banner="SSH-2.0-OpenSSH_8.9", service="SSH"
+            ),
+            port_scanner.PortResult(80, False),
+        ]
+        text = port_scanner.format_results("127.0.0.1", results, 0.01)
+        self.assertIn("SSH", text)
+        self.assertIn("SSH-2.0-OpenSSH_8.9", text)
 
 
 if __name__ == "__main__":
