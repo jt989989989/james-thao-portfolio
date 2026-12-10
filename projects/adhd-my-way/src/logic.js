@@ -46,6 +46,15 @@ export const SHAPE_ROUNDS = 10; // rounds in one Shape Sorter game
 export const ODD_COINS = 2; // coins per correct Odd One Out tap
 export const ODD_BONUS_COINS = 10; // bonus for finishing all Odd One Out rounds
 export const ODD_ROUNDS = 10; // rounds in one Odd One Out game
+export const SEQ_COINS = 2; // coins per correct What's Next? answer
+export const SEQ_BONUS_COINS = 10; // bonus for finishing all What's Next? rounds
+export const SEQ_ROUNDS = 10; // rounds in one What's Next? game
+
+// What's Next? (v12): the steps a sequence can count by. Step 1 is
+// counting on, step 2 is counting in twos, step 5 is counting in fives,
+// step 10 is counting in tens — the counting patterns a child under 12
+// meets at school.
+export const SEQUENCE_STEPS = [1, 2, 5, 10];
 
 // Pattern Power (v8): four big coloured pads. The game lights them up in
 // a sequence and the child taps them back in the same order. Sequences
@@ -261,6 +270,12 @@ export const SHOP = [
   { id: 'hat-santa', slot: 'hat', name: 'Santa Hat', value: 'santa', price: 40 },
   { id: 'outfit-raincoat', slot: 'outfit', name: 'Raincoat', value: 'raincoat', price: 45 },
   { id: 'shoes-rain-boots', slot: 'shoes', name: 'Rain Boots', value: 'rain-boots', price: 30 },
+  // v12: a frost skin, wavy hair, earmuffs, a winter coat and snow boots.
+  { id: 'skin-frost', slot: 'skin', name: 'Frost', value: '#dfeef5', price: 15 },
+  { id: 'hair-wavy', slot: 'hairStyle', name: 'Wavy Hair', value: 'wavy', price: 25 },
+  { id: 'hat-earmuffs', slot: 'hat', name: 'Earmuffs', value: 'earmuffs', price: 35 },
+  { id: 'outfit-winter-coat', slot: 'outfit', name: 'Winter Coat', value: 'winter-coat', price: 50 },
+  { id: 'shoes-snow-boots', slot: 'shoes', name: 'Snow Boots', value: 'snow-boots', price: 35 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -288,7 +303,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 11,
+    version: 12,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -310,7 +325,7 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0 },
   };
 }
 
@@ -318,25 +333,25 @@ export function createDefaultState(date = new Date()) {
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
 // stats; v6 saves have no word stats; v7 saves have no pattern stats;
 // v8 saves have no counting stats; v9 saves have no shape stats;
-// v10 saves have no odd-one-out stats);
+// v10 saves have no odd-one-out stats; v11 saves have no sequence stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10 state up to v11 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 state up to v12 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
 // word stats, the v8 pattern stats, the v9 counting stats, the v10
-// shape stats, and the v11 odd-one-out stats.
+// shape stats, the v11 odd-one-out stats, and the v12 sequence stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -365,7 +380,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 11;
+  state.version = 12;
   return state;
 }
 
@@ -468,6 +483,7 @@ export const ACHIEVEMENTS = [
   { id: 'counting-star', title: 'Counting Star', icon: '✨', text: 'Get 10 Counting Stars answers right!', check: (s) => s.stats.countCorrect >= 10 },
   { id: 'shape-star', title: 'Shape Star', icon: '🔷', text: 'Get 10 Shape Sorter answers right!', check: (s) => s.stats.shapeCorrect >= 10 },
   { id: 'odd-one-out', title: 'Odd One Out', icon: '🔍', text: 'Spot 10 odd ones out!', check: (s) => s.stats.oddCorrect >= 10 },
+  { id: 'sequence-star', title: 'Sequence Star', icon: '🧮', text: "Get 10 What's Next? answers right!", check: (s) => s.stats.seqCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -516,6 +532,8 @@ export function weeklySummary(state, date = new Date()) {
     shapePlayed: state.stats.shapePlayed,
     oddCorrect: state.stats.oddCorrect,
     oddPlayed: state.stats.oddPlayed,
+    seqCorrect: state.stats.seqCorrect,
+    seqPlayed: state.stats.seqPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -1012,4 +1030,62 @@ export function awardOddGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return ODD_BONUS_COINS;
+}
+
+// ---------- v12: What's Next? ----------
+// One round: three terms of a number sequence (start, start + step,
+// start + 2 * step) and four big number buttons to choose from — the
+// next term plus three close distractors, shuffled. The skill being
+// practised is spotting the counting pattern, not adding up a sum: the
+// steps are the ones a child under 12 meets at school (counting on,
+// in twos, in fives, in tens). The start is always 1–20, so the answer
+// never passes 50.
+export function createSequenceRound(random = Math.random) {
+  const step = SEQUENCE_STEPS[Math.floor(random() * SEQUENCE_STEPS.length)];
+  const start = 1 + Math.floor(random() * 20); // 1–20
+  const sequence = [start, start + step, start + 2 * step];
+  const answer = start + 3 * step;
+  // Distractors: close to the answer (a step or two away, or one away),
+  // never below 1, never the answer twice, never repeated. The pool has
+  // six candidates, so there are always at least three to pick from.
+  const options = [answer];
+  const offsets = [step, -step, 2 * step, -2 * step, 1, -1];
+  for (let i = offsets.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [offsets[i], offsets[j]] = [offsets[j], offsets[i]];
+  }
+  for (const offset of offsets) {
+    if (options.length >= 4) break;
+    const candidate = answer + offset;
+    if (candidate >= 1 && !options.includes(candidate)) options.push(candidate);
+  }
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { sequence, step, answer, options };
+}
+
+export function isSequencePickCorrect(round, value) {
+  return !!round && typeof round.answer === 'number' && value === round.answer;
+}
+
+// A correct answer earns SEQ_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardSequencePick(state, correct) {
+  ensureStats(state);
+  state.stats.seqPlayed += 1;
+  if (!correct) return 0;
+  state.stats.seqCorrect += 1;
+  state.coins += SEQ_COINS;
+  return SEQ_COINS;
+}
+
+// Finishing all SEQ_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardSequenceGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += SEQ_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return SEQ_BONUS_COINS;
 }

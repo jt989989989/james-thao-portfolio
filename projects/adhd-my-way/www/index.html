@@ -6,8 +6,8 @@
     <meta name="description" content="ADHD My Way — an Ionic app that helps children under 12 focus on daily tasks, earn coins, customise an avatar, and play mini games. Everything stays on the device." />
     <title>ADHD My Way</title>
     <link rel="icon" type="image/svg+xml" href="./logo-star.svg" />
-    <script type="module" crossorigin src="./assets/index-DXztmXYk.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CyzgBJbD.css">
+    <script type="module" crossorigin src="./assets/index-Bxf6db2M.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CJkzZghD.css">
   </head>
   <body>
     <ion-app>
@@ -201,6 +201,20 @@
 
             <ion-card>
               <ion-card-header>
+                <ion-card-title>What's Next?</ion-card-title>
+                <ion-card-subtitle>Spot the counting pattern, then tap the number that comes next. 10 rounds — +2 coins per right answer, +10 bonus for finishing!</ion-card-subtitle>
+              </ion-card-header>
+              <ion-card-content>
+                <p class="seq-question" id="seq-question">Press Start and work out what comes next!</p>
+                <p class="seq-sequence" id="seq-sequence"></p>
+                <div class="seq-options" id="seq-options"></div>
+                <p class="seq-status" id="seq-status">10 rounds · +2 coins for every right answer · finish all 10 for a +10 bonus!</p>
+                <ion-button id="seq-start" expand="block" color="success">Start game</ion-button>
+              </ion-card-content>
+            </ion-card>
+
+            <ion-card>
+              <ion-card-header>
                 <ion-card-title>Tap the Star</ion-card-title>
                 <ion-card-subtitle>Tap the star as many times as you can in 30 seconds. Each tap is +2 coins!</ion-card-subtitle>
               </ion-card-header>
@@ -247,7 +261,7 @@
             <ion-card>
               <ion-card-header>
                 <ion-card-title>My badges 🏆</ion-card-title>
-                <ion-card-subtitle id="achievements-line">0 of 16 badges earned — keep going!</ion-card-subtitle>
+                <ion-card-subtitle id="achievements-line">0 of 17 badges earned — keep going!</ion-card-subtitle>
               </ion-card-header>
               <ion-card-content>
                 <div class="badge-grid" id="achievements-grid"></div>
