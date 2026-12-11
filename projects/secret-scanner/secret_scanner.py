@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Secret Scanner — a defensive tool that finds leaked secrets in code.
+"""Secret Scanner — my defensive tool for finding leaked secrets in code.
 
-It recursively scans a directory for common secret patterns — AWS keys,
-GitHub and Slack tokens, JWTs, private keys, Stripe live keys, password
-assignments, and suspicious high-entropy strings — and reports each one
-with its file, line number, rule, severity, and a short explanation.
+I built it to recursively scan a directory for common secret patterns —
+AWS keys, GitHub and Slack tokens, JWTs, private keys, Stripe live keys,
+password assignments, secrets sitting in .env files, and suspicious
+high-entropy strings — and report each one with its file, line number,
+rule, severity, and a short explanation. Version 2 adds real .env-file
+parsing and a --min-severity filter for CI use.
 
 Defensive only. It does NOT crack, guess, or test secrets against any
 account, and it never sends anything anywhere: no network calls, no
@@ -18,12 +20,15 @@ it at someone else's private code without permission.
 
 Usage:
     python secret_scanner.py [path] [--exclude PATTERN ...] [--json]
+                             [--min-severity low|medium|high]
 
     python secret_scanner.py samples/   # demo scan of the fictional samples
     python secret_scanner.py . --json   # scan this folder, JSON output
+    python secret_scanner.py . --min-severity high   # CI: high findings only
 
-Exit code is 1 when any high or medium finding is present, 0 when the
-scan is clean (or only low-severity findings, which are just hints).
+Exit code is 1 when any high or medium finding is present (after the
+--min-severity filter, when given), 0 when the scan is clean (or only
+low-severity findings, which are just hints).
 """
 
 from __future__ import annotations
@@ -68,6 +73,24 @@ PLACEHOLDER_VALUES = {
     "placeholder",
     "secret",
 }
+
+# Severity ordering for --min-severity. Glossary: a "finding" is one
+# reported secret; "severity" is how sure I am it is a live credential.
+SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2}
+
+# .env keys whose values are secrets by name alone. High-severity names
+# hold keys/tokens; password names are medium, matching password rules.
+ENV_HIGH_KEY_PARTS = ("SECRET", "PRIVATE", "TOKEN", "API_KEY", "APIKEY",
+                      "ACCESS_KEY", "CLIENT_SECRET", "AUTH_KEY")
+ENV_MEDIUM_KEY_PARTS = ("PASSWORD", "PASSWD", "PWD")
+# Template files are meant to be committed with placeholder values.
+ENV_TEMPLATE_SUFFIXES = (".example", ".sample", ".template", ".dist")
+
+# KEY=value, optional export prefix, optional quotes, optional comment.
+ENV_LINE_RE = re.compile(
+    r"^\s*(?:export\s+)?(?P<key>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*"
+    r"(?P<value>\"[^\"]*\"|'[^']*'|[^#\s]+)?\s*(?:#.*)?$"
+)
 
 # (rule id, compiled pattern, severity, explanation)
 # Severity: high = almost certainly a live secret; medium = a real
@@ -189,11 +212,70 @@ def shannon_entropy(text: str) -> float:
     return entropy
 
 
-def check_line(line: str) -> list[dict]:
+def is_env_file(path: str) -> bool:
+    """True for .env, .env.local, prod.env — but not .env.example etc."""
+    name = os.path.basename(path).lower()
+    if name.endswith(ENV_TEMPLATE_SUFFIXES):
+        return False
+    return name == ".env" or name.startswith(".env.") or name.endswith(".env")
+
+
+def parse_env_line(line: str) -> tuple[str, str] | None:
+    """Parse one .env line into (key, value), or None for blanks/comments."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    match = ENV_LINE_RE.match(line)
+    if not match:
+        return None
+    value = (match.group("value") or "").strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return match.group("key"), value
+
+
+def _env_finding(line: str) -> dict | None:
+    """Flag a sensitive .env key holding a real-looking value."""
+    parsed = parse_env_line(line)
+    if not parsed:
+        return None
+    key, value = parsed
+    upper = key.upper()
+    if any(part in upper for part in ENV_HIGH_KEY_PARTS):
+        severity = "high"
+    elif any(part in upper for part in ENV_MEDIUM_KEY_PARTS):
+        severity = "medium"
+    else:
+        return None
+    # Empty, placeholder, and variable-reference values are not secrets.
+    if (len(value) < 4 or value.lower() in PLACEHOLDER_VALUES
+            or value.startswith("${") or value.startswith("$")):
+        return None
+    return {
+        "rule": "env-secret",
+        "severity": severity,
+        "message": f"{key} holds a secret in a .env file. Keep .env out"
+        " of version control, rotate this value if it was committed,"
+        " and load it from the environment or a secrets manager.",
+        "snippet": redact(value),
+    }
+
+
+def filter_by_severity(findings: list[Finding],
+                       min_severity: str) -> list[Finding]:
+    """Keep only findings at or above min_severity."""
+    floor = SEVERITY_RANK[min_severity]
+    return [f for f in findings if SEVERITY_RANK[f.severity] >= floor]
+
+
+def check_line(line: str, is_env: bool = False) -> list[dict]:
     """Return the findings on one line (rule, severity, message, snippet).
 
     The generic high-entropy check only runs when no specific rule
     matched the line, so one secret is reported once, by its best rule.
+    In a .env file the env-secret rule is that best rule: a known token
+    format still wins, but a plain sensitive key is reported once, not
+    again as a password assignment.
     """
     findings: list[dict] = []
     matched_specific = False
@@ -211,7 +293,13 @@ def check_line(line: str) -> list[dict]:
             )
             matched_specific = True
 
-    match = PASSWORD_RE.search(line)
+    if is_env and not matched_specific:
+        env_hit = _env_finding(line)
+        if env_hit:
+            findings.append(env_hit)
+            matched_specific = True
+
+    match = PASSWORD_RE.search(line) if not matched_specific else None
     if match:
         value = match.group("value")
         if len(value) >= 4 and value.lower() not in PLACEHOLDER_VALUES:
@@ -267,8 +355,9 @@ def scan_file(path: str, display_path: str | None = None) -> list[Finding]:
             lines = handle.readlines()
     except (OSError, UnicodeDecodeError):
         return []
+    env = is_env_file(path)
     for line_no, line in enumerate(lines, start=1):
-        for hit in check_line(line):
+        for hit in check_line(line, is_env=env):
             findings.append(
                 Finding(
                     path=display_path or path,
@@ -358,13 +447,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print findings as JSON instead of text.",
     )
+    parser.add_argument(
+        "--min-severity",
+        choices=["low", "medium", "high"],
+        default="low",
+        help="Only report findings at or above this severity"
+        " (default: low, report everything). The exit code follows"
+        " the filtered findings, so --min-severity high fails CI"
+        " only on high findings.",
+    )
     args = parser.parse_args(argv)
 
     if not os.path.exists(args.path):
         print(f"error: no such file or directory: {args.path}", file=sys.stderr)
         return 2
 
-    findings = scan_directory(args.path, exclude=args.exclude)
+    findings = filter_by_severity(
+        scan_directory(args.path, exclude=args.exclude), args.min_severity
+    )
 
     if args.json:
         print(json.dumps([f.to_dict() for f in findings], indent=2))

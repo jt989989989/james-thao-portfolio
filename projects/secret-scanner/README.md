@@ -1,12 +1,16 @@
 # Secret Scanner
 
-A defensive Python CLI that scans a codebase for leaked secrets — AWS keys,
-GitHub and Slack tokens, JWTs, private keys, Stripe live keys, passwords
-stored in plain text, and suspicious high-entropy strings. Each finding
-reports the file, line number, rule, severity, and what to do about it.
+I built this defensive Python CLI to scan my own codebase for leaked
+secrets — AWS keys, GitHub and Slack tokens, JWTs, private keys, Stripe
+live keys, passwords stored in plain text, secrets sitting in .env files,
+and suspicious high-entropy strings. Each finding reports the file, line
+number, rule, severity, and what I should do about it.
 
 It only reads files. No network calls, no uploads, Python standard library
 only — and it shows a redacted preview of a match, never the full secret.
+
+**Version 2** adds real .env-file parsing and a `--min-severity` filter,
+so I can run it in CI and fail a build only on the findings that matter.
 
 ## Why this exists
 
@@ -29,6 +33,7 @@ This tool catches those leaks before (or after) they are committed.
 | `private-key` | High | Private key header (`BEGIN … PRIVATE KEY`) |
 | `stripe-live-key` | High | Stripe live key (`sk_live_`, `rk_live_`) |
 | `password-assignment` | Medium | Password stored in plain text in code |
+| `env-secret` | High / Medium | Sensitive key (`API_KEY`, `*_TOKEN`, `*_SECRET`, `*_PASSWORD`, …) holding a value in a `.env` file |
 | `generic-high-entropy` | Low | Long, high-entropy string — a hint, check it by hand |
 
 The generic high-entropy check only runs on a line no specific rule
@@ -36,10 +41,19 @@ matched, so each secret is reported once, by its best rule. Placeholder
 values such as `changeme` are ignored, and the word "password" in a
 comment with no value does not flag.
 
+For .env files (`.env`, `.env.local`, `prod.env`) I parse each
+`KEY=value` line properly — `export` prefixes, quotes, and trailing
+comments included — and flag sensitive key names holding real values.
+Empty values, placeholders, and `${...}` variable references do not flag,
+non-sensitive keys like `APP_NAME` do not flag, and template files
+(`.env.example`, `.env.sample`, `.env.template`) are left alone because
+those are meant to be committed. A known token format in a .env file is
+still reported by its specific rule, not twice.
+
 ## How to run it
 
 ```bash
-# Demo: scan the fictional samples (finds 9 secrets: 7 high, 1 medium, 1 low)
+# Demo: scan the fictional samples (finds 10 secrets: 8 high, 1 medium, 1 low)
 python secret_scanner.py samples/
 
 # Scan a folder you own or have permission to scan
@@ -50,11 +64,16 @@ python secret_scanner.py . --exclude 'tests/*' --exclude '*.min.js'
 
 # Machine-readable output
 python secret_scanner.py . --json
+
+# CI mode: only high findings, in the output and the exit code
+python secret_scanner.py . --min-severity high
 ```
 
 Exit code is `1` when any high or medium finding is present, `0` when
 the scan is clean (low findings are hints only and do not change the
-exit code), and `2` when the path does not exist.
+exit code), and `2` when the path does not exist. `--min-severity`
+(`low`, `medium`, or `high`) filters both the output and the exit code,
+so `--min-severity high` fails only on high findings.
 
 By default it skips binary files and the `.git`, `node_modules`,
 `__pycache__`, and `.venv` directories at every depth.
@@ -65,10 +84,13 @@ By default it skips binary files and the `.git`, `node_modules`,
 python -m unittest discover -s tests -v
 ```
 
-19 tests: each rule detects its pattern, plus false-positive checks
+29 tests: each rule detects its pattern, plus false-positive checks
 (a bare "password" in a comment, placeholder values, and low-entropy
-strings do not flag) and directory checks (`.git` is skipped,
-`--exclude` works, exit codes are 0 clean / 1 on findings).
+strings do not flag), .env checks (sensitive keys flag once, placeholders
+and `${...}` references do not, `.env.example` is left alone), and
+directory and severity checks (`.git` is skipped, `--exclude` works,
+exit codes are 0 clean / 1 on findings, `--min-severity high` ignores a
+medium-only scan).
 
 ## If a real secret is found
 

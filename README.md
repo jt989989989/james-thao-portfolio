@@ -22,7 +22,7 @@ This repository is my project index for programming and IT roles. Each project i
 | [Scientific Calculator](projects/scientific-calculator/) | Scientific calculator in the browser — full expressions, trig, logs, factorial, permutations and combinations, history, memory | JavaScript, no dependencies, no `eval()` | Front-end / algorithms |
 | [Lead Generator](projects/lead-generator/) | CLI that finds small-business leads from Google Maps data via the official Places API — scores and dedupes them into a CSV, filters by rating range and open-now status, and prints a top-10 summary | Python (stdlib only) | Automation / data / sales ops |
 | [Password Strength Checker](projects/password-strength-checker/) | Defensive CLI that scores a password 0–100 and explains why — length, variety, common words, patterns; runs locally, never sends or saves a password | Python (stdlib only) | Security / defensive |
-| [Secret Scanner](projects/secret-scanner/) | Defensive CLI that scans a codebase for leaked secrets — AWS keys, GitHub/Slack tokens, JWTs, private keys, Stripe keys, passwords, high-entropy strings; reports file, line, rule, and severity | Python (stdlib only) | Security / defensive |
+| [Secret Scanner](projects/secret-scanner/) | My defensive CLI for scanning a codebase for leaked secrets — AWS keys, GitHub/Slack tokens, JWTs, private keys, Stripe keys, passwords, .env secrets, high-entropy strings; reports file, line, rule, and severity, with a --min-severity CI filter (v2) | Python (stdlib only) | Security / defensive |
 | [Recon Scanner](projects/recon-scanner/) | Passive recon CLI — finds subdomains from Certificate Transparency (crt.sh), checks DNS liveness, and grades security headers + TLS on a domain; public data and one normal request only | Python (stdlib only) | Security / bug bounty |
 | [SQL Detective](projects/sql-detective/) | Fun SQL practice game — solve the case of the missing mascot by writing real SQL queries against a fictional SQLite database; hints and a checker included | Python (stdlib only, sqlite3) | SQL / databases / games |
 | [SQL Injection Lab](projects/sql-injection-lab/) | Educational local-only lab — try classic injection payloads against a deliberately vulnerable login, then see the same payloads fail against parameterized queries; spot-it and fix-it guide included | Python (stdlib only, sqlite3) | Security / defensive |
@@ -104,7 +104,7 @@ cd ../password-strength-checker
 python -m unittest discover -s tests -v
 python password_checker.py --demo
 
-# Secret Scanner — 19 unit tests; demo scan of samples/ finds 9 secrets
+# Secret Scanner — 29 unit tests; demo scan of samples/ finds 10 secrets
 cd ../secret-scanner
 python -m unittest discover -s tests -v
 python secret_scanner.py samples/
