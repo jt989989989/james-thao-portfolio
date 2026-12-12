@@ -13,6 +13,7 @@ from log_analyzer import (
     daily_summary,
     find_brute_force,
     find_new_ip_logins,
+    find_password_spraying,
     find_unusual_hours,
     finding_date,
     finding_to_csv_row,
@@ -115,6 +116,7 @@ class TestUnusualHours(unittest.TestCase):
         events, skipped = parse_log(sample.read_text(encoding="utf-8"))
         report = analyze(events)
         self.assertEqual(len(report["brute_force"]), 1)
+        self.assertEqual(len(report["password_spraying"]), 1)
         self.assertEqual(len(report["success_after_failures"]), 2)
         self.assertEqual(len(report["unusual_hours_logins"]), 3)
         self.assertEqual(skipped, 1)
@@ -364,9 +366,10 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
         report = analyze(events, known_ips=known)
         summary = report["daily_summary"]
         self.assertEqual(list(summary), ["2026-11-07", "2026-11-08"])
-        self.assertEqual(summary["2026-11-07"]["total"], 7)
+        self.assertEqual(summary["2026-11-07"]["total"], 8)
         self.assertEqual(summary["2026-11-07"]["by_type"], {
             "brute_force": 1,
+            "password_spraying": 1,
             "success_after_failures": 2,
             "unusual_hours_login": 2,
             "new_ip_login": 2,
@@ -389,16 +392,17 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
             path = Path(tmp.name)
         try:
             rows_written = write_findings_csv(report, path)
-            self.assertEqual(rows_written, 9)
+            self.assertEqual(rows_written, 10)
             with path.open(encoding="utf-8", newline="") as handle:
                 reader = csv.DictReader(handle)
                 self.assertEqual(reader.fieldnames, CSV_COLUMNS)
                 rows = list(reader)
-            self.assertEqual(len(rows), 9)
+            self.assertEqual(len(rows), 10)
             self.assertEqual(rows[0]["date"], "2026-11-07")
             self.assertEqual(rows[-1]["date"], "2026-11-08")
             types = {r["type"] for r in rows}
-            self.assertEqual(types, {"brute_force", "success_after_failures",
+            self.assertEqual(types, {"brute_force", "password_spraying",
+                                     "success_after_failures",
                                      "unusual_hours_login", "new_ip_login"})
         finally:
             path.unlink()
@@ -413,7 +417,7 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(csv_path.exists())
             lines = csv_path.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(lines), 10)  # header + 9 findings
+            self.assertEqual(len(lines), 11)  # header + 10 findings
 
     def test_cli_csv_bad_path_exits_2(self):
         import io
@@ -435,8 +439,155 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
         self.assertEqual(code, 0)
         text = out.getvalue()
         self.assertIn("Daily summary:", text)
-        self.assertIn("2026-11-07 — 7 finding(s)", text)
+        self.assertIn("2026-11-07 — 8 finding(s)", text)
         self.assertIn("2026-11-08 — 2 finding(s)", text)
+
+
+class TestPasswordSpraying(unittest.TestCase):
+    def _events(self, text):
+        events, _ = parse_log(text)
+        return events
+
+    def _spray(self, users, ip="192.0.2.77", start_minute=0, step=5):
+        return "\n".join(
+            f"2026-11-07 16:{start_minute + i * step:02d}:00 "
+            f"FAILED LOGIN user={user} ip={ip}"
+            for i, user in enumerate(users)
+        )
+
+    def test_flags_one_ip_failing_against_many_users(self):
+        events = self._events(self._spray(
+            ["alice", "bob", "carol", "dave", "erin", "frank"]))
+        findings = find_password_spraying(events)
+        self.assertEqual(len(findings), 1)
+        finding = findings[0]
+        self.assertEqual(finding["type"], "password_spraying")
+        self.assertEqual(finding["ip"], "192.0.2.77")
+        self.assertEqual(finding["distinct_users"], 6)
+        self.assertEqual(finding["users"],
+                         ["alice", "bob", "carol", "dave", "erin", "frank"])
+        self.assertEqual(finding["failed_in_window"], 6)
+        self.assertEqual(finding["window_start"], "2026-11-07 16:00:00")
+        self.assertEqual(finding["window_end"], "2026-11-07 16:25:00")
+        self.assertEqual(finding["severity"], "medium")
+
+    def test_below_user_threshold_is_not_flagged(self):
+        events = self._events(self._spray(["alice", "bob", "carol", "dave"]))
+        self.assertEqual(find_password_spraying(events), [])
+
+    def test_same_user_repeatedly_is_brute_force_not_spraying(self):
+        events = self._events("\n".join(
+            f"2026-11-07 16:{i:02d}:00 FAILED LOGIN user=alice ip=192.0.2.77"
+            for i in range(0, 10)
+        ))
+        self.assertEqual(find_password_spraying(events), [])
+        self.assertEqual(len(find_brute_force(events)), 1)
+
+    def test_per_user_cap_excludes_hammering_many_users(self):
+        # 5 users, but 3 failures each: brute-force territory, not spraying.
+        lines = []
+        minute = 0
+        for user in ["alice", "bob", "carol", "dave", "erin"]:
+            for _ in range(3):
+                lines.append(
+                    f"2026-11-07 16:{minute:02d}:00 "
+                    f"FAILED LOGIN user={user} ip=192.0.2.77")
+                minute += 1
+        self.assertEqual(find_password_spraying(self._events("\n".join(lines))), [])
+
+    def test_two_failures_per_user_still_counts_as_spraying(self):
+        lines = []
+        minute = 0
+        for user in ["alice", "bob", "carol", "dave", "erin"]:
+            for _ in range(2):
+                lines.append(
+                    f"2026-11-07 16:{minute:02d}:00 "
+                    f"FAILED LOGIN user={user} ip=192.0.2.77")
+                minute += 2
+        findings = find_password_spraying(self._events("\n".join(lines)))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["distinct_users"], 5)
+        self.assertEqual(findings[0]["failed_in_window"], 10)
+
+    def test_spread_beyond_window_is_not_flagged(self):
+        # 6 users, one failure every 20 minutes: no 60-minute window
+        # holds 5 distinct users.
+        lines = [
+            f"2026-11-07 {16 + (i * 20) // 60:02d}:{(i * 20) % 60:02d}:00 "
+            f"FAILED LOGIN user={user} ip=192.0.2.77"
+            for i, user in enumerate(
+                ["alice", "bob", "carol", "dave", "erin", "frank"])
+        ]
+        self.assertEqual(find_password_spraying(self._events("\n".join(lines))), [])
+
+    def test_successful_logins_do_not_count(self):
+        events = self._events("\n".join(
+            f"2026-11-07 16:{i * 5:02d}:00 SUCCESS LOGIN user={user} ip=192.0.2.77"
+            for i, user in enumerate(
+                ["alice", "bob", "carol", "dave", "erin", "frank"])
+        ))
+        self.assertEqual(find_password_spraying(events), [])
+
+    def test_high_severity_at_twice_the_user_threshold(self):
+        users = [f"user{i}" for i in range(10)]
+        findings = find_password_spraying(self._events(self._spray(users, step=2)))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "high")
+
+    def test_best_window_wins_one_finding_per_ip(self):
+        # A weak early cluster (5 users) and a stronger later one (7).
+        early = self._spray(["a1", "a2", "a3", "a4", "a5"], start_minute=0)
+        late = "\n".join(
+            f"2026-11-07 19:{i * 2:02d}:00 FAILED LOGIN user=b{i} ip=192.0.2.77"
+            for i in range(7)
+        )
+        findings = find_password_spraying(self._events(early + "\n" + late))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["distinct_users"], 7)
+        self.assertEqual(findings[0]["window_start"], "2026-11-07 19:00:00")
+        self.assertEqual(findings[0]["total_failed"], 12)
+
+    def test_csv_row_password_spraying(self):
+        events = self._events(self._spray(
+            ["alice", "bob", "carol", "dave", "erin", "frank"]))
+        row = finding_to_csv_row(find_password_spraying(events)[0])
+        self.assertEqual(row["date"], "2026-11-07")
+        self.assertEqual(row["type"], "password_spraying")
+        self.assertEqual(row["user"], "")
+        self.assertEqual(row["count"], 6)
+        self.assertEqual(row["first_seen"], "2026-11-07 16:00:00")
+        self.assertEqual(row["last_seen"], "2026-11-07 16:25:00")
+        self.assertIn("6 failures against 6 users in 60 min", row["detail"])
+        self.assertIn("alice", row["detail"])
+
+    def test_analyze_includes_spraying_and_raises_new_ip_severity(self):
+        # Spray 5 users, then one of them succeeds from the spraying IP:
+        # that new-IP login is high severity, like a brute-forcing IP.
+        text = self._spray(["alice", "bob", "carol", "dave", "erin"])
+        text += ("\n2026-11-07 16:40:00 SUCCESS LOGIN "
+                 "user=alice ip=192.0.2.77")
+        report = analyze(self._events(text),
+                         known_ips={"alice": {"203.0.113.10"}})
+        self.assertEqual(len(report["password_spraying"]), 1)
+        self.assertEqual(report["new_ip_logins"][0]["severity"], "high")
+        self.assertEqual(
+            report["daily_summary"]["2026-11-07"]["by_type"]
+            ["password_spraying"], 1)
+
+    def test_cli_spray_flags_and_bad_values(self):
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        project = Path(__file__).resolve().parents[1]
+        with redirect_stdout(io.StringIO()) as out:
+            code = main([str(project / "sample_auth.log"),
+                         "--spray-users", "7"])
+        self.assertEqual(code, 0)
+        self.assertIn("Password-spraying findings: 0", out.getvalue())
+        with redirect_stderr(io.StringIO()):
+            code = main([str(project / "sample_auth.log"),
+                         "--spray-users", "0"])
+        self.assertEqual(code, 2)
 
 
 class TestParseLine(unittest.TestCase):

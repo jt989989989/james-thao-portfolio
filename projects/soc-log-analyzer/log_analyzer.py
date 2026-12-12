@@ -3,9 +3,11 @@
 SOC Log Analyzer — my portfolio project for flagging suspicious login activity.
 
 Parses authentication log lines and flags suspicious login activity:
-brute-force attempts, logins after repeated failures, successful
-logins outside normal hours, and successful logins from an IP the
-user has never used before (checked against a known-IP list).
+brute-force attempts, password spraying (one IP failing once or twice
+each against many users, the opposite pattern from brute force),
+logins after repeated failures, successful logins outside normal
+hours, and successful logins from an IP the user has never used
+before (checked against a known-IP list).
 
 This is a portfolio demo built from synthetic sample data. It does not
 claim production use at any employer and contains no real logs or credentials.
@@ -16,6 +18,7 @@ Usage:
     python log_analyzer.py sample_auth.log --normal-hours 07:00-19:00
     python log_analyzer.py sample_auth.log --known-ips known_ips.json
     python log_analyzer.py sample_auth.log --csv findings.csv --daily-summary
+    python log_analyzer.py sample_auth.log --spray-users 5 --spray-window-minutes 60
 
 The CSV export writes one row per finding (date, type, severity, user,
 ip, count, first/last seen, detail) so the findings open in a spreadsheet.
@@ -54,7 +57,7 @@ LINE_RE = re.compile(
     r"user=(?P<user>\S+)\s+ip=(?P<ip>\S+)\s*$"
 )
 TS_FORMAT = "%Y-%m-%d %H:%M:%S"
-__version__ = "5.0.0"
+__version__ = "6.0.0"
 
 
 @dataclass(frozen=True)
@@ -132,6 +135,80 @@ def find_brute_force(
                 }
             )
     return sorted(findings, key=lambda f: f["failed_in_window"], reverse=True)
+
+
+def find_password_spraying(
+    events: list[LoginEvent],
+    min_users: int = 5,
+    window_minutes: int = 60,
+    max_per_user: int = 2,
+) -> list[dict]:
+    """
+    Flag IPs spraying passwords: FAILED logins against many distinct
+    users inside a sliding window, with only a few failures per user.
+
+    This is the opposite pattern from brute force. Brute force hammers
+    one account and trips lockouts; spraying tries one or two common
+    passwords against many accounts, staying under per-account lockout
+    thresholds. The per-user cap is what separates the two: a window
+    where any user failed more than max_per_user times is brute-force
+    territory, already flagged there, and does not count here.
+
+    Returns one finding per IP, for its best qualifying window: most
+    distinct users, then most failures, then earliest.
+    """
+    failures_by_ip: dict[str, list[LoginEvent]] = defaultdict(list)
+    for event in events:
+        if event.result == "FAILED":
+            failures_by_ip[event.ip].append(event)
+
+    window = timedelta(minutes=window_minutes)
+    findings: list[dict] = []
+    for ip, failures in failures_by_ip.items():
+        failures.sort(key=lambda e: e.timestamp)
+        best: dict | None = None
+        for i, first in enumerate(failures):
+            in_window = [
+                e for e in failures[i:]
+                if e.timestamp - first.timestamp <= window
+            ]
+            per_user = Counter(e.user for e in in_window)
+            if len(per_user) < min_users:
+                continue
+            if max(per_user.values()) > max_per_user:
+                continue
+            candidate = {
+                "distinct_users": len(per_user),
+                "failed_in_window": len(in_window),
+                "window_start": first.timestamp,
+                "window_end": in_window[-1].timestamp,
+                "users": sorted(per_user),
+            }
+            if best is None or (
+                candidate["distinct_users"], candidate["failed_in_window"]
+            ) > (best["distinct_users"], best["failed_in_window"]):
+                best = candidate
+        if best is not None:
+            findings.append(
+                {
+                    "ip": ip,
+                    "type": "password_spraying",
+                    "distinct_users": best["distinct_users"],
+                    "users": best["users"],
+                    "failed_in_window": best["failed_in_window"],
+                    "window_minutes": window_minutes,
+                    "max_per_user": max_per_user,
+                    "window_start": best["window_start"].strftime(TS_FORMAT),
+                    "window_end": best["window_end"].strftime(TS_FORMAT),
+                    "total_failed": len(failures),
+                    "severity": "high" if best["distinct_users"] >= min_users * 2
+                    else "medium",
+                    "note": "One IP failing once or twice each against many "
+                            "users — possible password spraying, review "
+                            "before assuming compromise.",
+                }
+            )
+    return sorted(findings, key=lambda f: f["distinct_users"], reverse=True)
 
 
 def parse_normal_hours(spec: str) -> tuple[time, time]:
@@ -329,6 +406,16 @@ def finding_to_csv_row(finding: dict) -> dict:
             f"{finding['window_minutes']} min "
             f"(total {finding['total_failed']})"
         )
+    elif finding_type == "password_spraying":
+        row["count"] = finding["distinct_users"]
+        row["first_seen"] = finding["window_start"]
+        row["last_seen"] = finding["window_end"]
+        row["detail"] = (
+            f"{finding['failed_in_window']} failures against "
+            f"{finding['distinct_users']} users in "
+            f"{finding['window_minutes']} min "
+            f"({', '.join(finding['users'])})"
+        )
     elif finding_type == "new_ip_login":
         row["count"] = finding["successful_logins"]
         row["first_seen"] = finding["first_seen"]
@@ -347,7 +434,7 @@ CSV_COLUMNS = [
 def all_findings(report: dict) -> list[dict]:
     """Every finding in a report, in one flat list."""
     findings: list[dict] = []
-    for key in ("brute_force", "success_after_failures",
+    for key in ("brute_force", "password_spraying", "success_after_failures",
                 "unusual_hours_logins", "new_ip_logins"):
         findings.extend(report.get(key, []))
     return findings
@@ -425,17 +512,24 @@ def analyze(
     normal_start: time = time(6, 0),
     normal_end: time = time(22, 0),
     known_ips: dict[str, set[str]] | None = None,
+    spray_users: int = 5,
+    spray_window_minutes: int = 60,
+    spray_max_per_user: int = 2,
 ) -> dict:
     brute_force = find_brute_force(events, threshold, window_minutes)
+    spraying = find_password_spraying(
+        events, spray_users, spray_window_minutes, spray_max_per_user
+    )
     report = {
         "summary": summarize(events),
         "brute_force": brute_force,
+        "password_spraying": spraying,
         "success_after_failures": find_success_after_failures(events),
         "unusual_hours_logins": find_unusual_hours(events, normal_start, normal_end),
         "new_ip_logins": find_new_ip_logins(
             events,
             known_ips,
-            suspicious_ips={f["ip"] for f in brute_force},
+            suspicious_ips={f["ip"] for f in brute_force + spraying},
         ),
     }
     report["daily_summary"] = daily_summary(report)
@@ -449,6 +543,17 @@ def main(argv: list[str] | None = None) -> int:
                         help="Failed logins in window to flag (default: 5)")
     parser.add_argument("--window-minutes", type=int, default=10,
                         help="Sliding window in minutes (default: 10)")
+    parser.add_argument("--spray-users", type=int, default=5,
+                        help="Distinct users one IP must fail against in "
+                             "the spray window to flag password spraying "
+                             "(default: 5)")
+    parser.add_argument("--spray-window-minutes", type=int, default=60,
+                        help="Password-spraying sliding window in minutes "
+                             "(default: 60; spraying is slow on purpose)")
+    parser.add_argument("--spray-max-per-user", type=int, default=2,
+                        help="Most failures per user allowed in a spraying "
+                             "window (default: 2; more than that is brute "
+                             "force, flagged separately)")
     parser.add_argument("--normal-hours", type=str, default="06:00-22:00",
                         help="Normal hours as HH:MM-HH:MM (default: 06:00-22:00). "
                              "A window ending before it starts, e.g. 22:00-06:00, "
@@ -467,6 +572,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="Print findings grouped by day after the "
                              "normal output")
     args = parser.parse_args(argv)
+
+    for flag, value in (("--spray-users", args.spray_users),
+                        ("--spray-window-minutes", args.spray_window_minutes),
+                        ("--spray-max-per-user", args.spray_max_per_user)):
+        if value < 1:
+            print(f"Error: {flag} must be at least 1, got {value}",
+                  file=sys.stderr)
+            return 2
 
     try:
         normal_start, normal_end = parse_normal_hours(args.normal_hours)
@@ -493,7 +606,10 @@ def main(argv: list[str] | None = None) -> int:
 
     events, skipped = parse_log(args.logfile.read_text(encoding="utf-8"))
     report = analyze(events, args.threshold, args.window_minutes,
-                     normal_start, normal_end, known_ips)
+                     normal_start, normal_end, known_ips,
+                     spray_users=args.spray_users,
+                     spray_window_minutes=args.spray_window_minutes,
+                     spray_max_per_user=args.spray_max_per_user)
     report["skipped_lines"] = skipped
     report["source_file"] = str(args.logfile)
 
@@ -510,6 +626,13 @@ def main(argv: list[str] | None = None) -> int:
               f"{finding['failed_in_window']} failures in "
               f"{finding['window_minutes']} min "
               f"(total {finding['total_failed']})")
+    print(f"Password-spraying findings: {len(report['password_spraying'])}")
+    for finding in report["password_spraying"]:
+        print(f"  [{finding['severity']}] {finding['ip']} — "
+              f"{finding['failed_in_window']} failures against "
+              f"{finding['distinct_users']} users in "
+              f"{finding['window_minutes']} min "
+              f"({', '.join(finding['users'])})")
     print(f"Success-after-failure: {len(report['success_after_failures'])}")
     for finding in report["success_after_failures"]:
         print(f"  {finding['user']} from {finding['ip']} at {finding['timestamp']}")
