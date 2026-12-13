@@ -49,6 +49,9 @@ export const ODD_ROUNDS = 10; // rounds in one Odd One Out game
 export const SEQ_COINS = 2; // coins per correct What's Next? answer
 export const SEQ_BONUS_COINS = 10; // bonus for finishing all What's Next? rounds
 export const SEQ_ROUNDS = 10; // rounds in one What's Next? game
+export const RHYME_COINS = 2; // coins per correct Rhyme Time tap
+export const RHYME_BONUS_COINS = 10; // bonus for finishing all Rhyme Time rounds
+export const RHYME_ROUNDS = 10; // rounds in one Rhyme Time game
 
 // What's Next? (v12): the steps a sequence can count by. Step 1 is
 // counting on, step 2 is counting in twos, step 5 is counting in fives,
@@ -129,6 +132,45 @@ export const ODD_CATEGORIES = [
       { id: 'dice', label: 'Dice', icon: '🎲' },
     ],
   },
+];
+
+// Rhyme Time (v13): six rhyme families a child under 12 can say out
+// loud. Each round shows one pictured word and four options; exactly one
+// option rhymes with it. Emoji are the pictures (the Odd One Out choice),
+// with a word label under each one so the child can read or hear the word.
+// The ee family includes Key with Bee and Tree on purpose: a rhyme is
+// about the sound at the end, not the spelling.
+export const RHYME_FAMILIES = [
+  { id: 'at', items: [
+    { id: 'cat', label: 'Cat', icon: '🐱' },
+    { id: 'hat', label: 'Hat', icon: '🎩' },
+    { id: 'bat', label: 'Bat', icon: '🦇' },
+  ] },
+  { id: 'og', items: [
+    { id: 'dog', label: 'Dog', icon: '🐶' },
+    { id: 'frog', label: 'Frog', icon: '🐸' },
+    { id: 'log', label: 'Log', icon: '🪵' },
+  ] },
+  { id: 'ee', items: [
+    { id: 'bee', label: 'Bee', icon: '🐝' },
+    { id: 'tree', label: 'Tree', icon: '🌳' },
+    { id: 'key', label: 'Key', icon: '🔑' },
+  ] },
+  { id: 'ake', items: [
+    { id: 'cake', label: 'Cake', icon: '🍰' },
+    { id: 'snake', label: 'Snake', icon: '🐍' },
+    { id: 'lake', label: 'Lake', icon: '🏞️' },
+  ] },
+  { id: 'oon', items: [
+    { id: 'moon', label: 'Moon', icon: '🌙' },
+    { id: 'spoon', label: 'Spoon', icon: '🥄' },
+    { id: 'balloon', label: 'Balloon', icon: '🎈' },
+  ] },
+  { id: 'ay', items: [
+    { id: 'day', label: 'Day', icon: '☀️' },
+    { id: 'tray', label: 'Tray', icon: '🍽️' },
+    { id: 'play', label: 'Play', icon: '🛝' },
+  ] },
 ];
 
 // Shape Sorter (v10): the shapes the child already knows from Memory
@@ -276,6 +318,12 @@ export const SHOP = [
   { id: 'hat-earmuffs', slot: 'hat', name: 'Earmuffs', value: 'earmuffs', price: 35 },
   { id: 'outfit-winter-coat', slot: 'outfit', name: 'Winter Coat', value: 'winter-coat', price: 50 },
   { id: 'shoes-snow-boots', slot: 'shoes', name: 'Snow Boots', value: 'snow-boots', price: 35 },
+  // v13: a gingerbread skin, candy curls, an elf hat, an elf suit and a jingle bell.
+  { id: 'skin-gingerbread', slot: 'skin', name: 'Gingerbread', value: '#c98a5a', price: 15 },
+  { id: 'hair-candy-curls', slot: 'hairStyle', name: 'Candy Curls', value: 'candy-curls', price: 30 },
+  { id: 'hat-elf', slot: 'hat', name: 'Elf Hat', value: 'elf', price: 40 },
+  { id: 'outfit-elf-suit', slot: 'outfit', name: 'Elf Suit', value: 'elf-suit', price: 50 },
+  { id: 'acc-jingle-bell', slot: 'accessory', name: 'Jingle Bell', value: 'jingle-bell', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -303,7 +351,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 12,
+    version: 13,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -325,7 +373,7 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0 },
   };
 }
 
@@ -333,25 +381,27 @@ export function createDefaultState(date = new Date()) {
 // colour stats; v3 saves have no memory-win count; v5 saves have no maths
 // stats; v6 saves have no word stats; v7 saves have no pattern stats;
 // v8 saves have no counting stats; v9 saves have no shape stats;
-// v10 saves have no odd-one-out stats; v11 saves have no sequence stats);
+// v10 saves have no odd-one-out stats; v11 saves have no sequence stats;
+// v12 saves have no rhyme stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 state up to v12 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12 state up to v13 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
 // word stats, the v8 pattern stats, the v9 counting stats, the v10
-// shape stats, the v11 odd-one-out stats, and the v12 sequence stats.
+// shape stats, the v11 odd-one-out stats, the v12 sequence stats, and
+// the v13 rhyme stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -380,7 +430,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 12;
+  state.version = 13;
   return state;
 }
 
@@ -484,6 +534,7 @@ export const ACHIEVEMENTS = [
   { id: 'shape-star', title: 'Shape Star', icon: '🔷', text: 'Get 10 Shape Sorter answers right!', check: (s) => s.stats.shapeCorrect >= 10 },
   { id: 'odd-one-out', title: 'Odd One Out', icon: '🔍', text: 'Spot 10 odd ones out!', check: (s) => s.stats.oddCorrect >= 10 },
   { id: 'sequence-star', title: 'Sequence Star', icon: '🧮', text: "Get 10 What's Next? answers right!", check: (s) => s.stats.seqCorrect >= 10 },
+  { id: 'rhyme-star', title: 'Rhyme Star', icon: '🎵', text: 'Get 10 Rhyme Time answers right!', check: (s) => s.stats.rhymeCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -534,6 +585,8 @@ export function weeklySummary(state, date = new Date()) {
     oddPlayed: state.stats.oddPlayed,
     seqCorrect: state.stats.seqCorrect,
     seqPlayed: state.stats.seqPlayed,
+    rhymeCorrect: state.stats.rhymeCorrect,
+    rhymePlayed: state.stats.rhymePlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -1088,4 +1141,56 @@ export function awardSequenceGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return SEQ_BONUS_COINS;
+}
+
+// ---------- v13: Rhyme Time ----------
+// One round: a pictured prompt word plus four pictured options. Exactly
+// one option is a different word from the prompt's rhyme family; the
+// other three each come from a different family, so no distractor rhymes
+// with the prompt. The skill being practised is hearing the sound at the
+// end of a word, the phonics step after Word Builder.
+export function createRhymeRound(random = Math.random) {
+  const family = RHYME_FAMILIES[Math.floor(random() * RHYME_FAMILIES.length)];
+  const prompt = family.items[Math.floor(random() * family.items.length)];
+  const rhymes = family.items.filter((item) => item.id !== prompt.id);
+  const answer = rhymes[Math.floor(random() * rhymes.length)];
+  // One distractor each from three different other families, shuffled.
+  const others = RHYME_FAMILIES.filter((f) => f.id !== family.id);
+  for (let i = others.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [others[i], others[j]] = [others[j], others[i]];
+  }
+  const distractors = others
+    .slice(0, 3)
+    .map((f) => f.items[Math.floor(random() * f.items.length)]);
+  const options = [answer, ...distractors];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { prompt, options, answerId: answer.id };
+}
+
+export function isRhymePickCorrect(round, itemId) {
+  return !!round && typeof round.answerId === 'string' && itemId === round.answerId;
+}
+
+// A correct tap earns RHYME_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardRhymePick(state, correct) {
+  ensureStats(state);
+  state.stats.rhymePlayed += 1;
+  if (!correct) return 0;
+  state.stats.rhymeCorrect += 1;
+  state.coins += RHYME_COINS;
+  return RHYME_COINS;
+}
+
+// Finishing all RHYME_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardRhymeGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += RHYME_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return RHYME_BONUS_COINS;
 }

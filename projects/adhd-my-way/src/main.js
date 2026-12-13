@@ -17,6 +17,8 @@ import {
   PATTERN_ROUNDS,
   QUICK_MATH_BONUS_COINS,
   QUICK_MATH_ROUNDS,
+  RHYME_BONUS_COINS,
+  RHYME_ROUNDS,
   SEQ_BONUS_COINS,
   SEQ_ROUNDS,
   SHAPE_BONUS_COINS,
@@ -39,6 +41,8 @@ import {
   awardOddPick,
   awardPatternGameWin,
   awardPatternRound,
+  awardRhymeGameWin,
+  awardRhymePick,
   awardQuickMathGameWin,
   awardQuickMathPick,
   awardSequenceGameWin,
@@ -57,6 +61,7 @@ import {
   createOddRound,
   createPatternSequence,
   createQuickMathRound,
+  createRhymeRound,
   createSequenceRound,
   createShapeRound,
   createWordBuilderRound,
@@ -67,6 +72,7 @@ import {
   isOddPickCorrect,
   isPatternPickCorrect,
   isQuickMathPickCorrect,
+  isRhymePickCorrect,
   isSequencePickCorrect,
   isShapePickCorrect,
   isWordBuilderPickCorrect,
@@ -90,13 +96,13 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
     // pattern stats, counting stats, shape stats, odd-one-out stats,
-    // sequence stats) are filled in by migrateState.
+    // sequence stats, rhyme stats) are filled in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
     return state;
@@ -205,6 +211,10 @@ function hairSvg(style, color) {
       // v12: the same cap, with soft waves sweeping across the forehead.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><path d="M52 58 Q66 40 82 52 Q96 62 112 50 Q128 40 146 54" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/><path d="M56 74 Q72 58 88 70 Q104 80 120 68 Q134 58 146 70" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`;
       break;
+    case 'candy-curls':
+      // v13: the same cap, with round candy curls down both sides.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="44" cy="86" r="13" fill="${color}"/><circle cx="40" cy="112" r="12" fill="${color}"/><circle cx="44" cy="138" r="11" fill="${color}"/><circle cx="156" cy="86" r="13" fill="${color}"/><circle cx="160" cy="112" r="12" fill="${color}"/><circle cx="156" cy="138" r="11" fill="${color}"/><circle cx="44" cy="86" r="5" fill="#e63946"/><circle cx="156" cy="86" r="5" fill="#e63946"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -244,6 +254,9 @@ function hatSvg(hat) {
     case 'earmuffs':
       // v12: fluffy earmuffs — a band over the head with two warm ear covers.
       return `<path d="M48 44 Q50 8 100 6 Q150 8 152 44" fill="none" stroke="#4dabff" stroke-width="8" stroke-linecap="round"/><circle cx="48" cy="72" r="16" fill="#ff8fab" stroke="#e75480" stroke-width="2"/><circle cx="152" cy="72" r="16" fill="#ff8fab" stroke="#e75480" stroke-width="2"/>`;
+    case 'elf':
+      // v13: a green elf hat, a pointed cone tipped over with a gold bell.
+      return `<path d="M56 48 Q62 8 108 6 Q96 22 112 30 Q140 24 146 48 Z" fill="#2e7d32"/><circle cx="112" cy="30" r="7" fill="#f2c94c" stroke="#b8860b" stroke-width="1.5"/><rect x="52" y="44" width="96" height="12" rx="6" fill="#e63946"/>`;
     default:
       return '';
   }
@@ -275,6 +288,9 @@ function accessorySvg(acc) {
     case 'clover':
       // v9: a lucky four-leaf clover badge on the chest.
       return `<circle cx="116" cy="162" r="6" fill="#51cf66"/><circle cx="128" cy="162" r="6" fill="#51cf66"/><circle cx="116" cy="174" r="6" fill="#51cf66"/><circle cx="128" cy="174" r="6" fill="#51cf66"/><path d="M122 178 Q122 188 116 192" fill="none" stroke="#2e7d32" stroke-width="2.5" stroke-linecap="round"/>`;
+    case 'jingle-bell':
+      // v13: a gold jingle bell on the chest, with its little slit and dot.
+      return `<circle cx="122" cy="164" r="11" fill="#f2c94c" stroke="#b8860b" stroke-width="2"/><path d="M113 168 Q122 164 131 168" fill="none" stroke="#b8860b" stroke-width="2"/><circle cx="122" cy="171" r="2.5" fill="#b8860b"/><rect x="118" y="150" width="8" height="5" rx="2" fill="#e63946"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -316,6 +332,9 @@ function outfitSvg(outfit) {
     case 'winter-coat':
       // v12: a puffy winter coat — thick body, fur-trimmed collar and cuffs.
       return `<rect x="66" y="128" width="68" height="68" rx="20" fill="#e63946"/><path d="M84 128 Q100 116 116 128 L116 140 Q100 132 84 140 Z" fill="#ffffff"/><rect x="66" y="148" width="68" height="6" fill="#ffffff" opacity="0.7"/><rect x="66" y="166" width="68" height="6" fill="#ffffff" opacity="0.7"/><circle cx="100" cy="158" r="3.5" fill="#ffffff"/><circle cx="100" cy="178" r="3.5" fill="#ffffff"/>`;
+    case 'elf-suit':
+      // v13: a green elf tunic with a gold belt and white collar points.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#2e7d32"/><path d="M78 130 L88 144 L98 130 L108 144 L118 130 L118 138 L108 150 L98 138 L88 150 L78 138 Z" fill="#ffffff"/><rect x="68" y="172" width="64" height="10" fill="#222222"/><rect x="92" y="170" width="16" height="14" rx="3" fill="none" stroke="#f2c94c" stroke-width="3"/><circle cx="100" cy="158" r="3.5" fill="#f2c94c"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -594,7 +613,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -639,7 +658,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -1296,6 +1315,66 @@ function pickSeq(value) {
   renderSeq();
 }
 
+// ---------- rhyme time ----------
+// v13: a pictured word plus four pictured options, exactly one of which
+// rhymes with it. 10 rounds; +2 coins per right tap, +10 bonus for
+// finishing the game.
+const rhymeGame = { playing: false, round: 0, correct: 0, current: null };
+
+function renderRhyme() {
+  const question = $('#rhyme-question');
+  const promptEl = $('#rhyme-prompt');
+  const options = $('#rhyme-options');
+  const status = $('#rhyme-status');
+  if (!rhymeGame.playing) {
+    question.textContent = 'Press Start and find the word that rhymes!';
+    promptEl.textContent = '';
+    options.innerHTML = '';
+    status.textContent = `${RHYME_ROUNDS} rounds · +2 coins for every rhyme found · finish all ${RHYME_ROUNDS} for a +${RHYME_BONUS_COINS} bonus!`;
+    $('#rhyme-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = 'Which word rhymes with this one?';
+  promptEl.innerHTML = `<span class="rhyme-icon">${rhymeGame.current.prompt.icon}</span> ${rhymeGame.current.prompt.label}`;
+  options.innerHTML = '';
+  for (const item of rhymeGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rhyme-btn';
+    btn.innerHTML = `<span class="rhyme-icon">${item.icon}</span><span class="rhyme-label">${item.label}</span>`;
+    btn.setAttribute('aria-label', item.label);
+    btn.addEventListener('click', () => pickRhyme(item.id));
+    options.append(btn);
+  }
+  status.textContent = `Round ${rhymeGame.round} of ${RHYME_ROUNDS} · ${rhymeGame.correct} right so far`;
+  $('#rhyme-start').textContent = 'Playing…';
+}
+
+function pickRhyme(itemId) {
+  if (!rhymeGame.playing || !rhymeGame.current) return;
+  const right = isRhymePickCorrect(rhymeGame.current, itemId);
+  awardRhymePick(state, right);
+  if (right) rhymeGame.correct += 1;
+  save();
+  renderCoins();
+  if (rhymeGame.round >= RHYME_ROUNDS) {
+    rhymeGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardRhymeGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderRhyme();
+    toast(`Rhyme Time done! ${rhymeGame.correct} of ${RHYME_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  rhymeGame.round += 1;
+  rhymeGame.current = createRhymeRound();
+  renderRhyme();
+}
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1523,6 +1602,17 @@ function init() {
     renderSeq();
   });
   renderSeq();
+
+  // Rhyme Time.
+  $('#rhyme-start').addEventListener('click', () => {
+    if (rhymeGame.playing) return;
+    rhymeGame.playing = true;
+    rhymeGame.round = 1;
+    rhymeGame.correct = 0;
+    rhymeGame.current = createRhymeRound();
+    renderRhyme();
+  });
+  renderRhyme();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;

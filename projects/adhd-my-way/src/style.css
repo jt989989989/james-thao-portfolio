@@ -512,6 +512,58 @@ ion-tab-bar {
   text-align: center;
 }
 
+/* v13: rhyme time */
+.rhyme-question {
+  font-size: 1.4rem;
+  font-weight: bold;
+  text-align: center;
+}
+
+.rhyme-prompt {
+  font-size: 2rem;
+  font-weight: bold;
+  text-align: center;
+  color: #b8860b;
+  margin: 8px 0;
+}
+
+.rhyme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.rhyme-btn {
+  height: 92px;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  background: #fff8e1;
+  border: 3px solid #f2c94c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.rhyme-icon {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.rhyme-label {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #333333;
+}
+
+.rhyme-status {
+  font-weight: bold;
+  text-align: center;
+}
+
 /* v4: weekly reward + achievements + summary */
 .weekly-line {
   font-weight: bold;

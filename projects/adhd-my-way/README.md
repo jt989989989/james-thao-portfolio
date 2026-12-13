@@ -21,7 +21,8 @@ coins, a customisable avatar, and mini games to keep it fun.
 > mini game + 5 more avatar items + Counting Star badge (done, 3 Dec 2026) · v10 Shape Sorter
 > mini game + 5 more avatar items + Shape Star badge (done, 6 Dec 2026) · v11 Odd One Out
 > mini game + 5 more avatar items + Odd One Out badge (done, 8 Dec 2026) · v12 What's Next?
-> mini game + 5 more avatar items + Sequence Star badge (done, 10 Dec 2026).
+> mini game + 5 more avatar items + Sequence Star badge (done, 10 Dec 2026) · v13 Rhyme Time
+> mini game + 5 more avatar items + Rhyme Star badge (done, 13 Dec 2026).
 >
 > **Update (8 Nov 2026)** — phone-friendly layout (the app now sits in a
 > centred phone-width column on wide screens, with bigger tap targets) and
@@ -156,6 +157,20 @@ coins, a customisable avatar, and mini games to keep it fun.
 > items. Saved v1 to v11 data carries over, coins, quests, avatar choices
 > and streaks are kept, and the sequence stats start at zero.
 
+> **Update v13 (13 Dec 2026, Day 24 of the restarted challenge)** — an
+> eleventh mini game, **Rhyme Time**: say the pictured word out loud, then
+> tap the pictured word that rhymes with it out of 4 big picture buttons.
+> Six rhyme families (cat/hat/bat, dog/frog/log, bee/tree/key,
+> cake/snake/lake, moon/spoon/balloon, day/tray/play), and exactly one
+> option rhymes every round. 10 rounds, **+2 coins** per right tap and a
+> **+10 coin** bonus for finishing. A new **Rhyme Star** badge joins the
+> wall (get 10 Rhyme Time answers right), so there are now 18 badges, and
+> the summary screen shows the Rhyme Time score too. Five more shop items:
+> Candy Curls, an Elf Hat, an Elf Suit, a Jingle Bell and a Gingerbread
+> skin. The shop now has 89 items. Saved v1 to v12 data carries over,
+> coins, quests, avatar choices and streaks are kept, and the rhyme stats
+> start at zero.
+
 ## What it does
 
 - **Daily quests** — a simple checklist (brush teeth, homework, tidy room, read
@@ -170,15 +185,15 @@ coins, a customisable avatar, and mini games to keep it fun.
   5 / 10 / 15 minutes, and press start. Finishing the timer ticks that quest off
   (+10 coins) and adds a **+5 coin** focus bonus. It also works with no quest picked.
 - **Avatar shop** — coins buy avatar customisations for my anime-style
-  chibi: skin colours (including an Ocean skin, a Mint skin, a Lavender skin and a Frost skin), hair styles and colours (including Twin Tails, a Bob
-  Cut and Messy Anime hair, plus Braids, Pigtails, Space Buns, an Afro, a Mohawk and Wavy Hair), hats (cap, beanie, party hat, wizard hat, gold
-  crown, a Sun Hat, a Flower Crown, a Top Hat, a Pirate Hat, a Viking Helmet, a Santa Hat and Earmuffs), outfits (Hero Suit, Star Dress, Explorer Jacket, Cosy Pajamas,
-  a Rainbow Hoodie, a Sports Jersey, a Pirate Shirt, an Astronaut Suit, a Tuxedo, a Raincoat and a Winter Coat),
+  chibi: skin colours (including an Ocean skin, a Mint skin, a Lavender skin, a Frost skin and a Gingerbread skin), hair styles and colours (including Twin Tails, a Bob
+  Cut and Messy Anime hair, plus Braids, Pigtails, Space Buns, an Afro, a Mohawk, Wavy Hair and Candy Curls), hats (cap, beanie, party hat, wizard hat, gold
+  crown, a Sun Hat, a Flower Crown, a Top Hat, a Pirate Hat, a Viking Helmet, a Santa Hat, Earmuffs and an Elf Hat), outfits (Hero Suit, Star Dress, Explorer Jacket, Cosy Pajamas,
+  a Rainbow Hoodie, a Sports Jersey, a Pirate Shirt, an Astronaut Suit, a Tuxedo, a Raincoat, a Winter Coat and an Elf Suit),
   pants (Jeans, Shorts, Twirl Skirt, Star Leggings), shoes (Sneakers,
   Adventure Boots, Sunny Sandals, Hero Boots, Moon Boots, Rain Boots and Snow Boots), armor worn over the outfit
   (Knight, Star and Dragon Armor) and accessories (star badge, heart badge,
   glasses, sunglasses, headphones, a cute bow, a hero cape, a star wand, a
-  cosy scarf, a bow tie and a lucky clover). The chibi
+  cosy scarf, a bow tie, a lucky clover and a jingle bell). The chibi
   is drawn from plain shapes and colours.
 - **Mini games** (all earn coins):
   - **Memory Match** — flip cards, find all 6 shape pairs, win **20 coins**.
@@ -206,16 +221,19 @@ coins, a customisable avatar, and mini games to keep it fun.
   - **What's Next?** — spot the counting pattern in a number sequence
     (2, 4, 6, ?) and tap the number that comes next out of 4. 10 rounds,
     **+2 coins** per right answer and a **+10 coin** bonus for finishing.
+  - **Rhyme Time** — say the pictured word out loud, then tap the pictured
+    word that rhymes with it out of 4. 10 rounds, **+2 coins** per right
+    tap and a **+10 coin** bonus for finishing.
 - **Weekly star reward** — finish 10 quests in one week (Monday to Sunday)
   and claim **50 bonus coins** from the My Stars tab. The reward can only be
   claimed once per week, and a new week starts fresh.
-- **Achievements** — 17 badges to earn by playing: finishing quests, keeping
+- **Achievements** — 18 badges to earn by playing: finishing quests, keeping
   streaks, winning games, tapping stars, focusing, solving sums, spelling words,
-  remembering patterns, counting stars, sorting shapes, spotting the odd one out, spotting number patterns, and buying a shop item.
+  remembering patterns, counting stars, sorting shapes, spotting the odd one out, spotting number patterns, finding rhymes, and buying a shop item.
   A toast celebrates each new badge the moment it is earned.
 - **Summary screen** — the My Stars tab shows everything done so far: quests
   finished, games won, stars tapped, focus sessions, Colour Match score, Quick Math
-  score, Word Builder score, Pattern Power score, Counting Stars score, Shape Sorter score, Odd One Out score, What's Next? score, best
+  score, Word Builder score, Pattern Power score, Counting Stars score, Shape Sorter score, Odd One Out score, What's Next? score, Rhyme Time score, best
   streak, and this week's totals.
 - **Everything persists on the device** via `localStorage` — coins, quests,
   avatar and shop purchases survive closing the app.
@@ -260,7 +278,7 @@ open www/index.html
 
 ```bash
 npm test
-# 99 tests: task coins, daily reset, shop purchases, memory deck, rewards,
+# 108 tests: task coins, daily reset, shop purchases, memory deck, rewards,
 # quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 save
 # migration, colour-match rounds and rewards, v3 shop items, weekly reward
 # (goal, claim-once, week rollover), achievements, summary screen, v5 chibi
@@ -273,7 +291,8 @@ npm test
 # rewards, v10 shop items, v9 save migration, shape star badge, v11 odd one out
 # rounds and rewards, v11 shop items, v10 save migration, odd one out badge,
 # v12 what's next rounds and rewards, v12 shop items, v11 save migration,
-# sequence star badge
+# sequence star badge, v13 rhyme time rounds and rewards, v13 shop items,
+# v12 save migration, rhyme star badge
 ```
 
 ## Project structure
