@@ -1,11 +1,12 @@
 # Life of a Man
 
-A satire board-game life sim: one man, one life, ages 18 to 65 — and every
-quarter of it is a bad decision waiting to happen. Roll the dice, move around
-the 40-square Board of Life, and pick your way through college, jobs, dating,
-marriage, kids, debt, and midlife crises. Happiness is the main score; money
-and stress just feed into it. The game ends when you die, with a tombstone
-and a full summary of the life you lived.
+I built this satire board-game life sim so I could watch a man ruin his own
+life one quarter at a time: ages 18 to death, every quarter a bad decision
+waiting to happen. My purpose was a game that is funny because it is true —
+roll the dice, move around my 40-square Board of Life, and pick your way
+through college, jobs, dating, marriage, kids, debt, and midlife crises.
+Happiness is the main score; money and stress just feed into it. The game
+ends when you die, with a tombstone and a full summary of the life you lived.
 
 This is a parody. The jokes are deliberately as offensive as possible —
 satire of modern men's lifestyle is the whole point.
@@ -63,6 +64,25 @@ or open `index.html`):
   collect all 14.
 - **Tests** — `node --test tests/test_endings.js` (14 tests: ending
   priority, path locks, divorce fork, gallery persistence, full death flow).
+
+## v4 — 2-player pass-and-play (Dec 14, 2026)
+
+- **Two men, one board, one device** — pick 2 Players on the start screen
+  (names optional), and each of you lives a whole separate life: your own
+  age, money, debt, partner, kids, story log, and token on the board.
+- **Turns alternate** — free move, roll, resolve your card, then the game
+  tells you to pass the device. A handoff screen and a live scoreboard
+  (happiness, cash, net worth for both men) keep the duel honest.
+- **Happier corpse wins** — final happiness decides it, net worth breaks a
+  happiness tie, age lived breaks a net-worth tie, and an exact tie is a
+  draw. If one man dies first, the survivor keeps playing solo turns until
+  his own tombstone, then the final verdict names the winner. Rematch
+  keeps the names and resets both lives.
+- **Solo mode is unchanged** — same flow, same 14 endings, same gallery.
+- **Tests** — `node --test tests/test_twoplayer.js` (7 tests: independent
+  lives, name handling, pass/handoff flow, winner tiebreaks, first-death
+  pass, verdict, both tokens, solo regression), plus the 14 v3 ending
+  tests in `tests/test_endings.js`. 21 of 21 pass.
 
 ## Notes
 
