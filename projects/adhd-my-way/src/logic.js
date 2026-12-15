@@ -52,6 +52,9 @@ export const SEQ_ROUNDS = 10; // rounds in one What's Next? game
 export const RHYME_COINS = 2; // coins per correct Rhyme Time tap
 export const RHYME_BONUS_COINS = 10; // bonus for finishing all Rhyme Time rounds
 export const RHYME_ROUNDS = 10; // rounds in one Rhyme Time game
+export const OPPOSITE_COINS = 2; // coins per correct Opposite Day tap
+export const OPPOSITE_BONUS_COINS = 10; // bonus for finishing all Opposite Day rounds
+export const OPPOSITE_ROUNDS = 10; // rounds in one Opposite Day game
 
 // What's Next? (v12): the steps a sequence can count by. Step 1 is
 // counting on, step 2 is counting in twos, step 5 is counting in fives,
@@ -170,6 +173,46 @@ export const RHYME_FAMILIES = [
     { id: 'day', label: 'Day', icon: '☀️' },
     { id: 'tray', label: 'Tray', icon: '🍽️' },
     { id: 'play', label: 'Play', icon: '🛝' },
+  ] },
+];
+
+// Opposite Day (v14): eight opposite pairs a child under 12 knows. Each
+// round shows one pictured word and four options; exactly one option is
+// its opposite. Emoji are the pictures (the Rhyme Time choice), with a
+// word label under each one. Pairs are chosen so no distractor is also a
+// fair opposite of the prompt.
+export const OPPOSITE_PAIRS = [
+  { id: 'temperature', items: [
+    { id: 'hot', label: 'Hot', icon: '🔥' },
+    { id: 'cold', label: 'Cold', icon: '❄️' },
+  ] },
+  { id: 'size', items: [
+    { id: 'big', label: 'Big', icon: '🐘' },
+    { id: 'small', label: 'Small', icon: '🐭' },
+  ] },
+  { id: 'direction', items: [
+    { id: 'up', label: 'Up', icon: '⬆️' },
+    { id: 'down', label: 'Down', icon: '⬇️' },
+  ] },
+  { id: 'time', items: [
+    { id: 'day', label: 'Day', icon: '☀️' },
+    { id: 'night', label: 'Night', icon: '🌙' },
+  ] },
+  { id: 'feeling', items: [
+    { id: 'happy', label: 'Happy', icon: '😊' },
+    { id: 'sad', label: 'Sad', icon: '😢' },
+  ] },
+  { id: 'speed', items: [
+    { id: 'fast', label: 'Fast', icon: '🐇' },
+    { id: 'slow', label: 'Slow', icon: '🐢' },
+  ] },
+  { id: 'water', items: [
+    { id: 'wet', label: 'Wet', icon: '💧' },
+    { id: 'dry', label: 'Dry', icon: '🏜️' },
+  ] },
+  { id: 'door', items: [
+    { id: 'open', label: 'Open', icon: '🔓' },
+    { id: 'closed', label: 'Closed', icon: '🔒' },
   ] },
 ];
 
@@ -324,6 +367,12 @@ export const SHOP = [
   { id: 'hat-elf', slot: 'hat', name: 'Elf Hat', value: 'elf', price: 40 },
   { id: 'outfit-elf-suit', slot: 'outfit', name: 'Elf Suit', value: 'elf-suit', price: 50 },
   { id: 'acc-jingle-bell', slot: 'accessory', name: 'Jingle Bell', value: 'jingle-bell', price: 30 },
+  // v14: a midnight skin, fireworks hair, a confetti cap, a party suit and a party horn.
+  { id: 'skin-midnight', slot: 'skin', name: 'Midnight', value: '#5b6abf', price: 15 },
+  { id: 'hair-fireworks', slot: 'hairStyle', name: 'Fireworks Hair', value: 'fireworks', price: 30 },
+  { id: 'hat-confetti', slot: 'hat', name: 'Confetti Cap', value: 'confetti', price: 40 },
+  { id: 'outfit-party-suit', slot: 'outfit', name: 'Party Suit', value: 'party-suit', price: 50 },
+  { id: 'acc-party-horn', slot: 'accessory', name: 'Party Horn', value: 'party-horn', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -351,7 +400,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 13,
+    version: 14,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -373,7 +422,7 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0 },
   };
 }
 
@@ -382,26 +431,26 @@ export function createDefaultState(date = new Date()) {
 // stats; v6 saves have no word stats; v7 saves have no pattern stats;
 // v8 saves have no counting stats; v9 saves have no shape stats;
 // v10 saves have no odd-one-out stats; v11 saves have no sequence stats;
-// v12 saves have no rhyme stats);
+// v12 saves have no rhyme stats; v13 saves have no opposite stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12 state up to v13 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12/v13 state up to v14 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
 // word stats, the v8 pattern stats, the v9 counting stats, the v10
-// shape stats, the v11 odd-one-out stats, the v12 sequence stats, and
-// the v13 rhyme stats.
+// shape stats, the v11 odd-one-out stats, the v12 sequence stats, the
+// v13 rhyme stats, and the v14 opposite stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -430,7 +479,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 13;
+  state.version = 14;
   return state;
 }
 
@@ -535,6 +584,7 @@ export const ACHIEVEMENTS = [
   { id: 'odd-one-out', title: 'Odd One Out', icon: '🔍', text: 'Spot 10 odd ones out!', check: (s) => s.stats.oddCorrect >= 10 },
   { id: 'sequence-star', title: 'Sequence Star', icon: '🧮', text: "Get 10 What's Next? answers right!", check: (s) => s.stats.seqCorrect >= 10 },
   { id: 'rhyme-star', title: 'Rhyme Star', icon: '🎵', text: 'Get 10 Rhyme Time answers right!', check: (s) => s.stats.rhymeCorrect >= 10 },
+  { id: 'opposite-star', title: 'Opposite Star', icon: '🔀', text: 'Get 10 Opposite Day answers right!', check: (s) => s.stats.oppositeCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -587,6 +637,8 @@ export function weeklySummary(state, date = new Date()) {
     seqPlayed: state.stats.seqPlayed,
     rhymeCorrect: state.stats.rhymeCorrect,
     rhymePlayed: state.stats.rhymePlayed,
+    oppositeCorrect: state.stats.oppositeCorrect,
+    oppositePlayed: state.stats.oppositePlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -1193,4 +1245,56 @@ export function awardRhymeGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return RHYME_BONUS_COINS;
+}
+
+// ---------- v14: Opposite Day ----------
+// One round: a pictured prompt word plus four pictured options. Exactly
+// one option is the other side of the prompt's opposite pair; the other
+// three each come from a different pair, so none of them is also a fair
+// opposite. The skill being practised is vocabulary: knowing that words
+// come in opposite pairs like hot and cold.
+export function createOppositeRound(random = Math.random) {
+  const pair = OPPOSITE_PAIRS[Math.floor(random() * OPPOSITE_PAIRS.length)];
+  const promptIndex = Math.floor(random() * pair.items.length);
+  const prompt = pair.items[promptIndex];
+  const answer = pair.items[1 - promptIndex];
+  // One distractor each from three different other pairs, shuffled.
+  const others = OPPOSITE_PAIRS.filter((p) => p.id !== pair.id);
+  for (let i = others.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [others[i], others[j]] = [others[j], others[i]];
+  }
+  const distractors = others
+    .slice(0, 3)
+    .map((p) => p.items[Math.floor(random() * p.items.length)]);
+  const options = [answer, ...distractors];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { prompt, options, answerId: answer.id };
+}
+
+export function isOppositePickCorrect(round, itemId) {
+  return !!round && typeof round.answerId === 'string' && itemId === round.answerId;
+}
+
+// A correct tap earns OPPOSITE_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardOppositePick(state, correct) {
+  ensureStats(state);
+  state.stats.oppositePlayed += 1;
+  if (!correct) return 0;
+  state.stats.oppositeCorrect += 1;
+  state.coins += OPPOSITE_COINS;
+  return OPPOSITE_COINS;
+}
+
+// Finishing all OPPOSITE_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardOppositeGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += OPPOSITE_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return OPPOSITE_BONUS_COINS;
 }

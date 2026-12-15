@@ -13,6 +13,8 @@ import {
   MEMORY_WIN_COINS,
   ODD_BONUS_COINS,
   ODD_ROUNDS,
+  OPPOSITE_BONUS_COINS,
+  OPPOSITE_ROUNDS,
   PATTERN_BONUS_COINS,
   PATTERN_ROUNDS,
   QUICK_MATH_BONUS_COINS,
@@ -39,6 +41,8 @@ import {
   awardMemoryWin,
   awardOddGameWin,
   awardOddPick,
+  awardOppositeGameWin,
+  awardOppositePick,
   awardPatternGameWin,
   awardPatternRound,
   awardRhymeGameWin,
@@ -59,6 +63,7 @@ import {
   createDefaultState,
   createMemoryDeck,
   createOddRound,
+  createOppositeRound,
   createPatternSequence,
   createQuickMathRound,
   createRhymeRound,
@@ -70,6 +75,7 @@ import {
   isCountingPickCorrect,
   isMemoryMatch,
   isOddPickCorrect,
+  isOppositePickCorrect,
   isPatternPickCorrect,
   isQuickMathPickCorrect,
   isRhymePickCorrect,
@@ -96,13 +102,13 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
     // pattern stats, counting stats, shape stats, odd-one-out stats,
-    // sequence stats, rhyme stats) are filled in by migrateState.
+    // sequence stats, rhyme stats, opposite stats) are filled in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
     return state;
@@ -215,6 +221,10 @@ function hairSvg(style, color) {
       // v13: the same cap, with round candy curls down both sides.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="44" cy="86" r="13" fill="${color}"/><circle cx="40" cy="112" r="12" fill="${color}"/><circle cx="44" cy="138" r="11" fill="${color}"/><circle cx="156" cy="86" r="13" fill="${color}"/><circle cx="160" cy="112" r="12" fill="${color}"/><circle cx="156" cy="138" r="11" fill="${color}"/><circle cx="44" cy="86" r="5" fill="#e63946"/><circle cx="156" cy="86" r="5" fill="#e63946"/>`;
       break;
+    case 'fireworks':
+      // v14: the same cap, with spiky bursts and coloured sparks on top.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><path d="M58 34 L68 10 L80 34 Z M84 30 L96 4 L108 30 Z M110 30 L122 8 L134 32 Z" fill="${color}"/><circle cx="68" cy="14" r="4" fill="#ff6b6b"/><circle cx="96" cy="8" r="4" fill="#f2c94c"/><circle cx="124" cy="14" r="4" fill="#4dabff"/><circle cx="82" cy="22" r="3" fill="#51cf66"/><circle cx="112" cy="20" r="3" fill="#ff8fab"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -257,6 +267,9 @@ function hatSvg(hat) {
     case 'elf':
       // v13: a green elf hat, a pointed cone tipped over with a gold bell.
       return `<path d="M56 48 Q62 8 108 6 Q96 22 112 30 Q140 24 146 48 Z" fill="#2e7d32"/><circle cx="112" cy="30" r="7" fill="#f2c94c" stroke="#b8860b" stroke-width="1.5"/><rect x="52" y="44" width="96" height="12" rx="6" fill="#e63946"/>`;
+    case 'confetti':
+      // v14: a party cap covered in confetti dots, with a gold pompom.
+      return `<path d="M56 48 Q58 12 100 10 Q142 12 144 48 Z" fill="#9775fa"/><circle cx="78" cy="28" r="4" fill="#ff6b6b"/><circle cx="100" cy="20" r="4" fill="#f2c94c"/><circle cx="122" cy="30" r="4" fill="#51cf66"/><circle cx="88" cy="38" r="3" fill="#4dabff"/><circle cx="114" cy="40" r="3" fill="#ff8fab"/><circle cx="100" cy="8" r="7" fill="#f2c94c"/><rect x="52" y="44" width="96" height="11" rx="5" fill="#6a3fb5"/>`;
     default:
       return '';
   }
@@ -291,6 +304,9 @@ function accessorySvg(acc) {
     case 'jingle-bell':
       // v13: a gold jingle bell on the chest, with its little slit and dot.
       return `<circle cx="122" cy="164" r="11" fill="#f2c94c" stroke="#b8860b" stroke-width="2"/><path d="M113 168 Q122 164 131 168" fill="none" stroke="#b8860b" stroke-width="2"/><circle cx="122" cy="171" r="2.5" fill="#b8860b"/><rect x="118" y="150" width="8" height="5" rx="2" fill="#e63946"/>`;
+    case 'party-horn':
+      // v14: a party horn held out to the side, with a curl of streamers.
+      return `<path d="M146 196 L176 168 L182 182 L154 204 Z" fill="#ff6b6b"/><path d="M176 168 Q190 156 184 144 Q196 150 192 164" fill="none" stroke="#f2c94c" stroke-width="3" stroke-linecap="round"/><circle cx="184" cy="142" r="3.5" fill="#4dabff"/><circle cx="194" cy="166" r="3" fill="#51cf66"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -335,6 +351,9 @@ function outfitSvg(outfit) {
     case 'elf-suit':
       // v13: a green elf tunic with a gold belt and white collar points.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#2e7d32"/><path d="M78 130 L88 144 L98 130 L108 144 L118 130 L118 138 L108 150 L98 138 L88 150 L78 138 Z" fill="#ffffff"/><rect x="68" y="172" width="64" height="10" fill="#222222"/><rect x="92" y="170" width="16" height="14" rx="3" fill="none" stroke="#f2c94c" stroke-width="3"/><circle cx="100" cy="158" r="3.5" fill="#f2c94c"/>`;
+    case 'party-suit':
+      // v14: a party suit — a purple jacket with confetti dots and a gold star.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#6a3fb5"/><circle cx="84" cy="148" r="3.5" fill="#ff6b6b"/><circle cx="116" cy="144" r="3.5" fill="#51cf66"/><circle cx="88" cy="182" r="3.5" fill="#4dabff"/><circle cx="118" cy="186" r="3.5" fill="#ff8fab"/><path d="M100 156 l3.5 8 9 1 -6.5 6 1.5 9 -8 -4.5 -8 4.5 1.5 -9 -6.5 -6 9 -1 Z" fill="#f2c94c"/><rect x="68" y="190" width="64" height="6" fill="#f2c94c"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -613,7 +632,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -658,7 +677,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -1375,6 +1394,67 @@ function pickRhyme(itemId) {
   renderRhyme();
 }
 
+// ---------- opposite day ----------
+// v14: a pictured word plus four pictured options, exactly one of which
+// is its opposite. 10 rounds; +2 coins per right tap, +10 bonus for
+// finishing the game.
+const oppositeGame = { playing: false, round: 0, correct: 0, current: null };
+
+function renderOpposite() {
+  const question = $('#opposite-question');
+  const promptEl = $('#opposite-prompt');
+  const options = $('#opposite-options');
+  const status = $('#opposite-status');
+  if (!oppositeGame.playing) {
+    question.textContent = 'Press Start and find the opposite word!';
+    promptEl.textContent = '';
+    options.innerHTML = '';
+    status.textContent = `${OPPOSITE_ROUNDS} rounds · +2 coins for every opposite found · finish all ${OPPOSITE_ROUNDS} for a +${OPPOSITE_BONUS_COINS} bonus!`;
+    $('#opposite-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = 'Which word is the opposite?';
+  promptEl.innerHTML = `<span class="opposite-icon">${oppositeGame.current.prompt.icon}</span> ${oppositeGame.current.prompt.label}`;
+  options.innerHTML = '';
+  for (const item of oppositeGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'opposite-btn';
+    btn.innerHTML = `<span class="opposite-icon">${item.icon}</span><span class="opposite-label">${item.label}</span>`;
+    btn.setAttribute('aria-label', item.label);
+    btn.addEventListener('click', () => pickOpposite(item.id));
+    options.append(btn);
+  }
+  status.textContent = `Round ${oppositeGame.round} of ${OPPOSITE_ROUNDS} · ${oppositeGame.correct} right so far`;
+  $('#opposite-start').textContent = 'Playing…';
+}
+
+function pickOpposite(itemId) {
+  if (!oppositeGame.playing || !oppositeGame.current) return;
+  const right = isOppositePickCorrect(oppositeGame.current, itemId);
+  awardOppositePick(state, right);
+  if (right) oppositeGame.correct += 1;
+  save();
+  renderCoins();
+  if (oppositeGame.round >= OPPOSITE_ROUNDS) {
+    oppositeGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardOppositeGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderOpposite();
+    toast(`Opposite Day done! ${oppositeGame.correct} of ${OPPOSITE_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  oppositeGame.round += 1;
+  oppositeGame.current = createOppositeRound();
+  renderOpposite();
+}
+
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1613,6 +1693,17 @@ function init() {
     renderRhyme();
   });
   renderRhyme();
+
+  // Opposite Day.
+  $('#opposite-start').addEventListener('click', () => {
+    if (oppositeGame.playing) return;
+    oppositeGame.playing = true;
+    oppositeGame.round = 1;
+    oppositeGame.correct = 0;
+    oppositeGame.current = createOppositeRound();
+    renderOpposite();
+  });
+  renderOpposite();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;
