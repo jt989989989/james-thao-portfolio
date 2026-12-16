@@ -1,8 +1,9 @@
-# Port Scanner — v5.0.0
+# Port Scanner — v6.0.0
 
-A threaded TCP connect port scanner for **lab targets only** — the
-first tool in the Wednesday cybersecurity track, built as a tool to
-help beginners learn penetration testing.
+My threaded TCP/UDP port scanner for **lab targets only** — the
+first tool in my Wednesday cybersecurity track, built to help
+beginners learn penetration testing. I use it to sweep my own lab
+machines and see what is actually listening on them.
 
 It scans a target host and prints which ports are OPEN and which are
 CLOSED, with a short summary and the scan rate in ports per second.
@@ -12,7 +13,10 @@ writes the whole scan to a JSON report file so I can keep a record of
 a lab sweep or feed it to another tool. With `--banner` it goes one
 step further and **guesses the service on each open port** — SSH,
 HTTP, FTP, MySQL, and friends — so a sweep says what is actually
-listening, not just that something is.
+listening, not just that something is. With `--udp` (v6) it scans
+UDP instead — DNS, NTP, SNMP and friends never show up in a TCP
+sweep — and reports silent ports honestly as `open|filtered`,
+because UDP has no handshake and silence is ambiguous.
 
 ## The authorisation rule (read this first)
 
@@ -33,7 +37,8 @@ own or have permission to test: unauthorised scanning can break the law
 where you live.
 
 The scanner never brute-forces logins, never tries exploits, and never
-floods a target — it opens one short TCP connection per port, and the
+floods a target — it opens one short TCP connection per port (or sends
+one small UDP probe per port, twice at most by default), and the
 threads only run those attempts in parallel. The paranoid timing preset
 (5 threads, 2s timeout) is there for fragile lab machines.
 
@@ -66,7 +71,13 @@ python port_scanner.py 127.0.0.1 --ports 1-1024 --threads 10 --timeout 2
 # Write a JSON report of the scan
 python port_scanner.py 192.168.1.10 --json scan.json
 
-# Guess the service on each open port (banner grabbing)
+# UDP scan — the 20 most common UDP ports by default
+python port_scanner.py 127.0.0.1 --udp
+
+# UDP scan of specific ports, with one extra retry per silent port
+python port_scanner.py 192.168.1.10 --udp --ports 53,123,161 --udp-retries 2
+
+# Guess the service on each open port (banner grabbing, TCP only)
 python port_scanner.py 127.0.0.1 --banner
 
 # Banner grabbing with a longer wait per open port
@@ -74,6 +85,9 @@ python port_scanner.py 127.0.0.1 --banner --banner-timeout 2
 
 # Demo — scans a throwaway server on localhost, needs no target
 python port_scanner.py --demo
+
+# UDP demo — scans a throwaway UDP echo server on localhost
+python port_scanner.py --demo --udp
 
 # Demo with banner grabbing and a JSON report
 python port_scanner.py --demo --banner --json demo.json
@@ -90,6 +104,44 @@ a 1-second wait per port.
 
 Exit codes: `0` = scan completed, `2` = usage, authorisation, or
 report-write error.
+
+## How UDP scanning works
+
+TCP has a handshake, so a connect scan gets a clear yes or no. UDP
+has none, so a UDP probe has three honest answers:
+
+- **open** — the service replied to my probe.
+- **closed** — the host answered with an ICMP port-unreachable,
+  which means nothing is listening there.
+- **open|filtered** — no reply came back at all. The port is either
+  open and silent, or a firewall ate my probe, and UDP cannot tell
+  those apart. I label it `open|filtered` rather than claim it is
+  open.
+
+With `--udp` I send one small probe per port. DNS (53) and NTP (123)
+ignore junk, so they get a real, harmless request — a DNS query for
+the root zone, an NTP client request — and every other port gets one
+empty datagram. Because UDP probes get lost, a silent port is probed
+again (`--udp-retries`, default 1, so two probes at most); a refusal
+answers at once with no retry. The default UDP port list is the 20
+most common UDP ports (`--ports topudp`): 53, 67, 68, 69, 111, 123,
+137, 138, 161, 162, 427, 500, 514, 520, 1194, 1900, 2049, 4500,
+5060, 5353. Service guesses come from the port number (53 is DNS,
+161 is SNMP, 5353 is mDNS); `--banner` is TCP-only, so `--udp
+--banner` is rejected with an error instead of silently ignored.
+
+Example output:
+
+```
+Scan of 127.0.0.1 — 3 port(s) in 1.01s (3 ports/s):
+     53/udp  OPEN    DNS
+    123/udp  closed
+    161/udp  open|filtered  SNMP
+
+1 open, 1 closed, 1 open|filtered.
+Open ports: 53
+Open|filtered ports (no reply — open and silent, or filtered): 161
+```
 
 ## How service detection works
 
@@ -145,16 +197,18 @@ Open ports: 8080
 ```json
 {
   "tool": "port-scanner",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "target": "192.168.1.10",
   "resolved_address": "192.168.1.10",
-  "scanned_at": "2026-12-09T15:40:00+00:00",
+  "scanned_at": "2026-12-16T15:40:00+00:00",
+  "protocol": "tcp",
   "ports_scanned": 100,
   "open_ports": [22, 80],
   "closed_ports": [7, 9, 13, "..."],
+  "open_filtered_ports": [],
   "results": [
-    {"port": 7, "state": "closed", "service": null, "banner": null},
-    {"port": 22, "state": "open", "service": "SSH", "banner": "SSH-2.0-OpenSSH_8.9"}
+    {"port": 7, "protocol": "tcp", "state": "closed", "service": null, "banner": null},
+    {"port": 22, "protocol": "tcp", "state": "open", "service": "SSH", "banner": "SSH-2.0-OpenSSH_8.9"}
   ],
   "elapsed_seconds": 0.42,
   "ports_per_second": 238.1,
@@ -165,8 +219,11 @@ Open ports: 8080
 ```
 
 The report keeps everything the text output shows, plus the target
-as given and as resolved, a UTC timestamp, and the timing settings
-the scan ran with — so the file stands on its own later. When
+as given and as resolved, a UTC timestamp, the protocol, and the
+timing settings the scan ran with — so the file stands on its own
+later. A UDP report carries `"protocol": "udp"`, per-result
+`"state": "open|filtered"` where a port stayed silent, and those
+ports collected under `open_filtered_ports`. When
 `--banner` ran, each result also carries its guessed service and
 the banner text (`null` when unknown). If the file cannot be
 written (for example the folder does not exist), the scan still
@@ -178,19 +235,22 @@ runs but the tool exits `2` with an error instead of `0`.
 python -m unittest discover -s tests -v
 ```
 
-70 tests: port-spec parsing (including `top100`, its spelling
-variants, and mixing it with other ports), the top-100 list itself
-(exactly 100 unique valid ports, in nmap frequency order), timing
-presets (values, overrides, rejections), target authorisation (lab
-allowed, public refused without the flag, unresolvable refused),
+88 tests: port-spec parsing (including `top100` and `topudp`, their
+spelling variants, and mixing them with other ports), the top-100
+and top-UDP lists themselves, timing presets (values, overrides,
+rejections), target authorisation (lab allowed, public refused
+without the flag for TCP and UDP alike, unresolvable refused),
 open/closed detection against a throwaway local server, threaded vs
 sequential agreement, results staying in port order, JSON report
-shape and round-trip, service guessing (banner keywords, banner
-beating the port table, port fallback, unknown staying unknown),
-banner grabbing (real banners, silent servers, first-line-only,
-truncation, TLS ports never probed, the HTTP probe), and CLI exit
-codes (including `--json` with a bad path and `--banner-timeout`
-rejections). All network activity in the tests is against
+shape and round-trip for both protocols, service guessing (banner
+keywords, banner beating the port table, TCP and UDP port fallbacks,
+unknown staying unknown), banner grabbing (real banners, silent
+servers, first-line-only, truncation, TLS ports never probed, the
+HTTP probe), UDP states against a local echo server, a refused port
+and a silent socket (open / closed / open|filtered), UDP probe
+payloads, and CLI exit codes (including `--json` with a bad path,
+`--banner-timeout` and `--udp-retries` rejections, and `--udp
+--banner` refused). All network activity in the tests is against
 `127.0.0.1` only.
 
 ## Roadmap
@@ -205,9 +265,15 @@ rejections). All network activity in the tests is against
 - **v4** — output: a `--json` report file, and the default scan is
   now the top 100 most commonly open ports (`--ports top100`,
   nmap frequency ranking) instead of 1–1024.
-- **v5 (this release)** — service detection: `--banner` grabs the
-  greeting each open port sends and guesses the service (banner
-  keywords first, port number as fallback); TLS ports are never
-  probed, HTTP ports get a tiny `HEAD` probe; the JSON report
-  carries `service` and `banner` per result.
-- **v6+** — e.g. UDP scan, or a second offensive lab tool.
+- **v5** — service detection: `--banner` grabs the greeting each
+  open port sends and guesses the service (banner keywords first,
+  port number as fallback); TLS ports are never probed, HTTP ports
+  get a tiny `HEAD` probe; the JSON report carries `service` and
+  `banner` per result.
+- **v6 (this release)** — UDP scanning: `--udp` probes the 20 common
+  UDP ports by default (`topudp`), with real DNS/NTP probes on 53
+  and 123, `--udp-retries` for lost probes, honest open / closed /
+  open|filtered states, UDP service guesses, and `protocol` +
+  `open_filtered_ports` in the JSON report.
+- **v7+** — e.g. a second offensive lab tool (directory fuzzer
+  against a local test server), or IPv6 lab targets end to end.

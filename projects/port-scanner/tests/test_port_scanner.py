@@ -1,10 +1,10 @@
-"""Tests for the Port Scanner v5 (lab targets only).
+"""Tests for the Port Scanner v6 (lab targets only).
 
 Run from the project folder:
     python -m unittest discover -s tests -v
 
 All network activity is against localhost only: tests spin up their own
-throwaway TCP servers on 127.0.0.1 and scan those.
+throwaway TCP and UDP servers on 127.0.0.1 and scan those.
 """
 
 import json
@@ -98,6 +98,38 @@ class _BannerServer:
                 pass
             finally:
                 conn.close()
+
+    def close(self) -> None:
+        self.sock.close()
+
+
+def _free_udp_port() -> int:
+    """A UDP port that is (almost certainly) closed: bind, then close."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+class _UdpEchoServer:
+    """A throwaway UDP server on 127.0.0.1 that echoes one probe back."""
+
+    def __init__(self) -> None:
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+
+    def _serve(self) -> None:
+        while True:
+            try:
+                data, addr = self.sock.recvfrom(1024)
+                self.sock.connect(addr)
+                self.sock.send(b"echo:" + data)
+            except OSError:
+                return
 
     def close(self) -> None:
         self.sock.close()
@@ -279,18 +311,21 @@ class TestJsonReport(unittest.TestCase):
             [
                 {
                     "port": 22,
+                    "protocol": "tcp",
                     "state": "open",
                     "service": "SSH",
                     "banner": "SSH-2.0-OpenSSH_8.9",
                 },
                 {
                     "port": 80,
+                    "protocol": "tcp",
                     "state": "closed",
                     "service": None,
                     "banner": None,
                 },
                 {
                     "port": 443,
+                    "protocol": "tcp",
                     "state": "open",
                     "service": "HTTPS",
                     "banner": None,
@@ -302,6 +337,8 @@ class TestJsonReport(unittest.TestCase):
         self.assertEqual(report["timing"], "normal")
         self.assertEqual(report["threads"], 50)
         self.assertFalse(report["banner_grabbing"])
+        self.assertEqual(report["protocol"], "tcp")
+        self.assertEqual(report["open_filtered_ports"], [])
         # The timestamp is a parseable ISO-8601 time with a zone.
         scanned_at = datetime.fromisoformat(report["scanned_at"])
         self.assertIsNotNone(scanned_at.tzinfo)
@@ -700,6 +737,214 @@ class TestScanWithBanner(unittest.TestCase):
         text = port_scanner.format_results("127.0.0.1", results, 0.01)
         self.assertIn("SSH", text)
         self.assertIn("SSH-2.0-OpenSSH_8.9", text)
+
+
+class TestUdpScanning(unittest.TestCase):
+    def test_topudp_parses_and_mixes(self):
+        self.assertEqual(
+            port_scanner.parse_ports("topudp"),
+            sorted(port_scanner.TOP_UDP_PORTS),
+        )
+        self.assertEqual(
+            port_scanner.parse_ports("top-udp,9999"),
+            sorted(set(port_scanner.TOP_UDP_PORTS) | {9999}),
+        )
+
+    def test_top_udp_list_is_20_unique_valid_ports(self):
+        self.assertEqual(len(port_scanner.TOP_UDP_PORTS), 20)
+        self.assertEqual(len(set(port_scanner.TOP_UDP_PORTS)), 20)
+        self.assertTrue(
+            all(1 <= p <= 65535 for p in port_scanner.TOP_UDP_PORTS)
+        )
+        for expected in (53, 123, 161, 5353):
+            self.assertIn(expected, port_scanner.TOP_UDP_PORTS)
+
+    def test_probe_payloads(self):
+        dns = port_scanner.udp_probe_payload(53)
+        self.assertEqual(len(dns), 17)
+        self.assertEqual(dns[2:4], b"\x01\x00")  # recursion desired
+        ntp = port_scanner.udp_probe_payload(123)
+        self.assertEqual(len(ntp), 48)
+        self.assertEqual(ntp[0] & 0x07, 3)  # client mode
+        self.assertEqual(port_scanner.udp_probe_payload(161), b"")
+
+    def test_guess_udp_service_from_port_table(self):
+        self.assertEqual(
+            port_scanner.guess_service(161, None, protocol="udp"), "SNMP"
+        )
+        self.assertEqual(
+            port_scanner.guess_service(5353, None, protocol="udp"), "mDNS"
+        )
+        self.assertIsNone(
+            port_scanner.guess_service(161, None, protocol="tcp")
+        )
+        self.assertIsNone(
+            port_scanner.guess_service(9999, None, protocol="udp")
+        )
+
+    def test_open_udp_port_answers(self):
+        server = _UdpEchoServer()
+        try:
+            state = port_scanner.scan_udp_port(
+                "127.0.0.1", server.port, timeout=0.5, retries=0
+            )
+        finally:
+            server.close()
+        self.assertEqual(state, "open")
+
+    def test_closed_udp_port_refuses(self):
+        state = port_scanner.scan_udp_port(
+            "127.0.0.1", _free_udp_port(), timeout=0.5, retries=0
+        )
+        self.assertEqual(state, "closed")
+
+    def test_silent_udp_port_is_open_filtered(self):
+        # Bound but never replies: silence must not be claimed open.
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        try:
+            state = port_scanner.scan_udp_port(
+                "127.0.0.1", sock.getsockname()[1], timeout=0.1, retries=1
+            )
+        finally:
+            sock.close()
+        self.assertEqual(state, "open|filtered")
+
+    def test_scan_udp_integration(self):
+        server = _UdpEchoServer()
+        closed = _free_udp_port()
+        try:
+            results, _ = port_scanner.scan(
+                "127.0.0.1",
+                [server.port, closed],
+                timeout=0.5,
+                protocol="udp",
+                udp_retries=0,
+            )
+        finally:
+            server.close()
+        by_port = {r.port: r for r in results}
+        self.assertEqual(by_port[server.port].state, "open")
+        self.assertTrue(by_port[server.port].is_open)
+        self.assertEqual(by_port[server.port].protocol, "udp")
+        self.assertEqual(by_port[closed].state, "closed")
+        self.assertFalse(by_port[closed].is_open)
+
+    def test_open_filtered_is_not_is_open(self):
+        result = port_scanner.PortResult(
+            161, False, protocol="udp", state="open|filtered"
+        )
+        self.assertFalse(result.is_open)
+        self.assertEqual(result.state, "open|filtered")
+        self.assertEqual(port_scanner.PortResult(22, True).state, "open")
+        self.assertEqual(port_scanner.PortResult(22, False).state, "closed")
+
+    def test_scan_rejects_banner_with_udp_and_bad_values(self):
+        with self.assertRaises(ValueError):
+            port_scanner.scan("127.0.0.1", [53], protocol="udp", banner=True)
+        with self.assertRaises(ValueError):
+            port_scanner.scan("127.0.0.1", [53], protocol="sctp")
+        with self.assertRaises(ValueError):
+            port_scanner.scan(
+                "127.0.0.1", [53], protocol="udp", udp_retries=6
+            )
+
+    def test_format_results_udp_three_states(self):
+        results = [
+            port_scanner.PortResult(
+                53, True, service="DNS", protocol="udp", state="open"
+            ),
+            port_scanner.PortResult(
+                123, False, protocol="udp", state="closed"
+            ),
+            port_scanner.PortResult(
+                161, False, service="SNMP", protocol="udp",
+                state="open|filtered",
+            ),
+        ]
+        text = port_scanner.format_results("127.0.0.1", results, 0.01)
+        self.assertIn("53/udp", text)
+        self.assertIn("open|filtered", text)
+        self.assertIn("1 open, 1 closed, 1 open|filtered.", text)
+        self.assertIn("Open|filtered ports", text)
+
+    def test_build_report_udp_shape(self):
+        results = [
+            port_scanner.PortResult(
+                53, True, service="DNS", protocol="udp", state="open"
+            ),
+            port_scanner.PortResult(
+                161, False, service="SNMP", protocol="udp",
+                state="open|filtered",
+            ),
+        ]
+        report = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", results, 0.01, "normal", 50,
+            protocol="udp",
+        )
+        self.assertEqual(report["protocol"], "udp")
+        self.assertEqual(report["open_ports"], [53])
+        self.assertEqual(report["open_filtered_ports"], [161])
+        self.assertEqual(report["closed_ports"], [])
+        self.assertEqual(report["results"][1]["state"], "open|filtered")
+        self.assertEqual(report["results"][1]["protocol"], "udp")
+
+    def test_cli_demo_udp_exits_zero(self):
+        self.assertEqual(port_scanner.main(["--demo", "--udp"]), 0)
+
+    def test_cli_demo_udp_json_reports_protocol(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.json")
+            self.assertEqual(
+                port_scanner.main(["--demo", "--udp", "--json", path]), 0
+            )
+            with open(path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["protocol"], "udp")
+        self.assertEqual(len(report["open_ports"]), 1)
+        self.assertEqual(report["ports_scanned"], 3)
+
+    def test_cli_udp_with_banner_exits_2(self):
+        self.assertEqual(
+            port_scanner.main(["127.0.0.1", "--udp", "--banner"]), 2
+        )
+        self.assertEqual(
+            port_scanner.main(["--demo", "--udp", "--banner"]), 2
+        )
+
+    def test_cli_bad_udp_retries_exits_2(self):
+        for bad in ("-1", "6"):
+            with self.subTest(bad=bad):
+                self.assertEqual(
+                    port_scanner.main(
+                        ["127.0.0.1", "--udp", "--udp-retries", bad]
+                    ),
+                    2,
+                )
+
+    def test_cli_default_udp_scan_uses_topudp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "scan.json")
+            self.assertEqual(
+                port_scanner.main(
+                    ["127.0.0.1", "--udp", "--timeout", "0.1",
+                     "--udp-retries", "0", "--json", path]
+                ),
+                0,
+            )
+            with open(path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["protocol"], "udp")
+        self.assertEqual(report["ports_scanned"], 20)
+        self.assertEqual(
+            sorted(r["port"] for r in report["results"]),
+            sorted(port_scanner.TOP_UDP_PORTS),
+        )
+
+    def test_cli_public_udp_target_without_flag_exits_2(self):
+        self.assertEqual(
+            port_scanner.main(["8.8.8.8", "--udp", "--ports", "53"]), 2
+        )
 
 
 if __name__ == "__main__":

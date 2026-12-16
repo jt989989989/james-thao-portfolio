@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Port Scanner v5 — a threaded TCP connect scanner for lab targets only.
+"""Port Scanner v6 — a threaded TCP/UDP port scanner for lab targets only.
 
 Scans a target host over a port range (or a list of ports) and prints
-which ports are OPEN and which are CLOSED, with a short summary. v5
-adds service detection: with --banner it grabs the greeting text
+which ports are OPEN and which are CLOSED, with a short summary. v6
+adds UDP scanning with --udp: DNS, NTP, SNMP and friends never show
+up in a TCP sweep, and UDP has no handshake, so a silent port is
+reported honestly as open|filtered (open and quiet, or a firewall ate
+the probe — UDP cannot tell). v5 adds service detection: with --banner it grabs the greeting text
 (the banner) each open port sends back and guesses which service is
 running there — SSH, HTTP, FTP, MySQL, and friends — so a lab sweep
 says what is actually listening, not just that something is. v4
@@ -34,7 +37,8 @@ own or have permission to test: unauthorised scanning can break the law
 where you live.
 
 The scanner never brute-forces logins, never tries exploits, and never
-floods a target — it opens one short TCP connection per port, and the
+floods a target — it opens one short TCP connection per port (or sends
+one small UDP probe per port, twice at most by default), and the
 threads only run those attempts in parallel. The paranoid timing preset
 (5 threads, 2s timeout) is there for fragile lab machines.
 
@@ -46,10 +50,13 @@ Usage:
     python port_scanner.py 192.168.1.10 --ports 1-100 --timeout 1
     python port_scanner.py 127.0.0.1 --ports 1-1024 --timing fast
     python port_scanner.py 127.0.0.1 --ports 1-1024 --threads 10 --timeout 2
+    python port_scanner.py 127.0.0.1 --udp           # UDP scan, top 20 UDP ports
+    python port_scanner.py 127.0.0.1 --udp --ports 53,123,161
     python port_scanner.py 127.0.0.1 --banner        # grab banners, guess services
     python port_scanner.py 127.0.0.1 --banner --banner-timeout 2
     python port_scanner.py scanme.example.com --ports 80,443 --i-have-permission
     python port_scanner.py --demo        # scans a local test server; needs no target
+    python port_scanner.py --demo --udp  # same, against a UDP echo server
     python port_scanner.py --demo --banner --json demo.json
 
 Exit codes: 0 = scan completed, 2 = usage, authorisation, or
@@ -71,9 +78,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-VERSION = "5.0.0"
+VERSION = "6.0.0"
 
 DEFAULT_PORT_SPEC = "top100"
+DEFAULT_UDP_PORT_SPEC = "topudp"
+DEFAULT_UDP_RETRIES = 1
+MAX_UDP_RETRIES = 5
 DEFAULT_TIMEOUT = 0.5
 DEFAULT_THREADS = 50
 DEFAULT_TIMING = "normal"
@@ -98,6 +108,15 @@ TOP_100_PORTS = (
     544, 5101, 144, 7, 389, 8009, 3128, 444, 9999, 5009,
     7070, 5190, 3000, 5432, 1900, 3986, 13, 1029, 9, 5051,
     6646, 49157, 1028, 873, 1755, 2717, 4899, 9100, 119, 37,
+)
+
+# The 20 UDP ports most worth checking on a lab box — DNS, DHCP, TFTP,
+# NTP, SNMP, IKE, syslog, OpenVPN, SSDP, SIP, mDNS and friends. A UDP
+# sweep of the TCP top 100 would mostly probe ports nothing UDP speaks
+# on, so --udp defaults to this list instead ('topudp').
+TOP_UDP_PORTS = (
+    53, 67, 68, 69, 111, 123, 137, 138, 161, 162,
+    427, 500, 514, 520, 1194, 1900, 2049, 4500, 5060, 5353,
 )
 
 # Timing presets: (per-port timeout in seconds, worker threads).
@@ -137,6 +156,31 @@ KNOWN_SERVICES = {
     6379: "Redis",
     8080: "HTTP",
     8443: "HTTPS",
+}
+
+# Best-guess UDP service for a port. UDP banners are not grabbed (the
+# --banner grab is a TCP connection), so the port number is all I have.
+KNOWN_UDP_SERVICES = {
+    53: "DNS",
+    67: "DHCP",
+    68: "DHCP",
+    69: "TFTP",
+    111: "RPC",
+    123: "NTP",
+    137: "NetBIOS-NS",
+    138: "NetBIOS-DGM",
+    161: "SNMP",
+    162: "SNMP-trap",
+    427: "SLP",
+    500: "IKE",
+    514: "Syslog",
+    520: "RIP",
+    1194: "OpenVPN",
+    1900: "SSDP",
+    2049: "NFS",
+    4500: "IPsec-NAT-T",
+    5060: "SIP",
+    5353: "mDNS",
 }
 
 # (banner keyword, service) in the order they are checked — the
@@ -192,13 +236,26 @@ class PortResult:
     is_open: bool
     banner: str | None = None
     service: str | None = None
+    protocol: str = "tcp"
+    # "open", "closed", or (UDP only) "open|filtered": no reply came
+    # back, so the port is open and silent or a firewall ate the probe.
+    # Derived from is_open when not given; is_open stays True only for
+    # a confirmed-open port, never for open|filtered.
+    state: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.state is None:
+            self.state = "open" if self.is_open else "closed"
+        else:
+            self.is_open = self.state == "open"
 
 
 def parse_ports(spec: str) -> list[int]:
     """Parse a port spec like '80', '1-1024', '22,80,443', or 'top100'
     into a sorted list of unique port numbers. 'top100' (or 'top-100')
     stands for the 100 most commonly open TCP ports and can be mixed
-    with other items ('top100,8081'). Raises ValueError on bad input.
+    with other items ('top100,8081'); 'topudp' (or 'top-udp') stands
+    for the 20 common UDP ports. Raises ValueError on bad input.
     """
     ports: set[int] = set()
     if not spec or not spec.strip():
@@ -209,6 +266,9 @@ def parse_ports(spec: str) -> list[int]:
             raise ValueError(f"empty item in port specification: {spec!r}")
         if part.lower() in ("top100", "top-100"):
             ports.update(TOP_100_PORTS)
+            continue
+        if part.lower() in ("topudp", "top-udp"):
+            ports.update(TOP_UDP_PORTS)
             continue
         if "-" in part:
             start_s, _, end_s = part.partition("-")
@@ -321,16 +381,78 @@ def scan_port(host: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> bool:
         return False
 
 
-def guess_service(port: int, banner: str | None) -> str | None:
+def udp_probe_payload(port: int) -> bytes:
+    """The probe datagram for a UDP port.
+
+    DNS (53) and NTP (123) ignore junk, so they get a real, harmless
+    request: a DNS query for the root zone and an NTP client request.
+    Everything else gets one empty datagram — enough for a listening
+    service to answer or the host to refuse, and nothing that changes
+    state on the target.
+    """
+    if port == 53:
+        # Header (id 0x1234, recursion desired, 1 question) + root
+        # name (0x00) + QTYPE A + QCLASS IN.
+        return bytes.fromhex("1234010000010000000000000000010001")
+    if port == 123:
+        # 48-byte NTP client request: LI=0, VN=3, mode=3 (client).
+        return b"\x1b" + b"\x00" * 47
+    return b""
+
+
+def scan_udp_port(
+    host: str,
+    port: int,
+    timeout: float = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_UDP_RETRIES,
+) -> str:
+    """Probe one UDP port and return its state.
+
+    UDP has no handshake, so there are three honest answers: a reply
+    means "open"; an ICMP port-unreachable (which a connected UDP
+    socket surfaces as ConnectionRefusedError) means "closed"; and
+    silence after every retry means "open|filtered" — the port is
+    open and quiet, or a firewall ate the probe, and UDP cannot tell
+    those apart. A refusal answers at once, with no retry.
+    """
+    try:
+        info = socket.getaddrinfo(host, port, type=socket.SOCK_DGRAM)
+    except socket.gaierror:
+        return "open|filtered"
+    family, _, _, _, sockaddr = info[0]
+    payload = udp_probe_payload(port)
+    for _attempt in range(retries + 1):
+        try:
+            with socket.socket(family, socket.SOCK_DGRAM) as sock:
+                sock.settimeout(timeout)
+                sock.connect(sockaddr)
+                sock.send(payload)
+                sock.recv(1024)
+                return "open"
+        except ConnectionRefusedError:
+            return "closed"
+        except (socket.timeout, TimeoutError):
+            continue
+        except OSError:
+            return "open|filtered"
+    return "open|filtered"
+
+
+def guess_service(
+    port: int, banner: str | None, protocol: str = "tcp"
+) -> str | None:
     """Guess which service is listening, from its banner first and
-    from the port number second. Returns None when neither says
-    anything I recognise — unknown beats a wrong guess.
+    from the port number second. UDP has no banner grab, so UDP
+    guesses come from the UDP port table. Returns None when neither
+    says anything I recognise — unknown beats a wrong guess.
     """
     if banner:
         upper = banner.upper()
         for needle, service in BANNER_PATTERNS:
             if needle.upper() in upper:
                 return service
+    if protocol == "udp":
+        return KNOWN_UDP_SERVICES.get(port)
     return KNOWN_SERVICES.get(port)
 
 
@@ -379,17 +501,45 @@ def scan(
     threads: int = DEFAULT_THREADS,
     banner: bool = False,
     banner_timeout: float = DEFAULT_BANNER_TIMEOUT,
+    protocol: str = "tcp",
+    udp_retries: int = DEFAULT_UDP_RETRIES,
 ) -> tuple[list[PortResult], float]:
     """Scan ports on host with a thread pool. Results come back in port
     order (ThreadPoolExecutor.map preserves it), however fast each
-    connection is. With banner=True, each open port also gets a banner
-    grab and a service guess (sequentially — open ports are usually
-    few, and a second connection per open port is cheap). Returns
-    (results, elapsed seconds)."""
+    connection is. With banner=True (TCP only), each open port also
+    gets a banner grab and a service guess (sequentially — open ports
+    are usually few, and a second connection per open port is cheap).
+    UDP results carry a service guess from the UDP port table and may
+    be "open|filtered". Returns (results, elapsed seconds)."""
     if threads < 1:
         raise ValueError("--threads must be at least 1")
+    if protocol not in ("tcp", "udp"):
+        raise ValueError(f"unknown protocol: {protocol!r} (tcp or udp)")
+    if banner and protocol == "udp":
+        raise ValueError("--banner is TCP-only; it cannot run with --udp")
+    if not 0 <= udp_retries <= MAX_UDP_RETRIES:
+        raise ValueError(f"--udp-retries must be 0-{MAX_UDP_RETRIES}")
     started = time.monotonic()
     worker_count = max(1, min(threads, len(ports))) if ports else 1
+    if protocol == "udp":
+        with ThreadPoolExecutor(max_workers=worker_count) as pool:
+            states = list(
+                pool.map(
+                    lambda p: scan_udp_port(host, p, timeout, udp_retries),
+                    ports,
+                )
+            )
+        results = [
+            PortResult(
+                port,
+                state == "open",
+                service=guess_service(port, None, protocol="udp"),
+                protocol="udp",
+                state=state,
+            )
+            for port, state in zip(ports, states)
+        ]
+        return results, time.monotonic() - started
     with ThreadPoolExecutor(max_workers=worker_count) as pool:
         open_flags = list(
             pool.map(lambda p: scan_port(host, p, timeout), ports)
@@ -418,19 +568,29 @@ def format_results(
         f" ({rate:.0f} ports/s):"
     ]
     for result in results:
-        state = "OPEN  " if result.is_open else "closed"
-        line = f"  {result.port:>5}/tcp  {state}"
-        if result.is_open and result.service:
+        state = "OPEN  " if result.state == "open" else result.state
+        line = f"  {result.port:>5}/{result.protocol}  {state}"
+        if result.state != "closed" and result.service:
             line += f"  {result.service}"
             if result.banner:
                 line += f" — {result.banner}"
         lines.append(line)
-    open_ports = [r.port for r in results if r.is_open]
-    lines.append(
-        f"\n{len(open_ports)} open, {len(results) - len(open_ports)} closed."
-    )
+    open_ports = [r.port for r in results if r.state == "open"]
+    filtered_ports = [
+        r.port for r in results if r.state == "open|filtered"
+    ]
+    closed_count = len(results) - len(open_ports) - len(filtered_ports)
+    summary = f"\n{len(open_ports)} open, {closed_count} closed"
+    if filtered_ports:
+        summary += f", {len(filtered_ports)} open|filtered"
+    lines.append(summary + ".")
     if open_ports:
         lines.append("Open ports: " + ", ".join(str(p) for p in open_ports))
+    if filtered_ports:
+        lines.append(
+            "Open|filtered ports (no reply — open and silent, or"
+            " filtered): " + ", ".join(str(p) for p in filtered_ports)
+        )
     return "\n".join(lines)
 
 
@@ -442,6 +602,7 @@ def build_report(
     timing: str,
     threads: int,
     banner_grabbing: bool = False,
+    protocol: str = "tcp",
 ) -> dict:
     """Build the JSON report dict for a finished scan.
 
@@ -458,13 +619,18 @@ def build_report(
         "target": target,
         "resolved_address": resolved_address,
         "scanned_at": datetime.now(timezone.utc).isoformat(),
+        "protocol": protocol,
         "ports_scanned": len(results),
-        "open_ports": [r.port for r in results if r.is_open],
-        "closed_ports": [r.port for r in results if not r.is_open],
+        "open_ports": [r.port for r in results if r.state == "open"],
+        "closed_ports": [r.port for r in results if r.state == "closed"],
+        "open_filtered_ports": [
+            r.port for r in results if r.state == "open|filtered"
+        ],
         "results": [
             {
                 "port": r.port,
-                "state": "open" if r.is_open else "closed",
+                "protocol": r.protocol,
+                "state": r.state,
                 "service": r.service,
                 "banner": r.banner,
             }
@@ -509,12 +675,24 @@ def run_demo(
     json_path: str | None = None,
     banner: bool = False,
     banner_timeout: float = DEFAULT_BANNER_TIMEOUT,
+    protocol: str = "tcp",
+    udp_retries: int = DEFAULT_UDP_RETRIES,
 ) -> int:
-    """Demo: start a throwaway TCP server on localhost, scan it and its
+    """Demo: start a throwaway server on localhost, scan it and its
     neighbours, and show the open port being found. No external target.
-    The demo server sends a fake SSH banner, so --banner shows the
-    service guess working end to end.
+    The TCP demo server sends a fake SSH banner, so --banner shows the
+    service guess working end to end; the UDP demo server echoes the
+    probe back, so --udp shows a confirmed-open port next to closed
+    neighbours.
     """
+    if protocol == "udp":
+        return _run_udp_demo(
+            timeout=timeout,
+            threads=threads,
+            timing=timing,
+            json_path=json_path,
+            udp_retries=udp_retries,
+        )
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind(("127.0.0.1", 0))
@@ -564,9 +742,64 @@ def run_demo(
         server.close()
 
 
+def _run_udp_demo(
+    timeout: float,
+    threads: int,
+    timing: str,
+    json_path: str | None,
+    udp_retries: int,
+) -> int:
+    """UDP demo: an echo server on localhost answers the probe, so its
+    port reads open while the neighbours read closed."""
+    server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    server.bind(("127.0.0.1", 0))
+    demo_port = server.getsockname()[1]
+
+    def _echo_forever() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(1024)
+                # Connect before replying so the answer goes back to
+                # this client from the demo port itself.
+                server.connect(addr)
+                server.send(b"echo:" + data)
+            except OSError:
+                return
+
+    thread = threading.Thread(target=_echo_forever, daemon=True)
+    thread.start()
+    try:
+        ports = [demo_port - 1, demo_port, demo_port + 1]
+        ports = [p for p in ports if 1 <= p <= 65535]
+        print(f"Demo UDP echo server listening on 127.0.0.1:{demo_port}")
+        results, elapsed = scan(
+            "127.0.0.1",
+            ports,
+            timeout=timeout,
+            threads=threads,
+            protocol="udp",
+            udp_retries=udp_retries,
+        )
+        print(format_results("127.0.0.1 (demo UDP server)", results, elapsed))
+        if json_path:
+            report = build_report(
+                "127.0.0.1 (demo UDP server)",
+                "127.0.0.1",
+                results,
+                elapsed,
+                timing,
+                threads,
+                protocol="udp",
+            )
+            return _write_report_or_error(report, json_path)
+        return 0
+    finally:
+        server.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Threaded TCP connect port scanner — lab targets only"
+        description="Threaded TCP/UDP port scanner — lab targets only"
         " unless --i-have-permission (see README for the rules)."
     )
     parser.add_argument(
@@ -576,9 +809,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--ports",
-        default=DEFAULT_PORT_SPEC,
-        help="Ports to scan: '80', '1-1024', '22,80,443', or 'top100'"
-        f" (default: {DEFAULT_PORT_SPEC}).",
+        default=None,
+        help="Ports to scan: '80', '1-1024', '22,80,443', 'top100'"
+        " (TCP) or 'topudp' (UDP)"
+        f" (default: {DEFAULT_PORT_SPEC} for TCP,"
+        f" {DEFAULT_UDP_PORT_SPEC} for UDP).",
+    )
+    parser.add_argument(
+        "--udp",
+        action="store_true",
+        help="Scan UDP instead of TCP. A reply means open, a refusal"
+        " means closed, and silence means open|filtered (open and"
+        " quiet, or a firewall ate the probe).",
+    )
+    parser.add_argument(
+        "--udp-retries",
+        type=int,
+        default=DEFAULT_UDP_RETRIES,
+        help="Extra UDP probes per port when no reply comes back,"
+        f" 0-{MAX_UDP_RETRIES} (default: {DEFAULT_UDP_RETRIES}).",
     )
     parser.add_argument(
         "--json",
@@ -644,6 +893,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.banner_timeout <= 0:
         print("error: --banner-timeout must be greater than 0", file=sys.stderr)
         return 2
+    if not 0 <= args.udp_retries <= MAX_UDP_RETRIES:
+        print(
+            f"error: --udp-retries must be 0-{MAX_UDP_RETRIES}",
+            file=sys.stderr,
+        )
+        return 2
+    if args.udp and args.banner:
+        print(
+            "error: --banner is TCP-only (it opens a TCP connection)"
+            " and cannot run with --udp",
+            file=sys.stderr,
+        )
+        return 2
+    protocol = "udp" if args.udp else "tcp"
 
     if args.demo:
         return run_demo(
@@ -653,12 +916,17 @@ def main(argv: list[str] | None = None) -> int:
             json_path=args.json,
             banner=args.banner,
             banner_timeout=args.banner_timeout,
+            protocol=protocol,
+            udp_retries=args.udp_retries,
         )
     if not args.target:
         parser.error("a target is required (or use --demo)")
 
+    port_spec = args.ports or (
+        DEFAULT_UDP_PORT_SPEC if args.udp else DEFAULT_PORT_SPEC
+    )
     try:
-        ports = parse_ports(args.ports)
+        ports = parse_ports(port_spec)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -675,6 +943,8 @@ def main(argv: list[str] | None = None) -> int:
         threads=threads,
         banner=args.banner,
         banner_timeout=args.banner_timeout,
+        protocol=protocol,
+        udp_retries=args.udp_retries,
     )
     print(format_results(args.target, results, elapsed))
     if args.json:
@@ -686,6 +956,7 @@ def main(argv: list[str] | None = None) -> int:
             args.timing,
             threads,
             banner_grabbing=args.banner,
+            protocol=protocol,
         )
         return _write_report_or_error(report, args.json)
     return 0
