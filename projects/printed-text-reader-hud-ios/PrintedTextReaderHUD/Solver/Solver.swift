@@ -456,7 +456,14 @@ public final class Solver: @unchecked Sendable {
                 return SolveResult(status: .solved, headline: info.word,
                                    detail: (info.pos.isEmpty ? "" : info.pos + " — ") + info.definition)
             }
-            return SolveResult(status: .cant, headline: "No definition found for \"\(word)\"",
+            if let fetcher = cloudFetcher, let cloud = await fetcher(trimmed, []),
+               cloud.status == "solved", cloud.confidence >= 0.75, !cloud.answer_text.isEmpty {
+                return SolveResult(status: .solved, headline: cloud.answer_text,
+                                   detail: cloud.rationale,
+                                   flag: "CLOUD AI SUGGESTION — VERIFY THE DEFINITION",
+                                   suggested: true, source: .cloudAI)
+            }
+            return SolveResult(status: .cant, headline: "No definition found for "\(word)"",
                                detail: "The word was read, but the dictionary has no entry for it — check the spelling in the text box.")
         }
         if regexContains(#"^[A-Za-z][A-Za-z'-]*$"#, in: trimmed) {
