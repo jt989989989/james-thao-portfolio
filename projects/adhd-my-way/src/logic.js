@@ -55,6 +55,9 @@ export const RHYME_ROUNDS = 10; // rounds in one Rhyme Time game
 export const OPPOSITE_COINS = 2; // coins per correct Opposite Day tap
 export const OPPOSITE_BONUS_COINS = 10; // bonus for finishing all Opposite Day rounds
 export const OPPOSITE_ROUNDS = 10; // rounds in one Opposite Day game
+export const ANIMAL_COINS = 2; // coins per correct Animal Babies tap
+export const ANIMAL_BONUS_COINS = 10; // bonus for finishing all Animal Babies rounds
+export const ANIMAL_ROUNDS = 10; // rounds in one Animal Babies game
 
 // What's Next? (v12): the steps a sequence can count by. Step 1 is
 // counting on, step 2 is counting in twos, step 5 is counting in fives,
@@ -216,6 +219,23 @@ export const OPPOSITE_PAIRS = [
   ] },
 ];
 
+// Animal Babies (v15): eight grown animals and their babies, names a
+// child under 12 meets in picture books. Each round shows one grown
+// animal and four baby options; exactly one option is that animal's
+// baby. Emoji are the pictures (the Opposite Day choice), with a word
+// label under each one. Baby names are chosen so no distractor is also
+// a fair answer for the prompt.
+export const ANIMAL_PAIRS = [
+  { id: 'dog', adult: { id: 'dog', label: 'Dog', icon: '🐕' }, baby: { id: 'puppy', label: 'Puppy', icon: '🐶' } },
+  { id: 'cat', adult: { id: 'cat', label: 'Cat', icon: '🐈' }, baby: { id: 'kitten', label: 'Kitten', icon: '🐱' } },
+  { id: 'frog', adult: { id: 'frog', label: 'Frog', icon: '🐸' }, baby: { id: 'tadpole', label: 'Tadpole', icon: '🫧' } },
+  { id: 'butterfly', adult: { id: 'butterfly', label: 'Butterfly', icon: '🦋' }, baby: { id: 'caterpillar', label: 'Caterpillar', icon: '🐛' } },
+  { id: 'horse', adult: { id: 'horse', label: 'Horse', icon: '🐎' }, baby: { id: 'foal', label: 'Foal', icon: '🐴' } },
+  { id: 'cow', adult: { id: 'cow', label: 'Cow', icon: '🐄' }, baby: { id: 'calf', label: 'Calf', icon: '🐮' } },
+  { id: 'duck', adult: { id: 'duck', label: 'Duck', icon: '🦆' }, baby: { id: 'duckling', label: 'Duckling', icon: '🐥' } },
+  { id: 'pig', adult: { id: 'pig', label: 'Pig', icon: '🐖' }, baby: { id: 'piglet', label: 'Piglet', icon: '🐷' } },
+];
+
 // Shape Sorter (v10): the shapes the child already knows from Memory
 // Match, now by name. The game names one shape and the child taps it out
 // of four big shape buttons.
@@ -373,6 +393,12 @@ export const SHOP = [
   { id: 'hat-confetti', slot: 'hat', name: 'Confetti Cap', value: 'confetti', price: 40 },
   { id: 'outfit-party-suit', slot: 'outfit', name: 'Party Suit', value: 'party-suit', price: 50 },
   { id: 'acc-party-horn', slot: 'accessory', name: 'Party Horn', value: 'party-horn', price: 30 },
+  // v15: a safari skin, a lion mane, cat ears, a safari suit and a paw badge.
+  { id: 'skin-safari', slot: 'skin', name: 'Safari', value: '#d9a066', price: 15 },
+  { id: 'hair-lion-mane', slot: 'hairStyle', name: 'Lion Mane', value: 'lion-mane', price: 30 },
+  { id: 'hat-cat-ears', slot: 'hat', name: 'Cat Ears', value: 'cat-ears', price: 40 },
+  { id: 'outfit-safari-suit', slot: 'outfit', name: 'Safari Suit', value: 'safari-suit', price: 50 },
+  { id: 'acc-paw-badge', slot: 'accessory', name: 'Paw Badge', value: 'paw-badge', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -400,7 +426,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 14,
+    version: 15,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -422,7 +448,7 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0, animalPlayed: 0, animalCorrect: 0 },
   };
 }
 
@@ -431,26 +457,27 @@ export function createDefaultState(date = new Date()) {
 // stats; v6 saves have no word stats; v7 saves have no pattern stats;
 // v8 saves have no counting stats; v9 saves have no shape stats;
 // v10 saves have no odd-one-out stats; v11 saves have no sequence stats;
-// v12 saves have no rhyme stats; v13 saves have no opposite stats);
+// v12 saves have no rhyme stats; v13 saves have no opposite stats;
+// v14 saves have no animal stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0, animalPlayed: 0, animalCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12/v13 state up to v14 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12/v13/v14 state up to v15 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
 // word stats, the v8 pattern stats, the v9 counting stats, the v10
 // shape stats, the v11 odd-one-out stats, the v12 sequence stats, the
-// v13 rhyme stats, and the v14 opposite stats.
+// v13 rhyme stats, the v14 opposite stats, and the v15 animal stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -479,7 +506,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 14;
+  state.version = 15;
   return state;
 }
 
@@ -585,6 +612,7 @@ export const ACHIEVEMENTS = [
   { id: 'sequence-star', title: 'Sequence Star', icon: '🧮', text: "Get 10 What's Next? answers right!", check: (s) => s.stats.seqCorrect >= 10 },
   { id: 'rhyme-star', title: 'Rhyme Star', icon: '🎵', text: 'Get 10 Rhyme Time answers right!', check: (s) => s.stats.rhymeCorrect >= 10 },
   { id: 'opposite-star', title: 'Opposite Star', icon: '🔀', text: 'Get 10 Opposite Day answers right!', check: (s) => s.stats.oppositeCorrect >= 10 },
+  { id: 'animal-star', title: 'Animal Star', icon: '🐣', text: 'Get 10 Animal Babies answers right!', check: (s) => s.stats.animalCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -639,6 +667,8 @@ export function weeklySummary(state, date = new Date()) {
     rhymePlayed: state.stats.rhymePlayed,
     oppositeCorrect: state.stats.oppositeCorrect,
     oppositePlayed: state.stats.oppositePlayed,
+    animalCorrect: state.stats.animalCorrect,
+    animalPlayed: state.stats.animalPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -1297,4 +1327,53 @@ export function awardOppositeGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return OPPOSITE_BONUS_COINS;
+}
+
+// ---------- v15: Animal Babies ----------
+// One round: a pictured grown animal plus four pictured baby options.
+// Exactly one option is that animal's baby; the other three each come
+// from a different pair, so none of them is also a fair answer. The
+// skill being practised is nature vocabulary: knowing that a baby dog
+// is a puppy and a baby frog is a tadpole.
+export function createAnimalRound(random = Math.random) {
+  const pair = ANIMAL_PAIRS[Math.floor(random() * ANIMAL_PAIRS.length)];
+  const prompt = pair.adult;
+  const answer = pair.baby;
+  // One distractor baby each from three different other pairs, shuffled.
+  const others = ANIMAL_PAIRS.filter((p) => p.id !== pair.id);
+  for (let i = others.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [others[i], others[j]] = [others[j], others[i]];
+  }
+  const distractors = others.slice(0, 3).map((p) => p.baby);
+  const options = [answer, ...distractors];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { prompt, options, answerId: answer.id };
+}
+
+export function isAnimalPickCorrect(round, itemId) {
+  return !!round && typeof round.answerId === 'string' && itemId === round.answerId;
+}
+
+// A correct tap earns ANIMAL_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardAnimalPick(state, correct) {
+  ensureStats(state);
+  state.stats.animalPlayed += 1;
+  if (!correct) return 0;
+  state.stats.animalCorrect += 1;
+  state.coins += ANIMAL_COINS;
+  return ANIMAL_COINS;
+}
+
+// Finishing all ANIMAL_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardAnimalGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += ANIMAL_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return ANIMAL_BONUS_COINS;
 }

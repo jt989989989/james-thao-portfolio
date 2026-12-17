@@ -5,6 +5,8 @@ import { defineCustomElements } from '@ionic/core/loader';
 import './style.css';
 import {
   ACHIEVEMENTS,
+  ANIMAL_BONUS_COINS,
+  ANIMAL_ROUNDS,
   CATEGORIES,
   COLOUR_GAME_BONUS_COINS,
   COLOUR_ROUNDS,
@@ -34,6 +36,8 @@ import {
   WORD_BUILDER_ROUNDS,
   addTask,
   applyDailyReset,
+  awardAnimalGameWin,
+  awardAnimalPick,
   awardColourGameWin,
   awardColourPick,
   awardCountingGameWin,
@@ -58,6 +62,7 @@ import {
   buyOrEquip,
   categoryById,
   claimWeeklyReward,
+  createAnimalRound,
   createColourRound,
   createCountingRound,
   createDefaultState,
@@ -71,6 +76,7 @@ import {
   createShapeRound,
   createWordBuilderRound,
   finishFocusSession,
+  isAnimalPickCorrect,
   isColourPickCorrect,
   isCountingPickCorrect,
   isMemoryMatch,
@@ -102,13 +108,14 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
     // pattern stats, counting stats, shape stats, odd-one-out stats,
-    // sequence stats, rhyme stats, opposite stats) are filled in by migrateState.
+    // sequence stats, rhyme stats, opposite stats, animal stats) are filled
+    // in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
     return state;
@@ -225,6 +232,10 @@ function hairSvg(style, color) {
       // v14: the same cap, with spiky bursts and coloured sparks on top.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><path d="M58 34 L68 10 L80 34 Z M84 30 L96 4 L108 30 Z M110 30 L122 8 L134 32 Z" fill="${color}"/><circle cx="68" cy="14" r="4" fill="#ff6b6b"/><circle cx="96" cy="8" r="4" fill="#f2c94c"/><circle cx="124" cy="14" r="4" fill="#4dabff"/><circle cx="82" cy="22" r="3" fill="#51cf66"/><circle cx="112" cy="20" r="3" fill="#ff8fab"/>`;
       break;
+    case 'lion-mane':
+      // v15: the same cap, with a big round lion mane around the face.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="46" cy="52" r="16" fill="${color}"/><circle cx="40" cy="84" r="15" fill="${color}"/><circle cx="48" cy="114" r="14" fill="${color}"/><circle cx="154" cy="52" r="16" fill="${color}"/><circle cx="160" cy="84" r="15" fill="${color}"/><circle cx="152" cy="114" r="14" fill="${color}"/><circle cx="70" cy="24" r="15" fill="${color}"/><circle cx="100" cy="16" r="16" fill="${color}"/><circle cx="130" cy="24" r="15" fill="${color}"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -270,6 +281,9 @@ function hatSvg(hat) {
     case 'confetti':
       // v14: a party cap covered in confetti dots, with a gold pompom.
       return `<path d="M56 48 Q58 12 100 10 Q142 12 144 48 Z" fill="#9775fa"/><circle cx="78" cy="28" r="4" fill="#ff6b6b"/><circle cx="100" cy="20" r="4" fill="#f2c94c"/><circle cx="122" cy="30" r="4" fill="#51cf66"/><circle cx="88" cy="38" r="3" fill="#4dabff"/><circle cx="114" cy="40" r="3" fill="#ff8fab"/><circle cx="100" cy="8" r="7" fill="#f2c94c"/><rect x="52" y="44" width="96" height="11" rx="5" fill="#6a3fb5"/>`;
+    case 'cat-ears':
+      // v15: cat ears on a headband, with pink inner ears.
+      return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#222222" stroke-width="7" stroke-linecap="round"/><path d="M56 34 L62 6 L84 24 Z" fill="#222222"/><path d="M144 34 L138 6 L116 24 Z" fill="#222222"/><path d="M62 28 L66 14 L78 24 Z" fill="#ff8fab"/><path d="M138 28 L134 14 L122 24 Z" fill="#ff8fab"/>`;
     default:
       return '';
   }
@@ -307,6 +321,9 @@ function accessorySvg(acc) {
     case 'party-horn':
       // v14: a party horn held out to the side, with a curl of streamers.
       return `<path d="M146 196 L176 168 L182 182 L154 204 Z" fill="#ff6b6b"/><path d="M176 168 Q190 156 184 144 Q196 150 192 164" fill="none" stroke="#f2c94c" stroke-width="3" stroke-linecap="round"/><circle cx="184" cy="142" r="3.5" fill="#4dabff"/><circle cx="194" cy="166" r="3" fill="#51cf66"/>`;
+    case 'paw-badge':
+      // v15: a paw print badge on the chest, one big pad and four toes.
+      return `<ellipse cx="122" cy="172" rx="9" ry="7" fill="#8d5524"/><circle cx="110" cy="160" r="4" fill="#8d5524"/><circle cx="118" cy="155" r="4" fill="#8d5524"/><circle cx="127" cy="155" r="4" fill="#8d5524"/><circle cx="134" cy="160" r="4" fill="#8d5524"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -354,6 +371,9 @@ function outfitSvg(outfit) {
     case 'party-suit':
       // v14: a party suit — a purple jacket with confetti dots and a gold star.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#6a3fb5"/><circle cx="84" cy="148" r="3.5" fill="#ff6b6b"/><circle cx="116" cy="144" r="3.5" fill="#51cf66"/><circle cx="88" cy="182" r="3.5" fill="#4dabff"/><circle cx="118" cy="186" r="3.5" fill="#ff8fab"/><path d="M100 156 l3.5 8 9 1 -6.5 6 1.5 9 -8 -4.5 -8 4.5 1.5 -9 -6.5 -6 9 -1 Z" fill="#f2c94c"/><rect x="68" y="190" width="64" height="6" fill="#f2c94c"/>`;
+    case 'safari-suit':
+      // v15: a khaki safari suit with big pockets and a brown belt.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#c9b458"/><line x1="100" y1="134" x2="100" y2="196" stroke="#a08c3a" stroke-width="3"/><rect x="76" y="146" width="16" height="14" rx="3" fill="#a08c3a"/><rect x="108" y="146" width="16" height="14" rx="3" fill="#a08c3a"/><rect x="68" y="178" width="64" height="9" fill="#8d5524"/><rect x="93" y="176" width="14" height="13" rx="3" fill="none" stroke="#f2c94c" stroke-width="3"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -632,7 +652,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0} · Animal Babies right: ${state.stats.animalCorrect || 0} of ${state.stats.animalPlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -677,7 +697,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Animal Babies right: <b>${summary.animalCorrect}</b> of <b>${summary.animalPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -1455,6 +1475,68 @@ function pickOpposite(itemId) {
 }
 
 
+// ---------- animal babies ----------
+// v15: a pictured grown animal plus four pictured baby options, exactly
+// one of which is its baby. 10 rounds; +2 coins per right tap, +10 bonus for
+// finishing the game.
+const animalGame = { playing: false, round: 0, correct: 0, current: null };
+
+function renderAnimal() {
+  const question = $('#animal-question');
+  const promptEl = $('#animal-prompt');
+  const options = $('#animal-options');
+  const status = $('#animal-status');
+  if (!animalGame.playing) {
+    question.textContent = 'Press Start and find the baby animal!';
+    promptEl.textContent = '';
+    options.innerHTML = '';
+    status.textContent = `${ANIMAL_ROUNDS} rounds · +2 coins for every baby found · finish all ${ANIMAL_ROUNDS} for a +${ANIMAL_BONUS_COINS} bonus!`;
+    $('#animal-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = 'Which one is the baby?';
+  promptEl.innerHTML = `<span class="animal-icon">${animalGame.current.prompt.icon}</span> ${animalGame.current.prompt.label}`;
+  options.innerHTML = '';
+  for (const item of animalGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'animal-btn';
+    btn.innerHTML = `<span class="animal-icon">${item.icon}</span><span class="animal-label">${item.label}</span>`;
+    btn.setAttribute('aria-label', item.label);
+    btn.addEventListener('click', () => pickAnimal(item.id));
+    options.append(btn);
+  }
+  status.textContent = `Round ${animalGame.round} of ${ANIMAL_ROUNDS} · ${animalGame.correct} right so far`;
+  $('#animal-start').textContent = 'Playing…';
+}
+
+function pickAnimal(itemId) {
+  if (!animalGame.playing || !animalGame.current) return;
+  const right = isAnimalPickCorrect(animalGame.current, itemId);
+  awardAnimalPick(state, right);
+  if (right) animalGame.correct += 1;
+  save();
+  renderCoins();
+  if (animalGame.round >= ANIMAL_ROUNDS) {
+    animalGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardAnimalGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderAnimal();
+    toast(`Animal Babies done! ${animalGame.correct} of ${ANIMAL_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  animalGame.round += 1;
+  animalGame.current = createAnimalRound();
+  renderAnimal();
+}
+
+
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1704,6 +1786,17 @@ function init() {
     renderOpposite();
   });
   renderOpposite();
+
+  // Animal Babies.
+  $('#animal-start').addEventListener('click', () => {
+    if (animalGame.playing) return;
+    animalGame.playing = true;
+    animalGame.round = 1;
+    animalGame.correct = 0;
+    animalGame.current = createAnimalRound();
+    renderAnimal();
+  });
+  renderAnimal();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;
