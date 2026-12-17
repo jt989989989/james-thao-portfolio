@@ -1,0 +1,8 @@
+{
+  "name": "printed-text-reader-hud-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
