@@ -1,10 +1,8 @@
 // TextRecognizer.swift
-// My reader: Apple's Vision framework, on this phone. VNRecognizeTextRequest
-// gives me the text AND the exact word positions, which is what the web
-// version's Tesseract could never do reliably on a photographed screen.
-// Dark screens are auto-inverted and re-read; a cropped band (tap to
-// focus, or the choice rows alone) is read enlarged and mapped back
-// into frame coordinates.
+// On-device visual text recognition using Apple's Vision framework.
+// The recognizer preserves word/line positions for HUD overlays and
+// uses a confidence-driven multi-pass strategy when the first read is
+// weak. No camera image leaves the device.
 
 import Foundation
 import Vision
@@ -15,39 +13,83 @@ public final class TextRecognizer {
 
     public init() {}
 
-    /// Read one image with Vision (accurate recognition, language
-    /// correction on). Returns lines in reading order with normalised
-    /// boxes, origin top-left.
+    /// Read one image with Vision. Accurate recognition is the default;
+    /// language correction can be disabled for a retry where preserving
+    /// operators, abbreviations, identifiers and technical tokens matters.
     public func recognize(_ cgImage: CGImage) async -> RecognizedText {
+        await recognize(cgImage, languageCorrection: true)
+    }
+
+    private func recognize(_ cgImage: CGImage, languageCorrection: Bool) async -> RecognizedText {
         await Task.detached(priority: .userInitiated) {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
+            request.usesLanguageCorrection = languageCorrection
             request.recognitionLanguages = ["en-US"]
+            // Include smaller print commonly found in answer choices and
+            // photographed screens. Vision uses this as a lower text-height
+            // threshold, not as a promise that every tiny glyph is readable.
+            request.minimumTextHeight = 0.004
+
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-            try? handler.perform([request])
+            do {
+                try handler.perform([request])
+            } catch {
+                return RecognizedText(lines: [])
+            }
+
             let lines: [RecognizedLine] = (request.results ?? []).compactMap { result in
-                guard let obs = result as? VNRecognizedTextObservation,
-                      let candidate = obs.topCandidates(1).first else { return nil }
-                let bb = obs.boundingBox
-                // Vision's origin is bottom-left; mine is top-left.
-                let box = TextBox(x0: Double(bb.minX), y0: Double(1 - bb.maxY),
-                                  x1: Double(bb.maxX), y1: Double(1 - bb.minY))
-                return RecognizedLine(text: candidate.string, box: box, confidence: obs.confidence)
+                guard let observation = result as? VNRecognizedTextObservation,
+                      let candidate = observation.topCandidates(1).first else { return nil }
+                let bounds = observation.boundingBox
+                // Vision's origin is bottom-left; HUD coordinates are top-left.
+                let box = TextBox(x0: Double(bounds.minX), y0: Double(1 - bounds.maxY),
+                                  x1: Double(bounds.maxX), y1: Double(1 - bounds.minY))
+                return RecognizedLine(text: candidate.string, box: box,
+                                      confidence: observation.confidence)
             }
             return RecognizedText(lines: lines)
         }.value
     }
 
-    /// Read, and if the frame is a dark screen (light text on dark),
-    /// also read an inverted copy and keep whichever reads better.
-    /// Dark-mode quiz apps are the common case for a bad first read.
+    /// Read once, then spend extra recognition work only when the first
+    /// result looks incomplete or weak. This avoids multiplying latency
+    /// on already-clear frames while giving difficult frames alternate
+    /// image preparation and language-model settings.
     public func recognizeWithPolarityRetry(_ cgImage: CGImage) async -> RecognizedText {
         let normal = await recognize(cgImage)
-        guard meanLuminance(of: cgImage) < 0.4,
-              let inverted = invertedImage(cgImage) else { return normal }
-        let inv = await recognize(inverted)
-        return inv.qualityScore() > normal.qualityScore() ? inv : normal
+        let normalColumn = normal.mainColumn()
+        let normalScore = normalColumn.qualityScore()
+        let choiceCount = normalColumn.choiceBoxes().count
+
+        // A strong, structurally complete read needs no extra passes.
+        let needsRetry = normalScore < 18 || (choiceCount > 0 && choiceCount < 3)
+        guard needsRetry else { return normal }
+
+        var candidates: [RecognizedText] = [normal]
+
+        // Contrast + luminance sharpening helps low-contrast print, mild
+        // blur and screen captures without changing the source frame.
+        if let enhanced = enhancedImage(cgImage) {
+            candidates.append(await recognize(enhanced))
+        }
+
+        // Language correction can turn symbols, product names and technical
+        // vocabulary into ordinary words. Compare a no-correction pass too.
+        candidates.append(await recognize(cgImage, languageCorrection: false))
+
+        // Dark interfaces sometimes read better after polarity inversion.
+        if meanLuminance(of: cgImage) < 0.48,
+           let inverted = invertedImage(cgImage) {
+            candidates.append(await recognize(inverted))
+        }
+
+        // Rank the question's main column, not unrelated text elsewhere in
+        // the frame. Keep the complete winning read so existing layout logic
+        // can still apply its own column filtering and coordinate mapping.
+        return candidates.max {
+            $0.mainColumn().qualityScore() < $1.mainColumn().qualityScore()
+        } ?? normal
     }
 
     /// Read only a band of the image (tap to focus, or the choice rows
@@ -82,7 +124,7 @@ public final class TextRecognizer {
         let bwCG = ciContext.createCGImage(bw, from: bw.extent) else {
             return await recognizeBand(cgImage, band: band)
         }
-        let read = await recognize(bwCG)
+        let read = await recognizeWithPolarityRetry(bwCG)
         return mapBand(read, band: band)
     }
 
@@ -102,6 +144,23 @@ public final class TextRecognizer {
 
     // MARK: - Image helpers
 
+    /// Build a separate contrast/sharpness candidate. The original camera
+    /// image is never modified and all processing remains on-device.
+    private func enhancedImage(_ cgImage: CGImage) -> CGImage? {
+        let input = CIImage(cgImage: cgImage)
+        guard let adjusted = CIFilter(name: "CIColorControls", parameters: [
+            kCIInputImageKey: input,
+            kCIInputSaturationKey: 0,
+            kCIInputContrastKey: 1.18,
+            kCIInputBrightnessKey: 0.01
+        ])?.outputImage,
+        let sharpened = CIFilter(name: "CISharpenLuminance", parameters: [
+            kCIInputImageKey: adjusted,
+            kCIInputSharpnessKey: 0.35
+        ])?.outputImage else { return nil }
+        return ciContext.createCGImage(sharpened, from: sharpened.extent)
+    }
+
     private func meanLuminance(of cgImage: CGImage) -> Double {
         let ci = CIImage(cgImage: cgImage)
         guard let filter = CIFilter(name: "CIAreaAverage", parameters: [
@@ -117,9 +176,9 @@ public final class TextRecognizer {
 
     private func invertedImage(_ cgImage: CGImage) -> CGImage? {
         let ci = CIImage(cgImage: cgImage)
-        guard let inverted = CIFilter(name: "CIColorInvert", parameters: [kCIInputImageKey: ci])?.outputImage else {
-            return nil
-        }
+        guard let inverted = CIFilter(name: "CIColorInvert", parameters: [
+            kCIInputImageKey: ci
+        ])?.outputImage else { return nil }
         return ciContext.createCGImage(inverted, from: inverted.extent)
     }
 }
