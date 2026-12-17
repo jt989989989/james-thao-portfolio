@@ -574,6 +574,21 @@
       var camBtn = $("camBtn"), camBtnLabel = $("camBtnLabel"), captureBtn = $("captureBtn"),
           autoBtn = $("autoBtn"), uploadBtn = $("uploadBtn"), fileInput = $("fileInput");
       var tapBtn = $("tapBtn"), tapBar = $("tapBar"), tapPrompt = $("tapPrompt"), focusLayer = $("focusLayer");
+      var cloudEnabledInput = $("cloudEnabled"), cloudEndpointInput = $("cloudEndpoint");
+      var cloudEnabled = false;
+      try {
+        cloudEnabled = localStorage.getItem("ptrh.cloudEnabled") === "true";
+        cloudEndpointInput.value = localStorage.getItem("ptrh.cloudEndpoint") || "";
+      } catch (_) {}
+      cloudEnabledInput.checked = cloudEnabled;
+      cloudEnabledInput.addEventListener("change", function () {
+        cloudEnabled = cloudEnabledInput.checked;
+        try { localStorage.setItem("ptrh.cloudEnabled", String(cloudEnabled)); } catch (_) {}
+      });
+      cloudEndpointInput.addEventListener("change", function () {
+        try { localStorage.setItem("ptrh.cloudEndpoint", cloudEndpointInput.value.trim()); } catch (_) {}
+      });
+
 
       var stream = null;          // camera stream
       var sourceKind = null;      // 'video' | 'image' | null
@@ -2607,7 +2622,8 @@
         // out on the phone (maths, the built-in banks, a taught
         // correction) or found by the web lookup fallback.
         if (card.srcTag) {
-          if (res.status === "suggested") { card.srcTag.textContent = "SUGGESTED ANSWER — BEST GUESS, NOT CONFIRMED"; card.srcTag.className = "src-tag mono show guess"; }
+          if (res.via === "cloud") { card.srcTag.textContent = "CLOUD AI SUGGESTION — TEXT ONLY"; card.srcTag.className = "src-tag mono show guess"; }
+          else if (res.status === "suggested") { card.srcTag.textContent = "SUGGESTED ANSWER — BEST GUESS, NOT CONFIRMED"; card.srcTag.className = "src-tag mono show guess"; }
           else if (res.via === "web") { card.srcTag.textContent = "ANSWER FROM A WEB LOOKUP"; card.srcTag.className = "src-tag mono show web"; }
           else if (res.via === "device") { card.srcTag.textContent = "WORKED OUT ON THIS PHONE"; card.srcTag.className = "src-tag mono show device"; }
           else { card.srcTag.textContent = ""; card.srcTag.className = "src-tag mono"; }
@@ -4474,6 +4490,57 @@
       }
       window.addEventListener("resize", placeOverlayBoxes);
 
+      /* Optional text-only cloud fallback. The function deliberately
+         accepts a string and choices, never an image, canvas or video. */
+      function requestCloudAnswer(raw) {
+        var endpoint = cloudEndpointInput.value.trim();
+        if (!cloudEnabled || !endpoint || !/^https:\/\//i.test(endpoint)) return Promise.resolve(null);
+        var mc = parseOptions(raw);
+        var question = mc ? cutToQuestion(mc.stem) : cutToQuestion(raw);
+        var options = mc ? mc.options.map(function (o) { return { letter: o.letter, text: o.text }; }) : [];
+        if (!question || question.length > 5000) return Promise.resolve(null);
+        var ctl = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 18000) : null;
+        return fetch(endpoint, {
+          method: "POST",
+          mode: "cors",
+          credentials: "omit",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question, options: options }),
+          signal: ctl ? ctl.signal : undefined
+        }).then(function (response) {
+          if (!response.ok) throw new Error("Cloud service unavailable");
+          return response.json();
+        }).then(function (answer) {
+          if (answer.status !== "solved" || typeof answer.confidence !== "number" || answer.confidence < 0.75) return null;
+          var letter = "", answerText = String(answer.answer_text || "");
+          if (options.length) {
+            var hits = options.filter(function (o) {
+              return normText(o.text) === normText(answerText) &&
+                String(o.letter).toUpperCase() === String(answer.answer_letter || "").toUpperCase();
+            });
+            if (hits.length !== 1) return null;
+            letter = hits[0].letter;
+            answerText = hits[0].text;
+          } else if (!answerText) return null;
+          return {
+            status: "suggested",
+            suggested: true,
+            via: "cloud",
+            letter: letter,
+            headline: answerText,
+            detail: String(answer.rationale || "Cloud reasoning returned a possible answer. Verify it against the original question."),
+            flag: "CLOUD AI SUGGESTION — CHECK THE OCR TEXT AND VERIFY THE ANSWER"
+          };
+        }).catch(function () {
+          return null;
+        }).then(function (answer) {
+          if (timer) clearTimeout(timer);
+          return answer;
+        });
+      }
+
       /* Solve every question found in the text — each block gets its own
          card, its own choices, and its own highlighted answer. */
       function solveAndShow(text) {
@@ -4481,7 +4548,10 @@
         var blocks = splitQuestions(text);
         buildCards(blocks);
         var jobs = blocks.map(function (raw, idx) {
-          return solve(raw).then(function (res) { showAnswer(idx, res); })
+          return solve(raw).then(function (res) {
+            if (res && res.status === "solved" && !res.suggested) return res;
+            return requestCloudAnswer(raw).then(function (cloud) { return cloud || res; });
+          }).then(function (res) { showAnswer(idx, res); })
             .catch(function () { showAnswer(idx, { status: "cant", headline: "Couldn't solve this one", detail: "Check its text in the box below for misreads and tap Solve again." }); });
         });
         return Promise.all(jobs).then(function () {
