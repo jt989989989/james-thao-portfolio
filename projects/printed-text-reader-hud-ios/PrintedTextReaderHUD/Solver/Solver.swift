@@ -381,7 +381,8 @@ public final class Solver: @unchecked Sendable {
                                    flag: "⚠ Check the numbers in the text box below — fix any misread digit or symbol (× often reads as x, which is fine) — and tap Solve again.",
                                    filledInQuestion: filledLabel)
             }
-            if let fetcher = wikiFetcher, let w = await solveMcWiki(qStem, mc.options, fetcher: fetcher) {
+            if let fetcher = wikiFetcher, let w = await solveMcWiki(qStem, mc.options, fetcher: fetcher),
+               w.status == .solved {
                 var r = w
                 r.filledInQuestion = filledLabel
                 return r
@@ -467,7 +468,8 @@ public final class Solver: @unchecked Sendable {
                                detail: "A single word was read, but the dictionary has no entry for it — check the spelling in the text box.")
         }
         if regexContains(#"\?\s*$"#, in: trimmed) || regexContains(#"^(what|which|who|where|when|how many|how much)\b"#, in: trimmed, options: [.caseInsensitive]) {
-            if let fetcher = wikiFetcher, let w = await solveOpenWiki(trimmed, fetcher: fetcher) {
+            if let fetcher = wikiFetcher, let w = await solveOpenWiki(trimmed, fetcher: fetcher),
+               w.status == .solved {
                 return w
             }
             if let fetcher = cloudFetcher, let cloud = await fetcher(trimmed, []) {
