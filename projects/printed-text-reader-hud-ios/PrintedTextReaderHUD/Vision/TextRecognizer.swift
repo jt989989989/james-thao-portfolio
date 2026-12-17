@@ -110,7 +110,7 @@ public final class TextRecognizer {
     /// choices (white text on dark pills reads better this way).
     public func recognizeBandBlackAndWhite(_ cgImage: CGImage, band: TextBox) async -> RecognizedText {
         let w = cgImage.width, h = cgImage.height
-        let rect = CGRect(x: Int(band.x0 * Double(w)), y: Int(band.y0 * Double(h)),
+        let rect = CGRect(x: Int(band.x0 * Double(w)), y: Int((1 - band.y1) * Double(h)),
                           width: max(1, Int(band.width * Double(w))),
                           height: max(1, Int(band.height * Double(h))))
         guard let cropped = cgImage.cropping(to: rect) else { return RecognizedText(lines: []) }
