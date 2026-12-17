@@ -22,6 +22,9 @@ export default {
     if (raw.length > 16000) return json({ error: "Request too large" }, 413, cors);
     let body;
     try { body = JSON.parse(raw); } catch { return json({ error: "Invalid JSON" }, 400, cors); }
+    if (Object.keys(body).some(key => key !== "question" && key !== "options")) {
+      return json({ error: "Only question text and printed choices are accepted" }, 400, cors);
+    }
     const question = typeof body.question === "string" ? body.question.trim() : "";
     const options = Array.isArray(body.options) ? body.options : [];
     if (!question || question.length > 5000 || options.length > 8) {
