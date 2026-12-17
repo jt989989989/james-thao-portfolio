@@ -52,6 +52,21 @@ final class ScanModel: ObservableObject {
         solver.wikiFetcher = { query in await fetchWikiCorpus(query) }
         solver.dictionaryFetcher = { word in await fetchDictionaryWord(word) }
         loadTaughtAnswers()
+        configureCloudFetcher()
+    }
+
+    // MARK: - Cloud reasoning configuration
+
+    private func configureCloudFetcher() {
+        let endpoint = cloudEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cloudEnabled, !endpoint.isEmpty else {
+            solver.cloudFetcher = nil
+            return
+        }
+        let reasoner = CloudReasoner()
+        solver.cloudFetcher = { question, options in
+            try? await reasoner.answer(endpoint: endpoint, question: question, options: options)
+        }
     }
 
     // MARK: - Lifecycle
