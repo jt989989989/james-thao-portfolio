@@ -270,7 +270,17 @@ details.howtodet summary{font-family:"Oswald",sans-serif;text-transform:uppercas
 @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
 
 /* ===== v5: Monopoly style board, one column, big readable text ===== */
-.wrap{max-width:720px;padding:14px 12px 40px}
+/* unlock the old one screen layout: the page scrolls normally now */
+html,body{height:auto}
+body{overflow:auto}
+.wrap{max-width:720px;height:auto;display:block;padding:14px 12px 40px}
+.top{display:block;margin:6px 0 14px}
+.top h1{white-space:normal}
+.tag{display:block;overflow:visible;-webkit-line-clamp:none;margin-top:8px}
+.panel{display:block;overflow:visible}
+.gamecol{overflow:visible}
+.stagescroll{overflow:visible}
+.stat .label,.stat .sub{white-space:normal;overflow:visible;text-overflow:clip}
 .top h1{font-size:clamp(30px,7vw,44px)}
 .tag{font-size:16px}
 .stats{grid-template-columns:repeat(4,1fr);margin:12px 0 8px}
