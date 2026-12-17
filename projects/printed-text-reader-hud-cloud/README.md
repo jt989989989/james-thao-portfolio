@@ -7,10 +7,10 @@ This Worker is the **text-only** cloud adapter. It accepts OCR text and optional
 Set Worker secrets/variables:
 
 - `OPENAI_API_KEY` — secret containing your OpenAI API key.
-- `OPENAI_MODEL` — an API model ID enabled for your account; choose it in the deployment environment rather than hardcoding a model into the apps.
+- `OPENAI_MODEL` — an API model ID enabled for your account that supports the Responses API and Structured Outputs; choose it in the deployment environment rather than hardcoding a model into the apps.
 - `ALLOWED_ORIGINS` — comma-separated exact browser origins allowed to call the endpoint. Include the deployed web app origin(s). Native iOS requests may omit Origin.
 
-Bind a Cloudflare Rate Limiting binding named `HUD_RATE_LIMITER` and configure a conservative per-IP limit. The Worker deliberately returns 503 if the binding is missing; do not remove this fail-closed check for a public deployment.
+In Cloudflare Worker settings, add a **Rate limiting** binding named `HUD_RATE_LIMITER`, keyed by the incoming IP address, with a conservative starting limit such as 20 requests per minute. The Worker deliberately returns 503 if the binding is missing; do not remove this fail-closed check for a public deployment.
 
 ## Deploy
 
@@ -54,3 +54,13 @@ Confidence is a model estimate and is not calibrated. The client must label clou
 ## Privacy notes
 
 The Worker sends only the OCR question and choices to OpenAI. It sets `store: false`. OpenAI API data is not used for model training by default, but abuse-monitoring logs may retain content for up to 30 days by default; review the current data controls and account settings before enabling the feature for sensitive material.
+
+## Local tests
+
+Run the gateway validation tests with Node.js 20 or newer:
+
+```sh
+npm test
+```
+
+The tests cover the structured response path, the text-only request contract, origin allowlisting, and fail-closed rate-limit configuration.
