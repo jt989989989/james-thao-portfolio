@@ -22,6 +22,7 @@ export default {
     if (raw.length > 16000) return json({ error: "Request too large" }, 413, cors);
     let body;
     try { body = JSON.parse(raw); } catch { return json({ error: "Invalid JSON" }, 400, cors); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid request object" }, 400, cors);
     if (Object.keys(body).some(key => key !== "question" && key !== "options")) {
       return json({ error: "Only question text and printed choices are accepted" }, 400, cors);
     }
@@ -138,7 +139,7 @@ function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
   const headers = { "Vary": "Origin", "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json; charset=utf-8" };
+    "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
   if (origin && allowed.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
