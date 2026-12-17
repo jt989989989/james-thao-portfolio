@@ -123,6 +123,14 @@ duels save both lives and whose turn it is. Five new tests cover saving,
 restoring after a refresh, wiping on a new game, clearing on death, and
 the two player save. 34 of 34 tests pass.
 
+## v5.2 — One screen play (Dec 17, 2026)
+
+No more scrolling down to read the card or tap your options. On a phone the
+board stays on top and the card plus choice buttons live in a fixed sheet
+at the bottom of the screen, always visible. Card text scrolls inside its
+own box while the options stay pinned. On wide screens the board sticks on
+the left and the card sits beside it.
+
 ## Notes
 
 - Single self-contained HTML file — no build step, no dependencies, no

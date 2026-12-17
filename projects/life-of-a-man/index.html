@@ -329,6 +329,52 @@ details.panel summary{font-family:"Oswald";text-transform:uppercase;letter-spaci
   .boardcenter{gap:6px;padding:8px}
   #boardHint{display:none}
 }
+
+/* ===== v5.2: board and options on one screen, no scrolling to play ===== */
+/* Card text scrolls inside its own box. Choice buttons stay pinned visible. */
+.stagescroll{display:flex;flex-direction:column;height:100%}
+#stage{overflow-y:auto;min-height:0}
+#actionArea{flex:none;max-height:62%;overflow-y:auto;padding-top:4px}
+.choices{grid-template-columns:1fr 1fr}
+.choice{padding:11px 12px}
+.choice b{font-size:15.5px}
+.choice span{font-size:13px}
+/* Wide screens: board left and sticky, card and options right beside it */
+@media (min-width:900px){
+  .wrap{max-width:1180px}
+  .boardpanel{float:left;width:54%;position:sticky;top:12px}
+  .narrator,.gamecol{margin-left:56%}
+  .gamecol{height:calc(100dvh - 210px);min-height:420px}
+  details.panel{clear:both}
+}
+/* Phones: board on top, card and options in a fixed sheet at the bottom */
+@media (max-width:899px){
+  body{padding-bottom:50dvh}
+  .wrap{padding:8px 10px 20px}
+  .top{margin:2px 0 6px}
+  .top h1{font-size:26px}
+  .tag{display:none}
+  .stats{grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+  .stat.hero{grid-column:span 1}
+  .stat{padding:6px 7px}
+  .stat .label{font-size:9px}
+  .stat .val{font-size:19px}
+  .stat .sub,.stat .meter,.progressline{display:none}
+  .boardpanel{padding:8px;margin-bottom:8px}
+  .boardwrap{width:min(100%,40dvh)}
+  .freeacts{flex-wrap:nowrap;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+  .freeacts button{flex:none;padding:8px 11px;font-size:13px}
+  .freeacts .falabel{display:none}
+  .narrator{margin:0 0 8px;padding:8px 10px}
+  .narrhead{font-size:13px}
+  .narrtext{font-size:13.5px;margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .gamecol{position:fixed;left:0;right:0;bottom:0;height:50dvh;z-index:30;background:var(--panel);border-top:3px solid var(--amber2);border-radius:18px 18px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.28);padding:12px 14px calc(10px + env(safe-area-inset-bottom))}
+  .stage h2{font-size:21px;margin:4px 0 6px}
+  .stage p.desc{font-size:16.5px;line-height:1.45}
+  .stage p.flavor{font-size:14px}
+  .resultbox{font-size:16px}
+  .bigbtn{width:100%;padding:14px;font-size:17px}
+}
 </style>
 </head>
 <body>
