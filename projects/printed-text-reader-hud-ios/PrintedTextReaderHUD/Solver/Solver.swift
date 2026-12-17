@@ -47,6 +47,8 @@ public enum AnswerSource: String, Sendable {
     case onPhone
     /// Answered from a web lookup.
     case webLookup
+    /// Answer suggested by the optional text-only cloud reasoning service.
+    case cloudAI
 }
 
 /// The answer to one question, as I show it on the camera and the card.
@@ -268,6 +270,7 @@ public final class Solver: @unchecked Sendable {
     public var taughtAnswers: [String: String] = [:]
     public var wikiFetcher: WikiFetcher?
     public var dictionaryFetcher: DictionaryFetcher?
+    public var cloudFetcher: (@Sendable (String, [ChoiceOption]) async -> CloudAnswer?)?
 
     public init() {}
 
@@ -379,6 +382,27 @@ public final class Solver: @unchecked Sendable {
                 r.filledInQuestion = filledLabel
                 return r
             }
+            // Cloud is a last-resort reasoning pass. It receives OCR text
+            // and printed choices only — never the camera frame.
+            if let fetcher = cloudFetcher, let cloud = await fetcher(qStem, mc.options) {
+                let exact = mc.options.filter {
+                    normText($0.text) == normText(cloud.answer_text) &&
+                    $0.letter.caseInsensitiveCompare(cloud.answer_letter) == .orderedSame
+                }
+                if cloud.status == "solved", cloud.confidence >= 0.75, exact.count == 1 {
+                    return SolveResult(status: .solved, letter: exact[0].letter,
+                                       answerText: exact[0].text, headline: exact[0].text,
+                                       detail: cloud.rationale,
+                                       flag: "CLOUD AI SUGGESTION — CHECK THE QUESTION AND ANSWER",
+                                       suggested: true, source: .cloudAI,
+                                       filledInQuestion: filledLabel)
+                }
+                return SolveResult(status: .uncertain,
+                                   headline: "Cloud AI could not verify an answer",
+                                   detail: cloud.rationale.isEmpty ? "Check the recognized question and choices." : cloud.rationale,
+                                   flag: "UNCERTAIN — REVIEW THE OCR TEXT BEFORE USING AN ANSWER",
+                                   filledInQuestion: filledLabel)
+            }
             if let bf2 = bf2 {
                 var r = bf2
                 r.filledInQuestion = filledLabel
@@ -441,6 +465,18 @@ public final class Solver: @unchecked Sendable {
         if regexContains(#"\?\s*$"#, in: trimmed) || regexContains(#"^(what|which|who|where|when|how many|how much)\b"#, in: trimmed, options: [.caseInsensitive]) {
             if let fetcher = wikiFetcher, let w = await solveOpenWiki(trimmed, fetcher: fetcher) {
                 return w
+            }
+            if let fetcher = cloudFetcher, let cloud = await fetcher(trimmed, []) {
+                if cloud.status == "solved", cloud.confidence >= 0.75, !cloud.answer_text.isEmpty {
+                    return SolveResult(status: .solved, headline: cloud.answer_text,
+                                       detail: cloud.rationale,
+                                       flag: "CLOUD AI SUGGESTION — VERIFY BEFORE RELYING ON IT",
+                                       suggested: true, source: .cloudAI)
+                }
+                return SolveResult(status: .uncertain,
+                                   headline: "Cloud AI could not verify an answer",
+                                   detail: cloud.rationale,
+                                   flag: "UNCERTAIN — REVIEW THE OCR TEXT")
             }
             return SolveResult(status: .cant, headline: "Read it — no confident answer found",
                                detail: "The question was read and checked against the fact bank and a reference source, but no clear answer came back. The text is in the box below — fix any misread words and tap Solve again, or add A–D options if it is a multiple-choice question.")
