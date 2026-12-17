@@ -463,7 +463,7 @@ public final class Solver: @unchecked Sendable {
                                    flag: "CLOUD AI SUGGESTION — VERIFY THE DEFINITION",
                                    suggested: true, source: .cloudAI)
             }
-            return SolveResult(status: .cant, headline: "No definition found for "\(word)"",
+            return SolveResult(status: .cant, headline: "No definition found for \"\(word)\"",
                                detail: "The word was read, but the dictionary has no entry for it — check the spelling in the text box.")
         }
         if regexContains(#"^[A-Za-z][A-Za-z'-]*$"#, in: trimmed) {
