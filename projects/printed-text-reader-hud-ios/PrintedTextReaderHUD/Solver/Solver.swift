@@ -101,7 +101,11 @@ public struct SolveResult: Sendable {
 
     /// The source label I show on the card.
     public var sourceLabel: String {
-        source == .webLookup ? "ANSWER FROM A WEB LOOKUP" : "WORKED OUT ON THIS PHONE"
+        switch source {
+        case .onPhone: return "WORKED OUT ON THIS PHONE"
+        case .webLookup: return "ANSWER FROM A WEB LOOKUP"
+        case .cloudAI: return "CLOUD AI SUGGESTION — TEXT ONLY"
+        }
     }
 }
 
