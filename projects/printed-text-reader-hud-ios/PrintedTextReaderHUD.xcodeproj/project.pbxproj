@@ -20,6 +20,7 @@
 		F25D52A28C46E38B81811F1C /* WikiLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38EA3C602360CD3DE8E62F84 /* WikiLookup.swift */; };
 		3E3642C707A8DFD6D10A92C8 /* FillInRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35B66B63D9E1B097B6B2EF1D /* FillInRepair.swift */; };
 		5E53B2708980D4BDD62BE9CB /* Solver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8F37099BECA1712229FA6D /* Solver.swift */; };
+		3B4F6D8A1C2E5A709B8D4F61 /* CloudReasoner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2C9E1B4D6F8A0C3E5B7D92 /* CloudReasoner.swift */; };
 		2823E5AD867C9C9F520B1784 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F27D788BCEA4CF7044269AA /* ContentView.swift */; };
 		A41CC9864D7FE9D53DD9790A /* QuestionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C12095F72A7E128BF4202348 /* QuestionCardView.swift */; };
 		AA61465C2FFA7F640D12B301 /* SelectableTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EBC5D38F5A401C5D80E2768 /* SelectableTextView.swift */; };
@@ -45,6 +46,7 @@
 		38EA3C602360CD3DE8E62F84 /* WikiLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WikiLookup.swift; sourceTree = "<group>"; };
 		35B66B63D9E1B097B6B2EF1D /* FillInRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FillInRepair.swift; sourceTree = "<group>"; };
 		DB8F37099BECA1712229FA6D /* Solver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Solver.swift; sourceTree = "<group>"; };
+		7A2C9E1B4D6F8A0C3E5B7D92 /* CloudReasoner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudReasoner.swift; sourceTree = "<group>"; };
 		9F27D788BCEA4CF7044269AA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		C12095F72A7E128BF4202348 /* QuestionCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionCardView.swift; sourceTree = "<group>"; };
 		6EBC5D38F5A401C5D80E2768 /* SelectableTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectableTextView.swift; sourceTree = "<group>"; };
@@ -95,6 +97,7 @@
 				38EA3C602360CD3DE8E62F84,
 				35B66B63D9E1B097B6B2EF1D,
 				DB8F37099BECA1712229FA6D,
+				7A2C9E1B4D6F8A0C3E5B7D92,
 			); path = Solver; sourceTree = "<group>"; };
 		E2BC338E964F8F1BA04BE92C /* UI */ = {isa = PBXGroup; children = (
 				9F27D788BCEA4CF7044269AA,
@@ -154,6 +157,7 @@
 			F25D52A28C46E38B81811F1C /* WikiLookup.swift in Sources */,
 			3E3642C707A8DFD6D10A92C8 /* FillInRepair.swift in Sources */,
 			5E53B2708980D4BDD62BE9CB /* Solver.swift in Sources */,
+			3B4F6D8A1C2E5A709B8D4F61 /* CloudReasoner.swift in Sources */,
 			2823E5AD867C9C9F520B1784 /* ContentView.swift in Sources */,
 			A41CC9864D7FE9D53DD9790A /* QuestionCardView.swift in Sources */,
 			AA61465C2FFA7F640D12B301 /* SelectableTextView.swift in Sources */,
