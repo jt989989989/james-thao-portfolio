@@ -23,6 +23,18 @@ final class ScanModel: ObservableObject {
     @Published var isScanning = false
     @Published var tapToFocus = false
     @Published var autoScan = false
+    @Published var cloudEnabled = UserDefaults.standard.bool(forKey: "PrintedTextReaderHUD.cloudEnabled") {
+        didSet {
+            UserDefaults.standard.set(cloudEnabled, forKey: "PrintedTextReaderHUD.cloudEnabled")
+            configureCloudFetcher()
+        }
+    }
+    @Published var cloudEndpoint = UserDefaults.standard.string(forKey: "PrintedTextReaderHUD.cloudEndpoint") ?? "" {
+        didSet {
+            UserDefaults.standard.set(cloudEndpoint, forKey: "PrintedTextReaderHUD.cloudEndpoint")
+            configureCloudFetcher()
+        }
+    }
     @Published var overlayBoxes: [CameraOverlayBox] = []
     @Published var bannerLines: [(text: String, suggested: Bool)] = []
     @Published var choicesSeen: [String] = []
