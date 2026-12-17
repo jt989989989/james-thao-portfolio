@@ -1,8 +1,8 @@
 import XCTest
 @testable import PrintedTextReaderHUD
 
-// My solver's ground-truth tests — the same questions James has run
-// through the web prototype, with the answers he confirmed. The solver
+// My solver's ground-truth tests — the same questions I have run
+// through the web prototype, with the answers I confirmed. The solver
 // answers by choice TEXT, never by letter, so each case passes the
 // options in their printed order and the expected letter is the one
 // that text sits under.

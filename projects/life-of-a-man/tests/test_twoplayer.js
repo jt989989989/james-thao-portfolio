@@ -130,9 +130,9 @@ test("first death passes to the survivor, second death gives a verdict", () => {
   assert.equal(ctx.CUR, 1);
   elements.get("readyBtn").onclick();
   assert.equal(ctx.PLAYERS[1].started, true);
-  // Survivor plays solo turns: continue goes back to the board, no passing.
+  // Survivor plays solo turns: continue offers Roll Again, no passing.
   ctx.continueBtn();
-  assert.match(elements.get("actionArea").innerHTML, /Back to the Board/);
+  assert.match(elements.get("actionArea").innerHTML, /Roll Again/);
   ctx.PLAYERS[1].age = 70; ctx.PLAYERS[1].q = 4;
   ctx.death();
   assert.match(elements.get("actionArea").innerHTML, /Final Verdict/);
@@ -161,14 +161,14 @@ test("both tokens show on the board and the banner names the turn", () => {
   assert.match(elements.get("turnBanner").textContent, /Rex/);
 });
 
-test("solo mode is unchanged: no players, class card, board continue", () => {
+test("solo mode: no players, class card, roll again continue", () => {
   const { ctx, elements } = loadGame();
   ctx.startSolo();
   assert.equal(ctx.PLAYERS, null);
   assert.equal(ctx.S.started, true);
   assert.match(elements.get("actionArea").innerHTML, /class="choices"/);
   ctx.continueBtn();
-  assert.match(elements.get("actionArea").innerHTML, /Back to the Board/);
+  assert.match(elements.get("actionArea").innerHTML, /Roll Again/);
   assert.equal(ctx.scoreboardHtml(), "");
   ctx.S.age = 72; ctx.S.q = 4; ctx.S.hap = 65;
   ctx.death();

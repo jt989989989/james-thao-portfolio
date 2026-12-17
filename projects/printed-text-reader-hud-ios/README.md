@@ -23,9 +23,9 @@ Everything reads on this phone. The camera image is never uploaded. Maths never 
 
 I am a prototype, not a full AI. My cybersecurity bank is study knowledge only — it is not a claim that I hold CISSP. I hold CompTIA Security+.
 
-## How to open it in Xcode and run it on your iPhone
+## How I open it in Xcode and run it on my iPhone
 
-You need your MacBook Pro with Xcode installed (free from the App Store). No accounts, keys, or extra tools.
+I use my MacBook Pro with Xcode installed (free from the App Store). No accounts, keys, or extra tools.
 
 1. **Get the project onto your Mac.** Copy the whole `printed-text-reader-hud-ios` folder to your Mac (AirDrop, USB, or iCloud Drive — whichever you like).
 2. **Open it.** Double-click `PrintedTextReaderHUD.xcodeproj`. Xcode opens with the project.
@@ -48,9 +48,9 @@ That is all. There is nothing to install, no API key, and no server.
 
 ## What was checked, and what was not
 
-The solver — the part that works out answers — was tested on this machine against 40 checks, and all 40 pass: every one of James's confirmed quiz answers (12×6 → C·72, 1/4+1/4 → D·1/2, the runner, the candles, 782÷23, the theatre, the Pokémon questions, "Honest Abe" → D·Abraham Lincoln, residual risk → Senior management), the shuffle cases (Ho-Oh under B, Charizard under A), the fill-in repair (including the exact garbled read from his screenshot), and the Wikipedia fallback with a stubbed reference.
+I tested the solver, the part that works out answers, against 40 checks, and all 40 pass: every one of my confirmed quiz answers (12×6 → C·72, 1/4+1/4 → D·1/2, the runner, the candles, 782÷23, the theatre, the Pokémon questions, "Honest Abe" → D·Abraham Lincoln, residual risk → Senior management), the shuffle cases (Ho-Oh under B, Charizard under A), the fill-in repair (including the exact garbled read from my screenshot), and the Wikipedia fallback with a stubbed reference.
 
-What was **not** checked here, and only you can check: the app has never run on a real iPhone yet. The camera, the live Vision read, the tap-to-focus reading, and the real Wikipedia call cannot be exercised from this machine — the Swift toolchain here is Linux, and UIKit, AVFoundation, and Vision do not exist on it. The iOS files were syntax-checked as far as this environment allows, but **the real test is opening the project in Xcode on your Mac and running it on your iPhone**. If Xcode reports an error on the first build, send me the exact message and I will fix it.
+What I have **not** checked yet: the app has not run on my real iPhone. The live camera, the Vision read, tap to focus reading, and the real Wikipedia call still need that on device test. **The real test is opening the project in Xcode on my Mac and running it on my iPhone.**
 
 ## Files
 
@@ -82,10 +82,6 @@ PrintedTextReaderHUD/
 PrintedTextReaderHUDTests/
   SolverTests.swift                the same ground-truth cases, as XCTest
 ```
-
-## Pushed to GitHub — Nov 20, 2026
-
-James asked me to push this to the portfolio repository on Nov 20, 2026. That push overrides the hold-off for this upload only — future updates still wait until he says they are working.
 
 ## If something goes wrong
 

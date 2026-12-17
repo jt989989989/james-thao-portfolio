@@ -1,7 +1,7 @@
 // FactBank.swift
 // My built-in general-knowledge and cybersecurity question bank.
-// Ported from my web prototype's bank, plus the answers James confirmed
-// on his own quiz screens (Pokémon, "Honest Abe", residual risk).
+// Ported from my web prototype's bank, plus the answers I confirmed
+// on my own quiz screens (Pokémon, "Honest Abe", residual risk).
 // Matching is by keyword: every keyword must appear in the question,
 // and the answer is then matched against the printed choices by TEXT,
 // never by letter — the choices can shuffle.

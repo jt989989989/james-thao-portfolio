@@ -1,10 +1,11 @@
 # Life of a Man
 
-I built this satire board-game life sim so I could watch a man ruin his own
-life one quarter at a time: ages 18 to death, every quarter a bad decision
-waiting to happen. My purpose was a game that is funny because it is true —
-roll the dice, move around my 40-square Board of Life, and pick your way
-through college, jobs, dating, marriage, kids, debt, and midlife crises.
+I built this satire board game life sim so I could watch a man ruin his own
+life one year at a time: ages 18 to death, every lap around the board a bad
+decision waiting to happen. My purpose was a game that is funny because it
+is true. Roll two dice, walk my 20 square Monopoly style board, and pick
+your way through college, jobs, dating, marriage, kids, debt, and midlife
+crises. Every time you get back to Start, another year of your life is done.
 Happiness is the main score; money and stress just feed into it. The game
 ends when you die, with a tombstone and a full summary of the life you lived.
 
@@ -16,20 +17,23 @@ satire of modern men's lifestyle is the whole point.
 Open the game in your browser (see the demo link on the repo's main README,
 or open `index.html`):
 
-1. **Roll the dice** — your token moves around the board.
+1. **Roll two dice** — your token walks around the board, Monopoly style.
 2. **Land on a square** — Payday, Life Choice, Chance, Joy, or Debt.
-3. **Every quarter, pick one of at least 5 choices** — or type anything into
-   the "What do you do?" box and the snarky narrator will decide what happens.
-4. **Watch your stats** — 😄 happiness, 💰 money, 🤯 stress, 💳 credit, plus
+3. **Pick a choice on the card** — or type anything into the narrator box
+   under the card and the snarky narrator will decide what happens.
+4. **Get back to Start** — you turn a year older and the year settles up:
+   paycheck, rent or mortgage, bills, kids, alimony, and debt payments.
+5. **Watch your stats** — 😄 happiness, 💰 money, 🤯 stress, 💳 credit, plus
    age, debt, and relationships. Happiness is what your ending is scored on.
-5. **Die** — at the end of your life you get a tombstone with your life
+6. **Die** — at the end of your life you get a tombstone with your life
    summary, best and worst moments, ending title, and epitaph.
 
 ## The systems
 
-- **40-square Board of Life** — dice, moving token, quarterly turns.
-- **Quarterly ledger and debt system** — college loans, credit cards, car
-  loans, and mortgages. Money grows slowly; debt grows fast.
+- **20 square Monopoly style board** — two dice, moving token, color banded squares, dice and roll button in the middle of the board. One lap back to Start equals one year.
+- **Yearly money settlement and debt system** — college loans, credit
+  cards, car loans, and mortgages settle once a year when you pass Start.
+  Money grows slowly; debt grows fast.
 - **Life branches** — military enlistment (with the girlfriend-cheats-while-
   deployed chain and the wife-spends-your-deployment-money reckoning),
   marriage, kids, divorce, and age forks at 30, 35, 40, 45, 50, and 55 —
@@ -84,10 +88,35 @@ or open `index.html`):
   pass, verdict, both tokens, solo regression), plus the 14 v3 ending
   tests in `tests/test_endings.js`. 21 of 21 pass.
 
+## v5 — Board edition (Dec 17, 2026)
+
+I rebuilt the game to be easier to read and play, like a real board game:
+
+- **Monopoly style board** — 20 squares around the edge of a square board,
+  Start in the bottom right corner, color bands on every square, both
+  player tokens on the board, and the dice plus roll button in the middle.
+- **One lap equals one year** — get back to Start and you turn a year
+  older. The year settles up in one short summary: paycheck, living costs,
+  family costs, and debt payments with interest. No more quarterly ledger
+  dumping numbers on every roll.
+- **Two dice** — like Monopoly. A life now runs about 60 to 180 rolls
+  depending on how badly you play it.
+- **Easier to read** — one column, big card text, big choice buttons, four
+  main stats up top. Character sheet, story log, narrator box, and how to
+  play live in folded sections below the card.
+- **Faster turns** — solo play goes roll, choice, roll again, with no extra
+  continue screen in between. One optional free move before each roll.
+- **Tests** — `node --test tests/test_board.js` (8 tests: board shape,
+  lap equals one year, landing on Start, no lap no birthday, yearly
+  settlement, two dice range, death by age, board rendering), plus the
+  v3 and v4 suites. 29 of 29 pass. I also simulated hundreds of full
+  lives headlessly to check pacing: sensible play reaches old age, dumb
+  play dies young and broke, as it should.
+
 ## Notes
 
 - Single self-contained HTML file — no build step, no dependencies, no
   network calls. Everything runs in the browser.
-- Single-screen layout (100dvh, no page scroll); all stats and the story
-  panel fit on one screen.
+- One column layout built for phones first: board, card, then folded
+  detail sections.
 - All characters, events, and jokes are fictional satire.

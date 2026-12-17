@@ -268,96 +268,162 @@ details.howtodet summary{font-family:"Oswald",sans-serif;text-transform:uppercas
   .choices{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+
+/* ===== v5: Monopoly style board, one column, big readable text ===== */
+.wrap{max-width:720px;padding:14px 12px 40px}
+.top h1{font-size:clamp(30px,7vw,44px)}
+.tag{font-size:16px}
+.stats{grid-template-columns:repeat(4,1fr);margin:12px 0 8px}
+.stat.hero{grid-column:span 1}
+.stat .val{font-size:clamp(22px,5.5vw,30px)}
+.boardpanel{padding:12px}
+.boardwrap{position:relative;max-width:680px;margin:0 auto}
+.boardgrid{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,1fr);gap:4px;aspect-ratio:1/1}
+.tile{min-height:0;padding:3px 2px 4px;border-radius:8px;justify-content:flex-start;border-top-width:1.5px}
+.tile .band{height:11px;width:100%;border-radius:4px;margin-bottom:2px;flex:none}
+.tile.t-start .band{background:var(--gold)} .tile.t-pay .band{background:var(--green)}
+.tile.t-choice .band{background:var(--amber2)} .tile.t-chance .band{background:var(--red)}
+.tile.t-joy .band{background:#16a34a} .tile.t-debt .band{background:#7c3aed}
+.tile.t-trap .band{background:#111} .tile.t-home .band{background:var(--blue)}
+.tile .tic{font-size:clamp(15px,4.2vw,25px)}
+.tile .tname{font-size:clamp(8.5px,2.3vw,12.5px);line-height:1.15}
+.tile.corner .tname{font-size:clamp(9.5px,2.7vw,14px)}
+.tile .tnum{display:none}
+.tile .token{font-size:clamp(14px,4vw,22px)}
+.tile .token.other{font-size:clamp(11px,3vw,16px)}
+.boardcenter{position:absolute;inset:calc(100%/6 + 3px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.boardcenter .btitle{font-family:"Oswald";font-size:clamp(19px,5vw,32px);text-transform:uppercase;line-height:1.05}
+.boardcenter .btitle span{color:var(--amber2)}
+.dicefaces{display:flex;gap:10px}
+.die{width:clamp(46px,12vw,66px);height:clamp(46px,12vw,66px);border-radius:13px;background:var(--ink);color:var(--panel);display:flex;align-items:center;justify-content:center;font-size:clamp(30px,8vw,44px);box-shadow:var(--shadow)}
+.dietotal{font-family:"Oswald";font-size:16px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);min-height:20px}
+.rollbtn{font-size:clamp(17px,4.5vw,21px);padding:14px 26px;width:min(280px,86%)}
+#boardHint{font-size:14px;color:var(--muted);max-width:350px;line-height:1.4}
+.freeacts{justify-content:center;margin-top:14px}
+.freeacts button{padding:11px 15px;font-size:14.5px}
+.narrator{margin:12px 0 0}
+.stage p.desc{font-size:19px;line-height:1.6}
+.stage p.flavor{font-size:15.5px}
+.choice{padding:15px 16px}
+.choice b{font-size:18px}
+.choice span{font-size:15px}
+.resultbox{font-size:17.5px;line-height:1.6}
+.ledger{font-size:15px;line-height:1.7}
+details.panel{margin-top:12px}
+details.panel summary{font-family:"Oswald";text-transform:uppercase;letter-spacing:.04em;font-size:16px;cursor:pointer;padding:2px 0}
+.stats2{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+@media (max-width:560px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat.hero{grid-column:span 2}
+  .stats2{grid-template-columns:1fr 1fr}
+  .boardcenter{gap:6px;padding:8px}
+  #boardHint{display:none}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <h1>Life of a <span>Man</span></h1>
-    <p class="tag">A <b>brutally satirical board game</b> about modern manhood: hustle-culture LinkedIn posts, HOA dictatorships, dating-app warfare, finance bros, and romance that costs extra. Roll, swipe, propose, panic — every choice <b>branches, backfires, or bills you</b>, and you only stop when you <b>die</b>. <b>Happiness is the only score that matters. Love is the most expensive way to lose it.</b></p>
+    <p class="tag">A <b>brutally satirical board game</b> about modern manhood. Roll two dice, walk the board, and <b>every lap back to Start is another year of your life</b>. Happiness is the only score that matters. Love is the most expensive way to lose it.</p>
   </div>
 
-  <div class="stats">
-    <div class="stat hero"><div class="label"><span class="sic">😄</span> Happiness — your score</div><div class="val"><span id="sHap">55</span><small> / 100</small></div><div class="meter"><i class="m-hap" id="mHap" style="width:55%"></i></div><div class="sub" id="hapWord">Decent. Suspiciously decent.</div></div>
-    <div class="stat"><div class="label"><span class="sic">🎂</span> Age · Quarter</div><div class="val"><span id="sAge">18</span><small> · Q1</small></div><div class="sub" id="qWord">Jan – Mar · Spring hopes</div></div>
-    <div class="stat"><div class="label"><span class="sic">💰</span> Money</div><div class="val" id="sMoney">$1,200</div><div class="sub" id="moneyWord">Mattress savings</div></div>
-    <div class="stat"><div class="label"><span class="sic">🤯</span> Stress</div><div class="val"><span id="sStress">20</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mStress" style="width:20%"></i></div><div class="sub">100 = ER visit</div></div>
-    <div class="stat"><div class="label"><span class="sic">💳</span> Credit Score</div><div class="val" id="sCredit">620</div><div class="meter"><i class="m-cred" id="mCredit" style="width:58%"></i></div><div class="sub">Gates mortgages &amp; big buys</div></div>
-    <div class="stat"><div class="label"><span class="sic">❤️</span> Health</div><div class="val"><span id="sHealth">92</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mHealth" style="width:92%"></i></div><div class="sub">Hits 0 and the game ends early</div></div>
-    <div class="stat"><div class="label"><span class="sic">🏦</span> Total Debt</div><div class="val" id="sDebt">$0</div><div class="sub" id="debtWord">Debt-free. Enjoy it while it lasts.</div></div>
-    <div class="stat"><div class="label"><span class="sic">🏠</span> Housing</div><div class="val" style="font-size:21px" id="sHome">Renting</div><div class="sub" id="homeWord">Rent due every lap of life</div></div>
-  </div>
   <div class="turnbanner" id="turnBanner"></div>
-  <div class="progressline"><span>Age 18</span><div class="meter"><i class="m-hap" id="mLife" style="width:0%"></i></div><span>☠️ Death — whenever it finds you</span></div>
+  <div class="stats">
+    <div class="stat hero"><div class="label"><span class="sic">😄</span> Happiness, your score</div><div class="val"><span id="sHap">55</span><small> / 100</small></div><div class="meter"><i class="m-hap" id="mHap" style="width:55%"></i></div><div class="sub" id="hapWord">Decent. Suspiciously decent.</div></div>
+    <div class="stat"><div class="label"><span class="sic">🎂</span> Age</div><div class="val" id="sAge">18</div><div class="sub" id="qWord">Lap 1 of life</div></div>
+    <div class="stat"><div class="label"><span class="sic">💰</span> Money</div><div class="val" id="sMoney">$1,200</div><div class="sub" id="moneyWord">Mattress savings</div></div>
+    <div class="stat"><div class="label"><span class="sic">❤️</span> Health</div><div class="val"><span id="sHealth">92</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mHealth" style="width:92%"></i></div><div class="sub">Hits 0 and the game ends early</div></div>
+  </div>
+  <div class="progressline"><span>Age 18</span><div class="meter"><i class="m-hap" id="mLife" style="width:0%"></i></div><span>☠️ Death, whenever it finds you</span></div>
 
-  <div class="layout">
-    <section class="panel boardpanel" id="boardPanel">
-    <div class="boardhead">
-      <div><h2>🎲 The Board of Life</h2><div class="sub" id="boardHint">Roll to move. Each square you pass is time passing — income, rent, bills and debt payments hit for every quarter you travel.</div></div>
-      <div class="dicewrap"><div class="diefaces" id="dieFace">?</div><button class="rollbtn" id="rollBtn">🎲 Roll Dice</button></div>
+  <section class="panel boardpanel" id="boardPanel">
+    <div class="boardwrap">
+      <div class="boardgrid" id="boardGrid"></div>
+      <div class="boardcenter">
+        <div class="btitle">Life of a <span>Man</span></div>
+        <div class="dicefaces"><div class="die" id="die1">?</div><div class="die" id="die2">?</div></div>
+        <div class="dietotal" id="dieFace"></div>
+        <button class="rollbtn" id="rollBtn">🎲 Roll Dice</button>
+        <div id="boardHint">Roll to move. Get back to Start and another year of your life is done.</div>
+      </div>
     </div>
-    <div class="boardgrid" id="boardGrid"></div>
-    <div class="freeacts" id="freeActs"><span class="falabel">Before you roll — one free move:</span>
+    <div class="freeacts" id="freeActs"><span class="falabel">One free move before you roll, optional:</span>
       <button data-fa="ot">💪 Work Overtime</button><button data-fa="boys">🎣 Call the Boys</button><button data-fa="date">🌹 Romance Move</button><button data-fa="doctor">🩺 See a Doctor</button><button data-fa="gym">🏋️ Hit the Gym</button><button data-fa="debt">💳 Pay Extra on Debt</button>
     </div>
-    </section>
+  </section>
 
-    <aside class="panel storypanel">
-      <h2>📖 Your Story</h2>
-      <h3 class="subhead">📜 Character Sheet</h3>
-      <dl class="sheet">
-        <div><dt>Status</dt><dd id="cStatus">Single &amp; free</dd></div>
-        <div><dt>Job</dt><dd id="cJob">No job yet</dd></div>
-        <div><dt>Salary</dt><dd id="cSalary">$0/yr</dd></div>
-        <div><dt>Partner</dt><dd id="cPartner">—</dd></div>
-        <div><dt>Side action</dt><dd id="cSide">None. Angel.</dd></div>
-        <div><dt>Kids</dt><dd id="cKids">0</dd></div>
-        <div><dt>Divorces</dt><dd id="cDiv">0</dd></div>
-        <div><dt>Path</dt><dd id="cPath">Unwritten</dd></div>
-        <div><dt>🎓 College loan</dt><dd id="cDCollege">$0</dd></div>
-        <div><dt>💳 Credit cards</dt><dd id="cDCredit">$0</dd></div>
-        <div><dt>🏠 Mortgage</dt><dd id="cDMort">$0</dd></div>
-        <div><dt>🚗 Car loan</dt><dd id="cDCar">$0</dd></div>
-        <div><dt>Peak money</dt><dd id="cPeak">$1,200</dd></div>
-        <div><dt>Boys' trips</dt><dd id="cBoys">0</dd></div>
-      </dl>
-      <div class="chips" id="chips"></div>
-      <h3 class="subhead">📖 Chronicle — your story so far</h3>
-      <div class="log"><ul id="logList"><li class="emptylog">Nothing yet. A blank page, full of potential and future regrets.</li></ul></div>
-      <details class="howtodet"><summary>How to play</summary>
-      <ul class="howto" style="margin:8px 0 0;padding-left:18px">
-        <li><b>Roll the dice</b> to move around the board. The number you roll is quarters of your life passing — the ledger charges you for every one: paycheck, taxes, <b>rent or mortgage</b>, bills, her spending, kids, alimony, and <b>debt payments with interest</b>.</li>
-        <li>Where you <b>land</b> decides your fate: Payday, Choice and Chance squares deal cards with <b>5+ options</b>; Debt, Rent and Trap squares just take your money, like real life.</li>
-        <li>Every choice then rolls a <b>Fate</b> — it can go as planned, break lucky, or backfire horribly. No choice is safe.</li>
-        <li>Use <b>one free move</b> before each roll: overtime, the boys, a doctor, the gym, or paying down debt.</li>
-        <li>Big birthdays unlock new life options. Stress rots your health, debt rots your credit — and the game only ends when you <b>die</b>. Your tombstone delivers the summary.</li>
-      </ul>
-      <p class="foot" style="margin:10px 0 0;text-align:left">A parody of modern manhood. Any resemblance to your actual life is entirely your own fault.</p>
-      </details>
-    </aside>
-
-    <section class="panel gamecol">
-      <div class="narrator" id="narratorPanel">
-        <div class="narrhead">🗣️ The Narrator <span>— dungeon master of your poor decisions</span></div>
-        <p class="narrtext" id="narrText">The tavern door creaks. A new soul takes a seat…</p>
-        <form class="narrform" id="narrForm">
-          <input id="narrInput" type="text" maxlength="120" placeholder="What do you do? Type any action — quit my job, buy a motorcycle, tell her the truth…" disabled>
-          <button type="submit" id="narrBtn" disabled>Do it</button>
-        </form>
-        <p class="narrhint">One free action per quarter — it uses your free move. The narrator judges everything and helps with nothing.</p>
-      </div>
-      <div class="stagescroll" id="stageScroll">
-        <div class="stage" id="stage"></div>
-        <div id="actionArea"></div>
-      </div>
-    </section>
-
+  <div class="narrator" id="narratorPanel">
+    <div class="narrhead">🗣️ The Narrator <span>dungeon master of your poor decisions</span></div>
+    <p class="narrtext" id="narrText">The tavern door creaks. A new soul takes a seat…</p>
   </div>
+
+  <section class="panel gamecol">
+    <div class="stagescroll" id="stageScroll">
+      <div class="stage" id="stage"></div>
+      <div id="actionArea"></div>
+    </div>
+  </section>
+
+  <details class="panel">
+    <summary>📜 Your life in detail</summary>
+    <div class="stats2">
+      <div class="stat"><div class="label"><span class="sic">🤯</span> Stress</div><div class="val"><span id="sStress">20</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mStress" style="width:20%"></i></div><div class="sub">100 = ER visit</div></div>
+      <div class="stat"><div class="label"><span class="sic">💳</span> Credit Score</div><div class="val" id="sCredit">620</div><div class="meter"><i class="m-cred" id="mCredit" style="width:58%"></i></div><div class="sub">Gates mortgages and big buys</div></div>
+      <div class="stat"><div class="label"><span class="sic">🏦</span> Total Debt</div><div class="val" id="sDebt">$0</div><div class="sub" id="debtWord">Debt free. Enjoy it while it lasts.</div></div>
+      <div class="stat"><div class="label"><span class="sic">🏠</span> Housing</div><div class="val" style="font-size:21px" id="sHome">Renting</div><div class="sub" id="homeWord">Rent due every year</div></div>
+    </div>
+    <dl class="sheet">
+      <div><dt>Status</dt><dd id="cStatus">Single &amp; free</dd></div>
+      <div><dt>Job</dt><dd id="cJob">No job yet</dd></div>
+      <div><dt>Salary</dt><dd id="cSalary">$0/yr</dd></div>
+      <div><dt>Partner</dt><dd id="cPartner">—</dd></div>
+      <div><dt>Side action</dt><dd id="cSide">None. Angel.</dd></div>
+      <div><dt>Kids</dt><dd id="cKids">0</dd></div>
+      <div><dt>Divorces</dt><dd id="cDiv">0</dd></div>
+      <div><dt>Path</dt><dd id="cPath">Unwritten</dd></div>
+      <div><dt>🎓 College loan</dt><dd id="cDCollege">$0</dd></div>
+      <div><dt>💳 Credit cards</dt><dd id="cDCredit">$0</dd></div>
+      <div><dt>🏠 Mortgage</dt><dd id="cDMort">$0</dd></div>
+      <div><dt>🚗 Car loan</dt><dd id="cDCar">$0</dd></div>
+      <div><dt>Peak money</dt><dd id="cPeak">$1,200</dd></div>
+      <div><dt>Boys' trips</dt><dd id="cBoys">0</dd></div>
+    </dl>
+    <div class="chips" id="chips"></div>
+  </details>
+
+  <details class="panel">
+    <summary>🗣️ Tell the narrator what you do</summary>
+    <form class="narrform" id="narrForm">
+      <input id="narrInput" type="text" maxlength="120" placeholder="Type any action: quit my job, buy a motorcycle, tell her the truth…" disabled>
+      <button type="submit" id="narrBtn" disabled>Do it</button>
+    </form>
+    <p class="narrhint">Uses your one free move for this turn. The narrator judges everything and helps with nothing.</p>
+  </details>
+
+  <details class="panel">
+    <summary>📖 Your story so far</summary>
+    <div class="log"><ul id="logList"><li class="emptylog">Nothing yet. A blank page, full of potential and future regrets.</li></ul></div>
+  </details>
+
+  <details class="panel">
+    <summary>❓ How to play</summary>
+    <ul class="howto" style="margin:8px 0 0;padding-left:18px">
+      <li><b>Roll two dice</b> and walk around the board, Monopoly style. Where you land is what happens to you.</li>
+      <li><b>Every lap back to Start is one year.</b> You turn a year older and the year settles up: paycheck, rent or mortgage, bills, kids, alimony, and debt payments with interest.</li>
+      <li>Choice and Chance squares deal cards. Pick one. Every choice then rolls a <b>Fate</b>: as planned, lucky break, or horrible backfire. No choice is safe.</li>
+      <li>Debt, Rent, and Trap squares just take your money, like real life. Payday and Boys Weekend squares give some back.</li>
+      <li>One <b>free move</b> before each roll, if you want it: overtime, the boys, a date, a doctor, the gym, or paying down debt.</li>
+      <li>Big birthdays unlock new life options. Stress rots your health, debt rots your credit, and the game only ends when you <b>die</b>. Your tombstone delivers the summary. Two players: happier corpse wins.</li>
+    </ul>
+    <p class="foot" style="margin:10px 0 0;text-align:left">A parody of modern manhood. Any resemblance to your actual life is entirely your own fault.</p>
+  </details>
 </div>
 
 <script>
 var S;
-var PLAYERS=null, CUR=0; /* v4: null = solo; otherwise two states, S points at the active one */
+var PLAYERS=null, CUR=0; /* null = solo; otherwise two states, S points at the active one */
+var LAST_ROLL=0, LAP_PENDING=false; /* v5: two dice, lap past Start = one year */
 var QNAMES=["Q1","Q2","Q3","Q4"];
 var QSEASON=["Jan – Mar · Cold & broke","Apr – Jun · False hope","Jul – Sep · Sweat & bills","Oct – Dec · Holidays & damage"];
 function fresh(){
@@ -366,7 +432,7 @@ function fresh(){
     kids:0, divorces:0, path:"Unwritten", pathKey:null, married:false, gf:0, sideGf:0,
     alimonyQ:0, childSupportQ:0, degree:false, sugar:false, stepdad:false, overseas:false,
     military:false, deployed:false, depQ:0, lonely:0, herWorks:false,
-    dCollege:0, dCredit:0, dMort:0, dCar:0, home:"Renting", rentQ:1950, boardPos:0,
+    dCollege:0, dCredit:0, dMort:0, dCar:0, home:"Renting", rentQ:1950, boardPos:0, laps:0,
     deathAge: 71+Math.floor(Math.random()*20), peak:1200, boysTrips:0, marriages:0, freeUsed:false, cause:"",
     flags:{}, log:[], over:false, started:false, milestonesDone:{}, pending:null, lastTitle:"", erVisits:0, pname:"", finalEnding:""};
 }
@@ -400,23 +466,23 @@ function render(){
   if(S.married && (S.pathKey==="divorced" || S.pathKey==="bachelor")){ S.pathKey = S.kids>0 ? "family" : null; S.path = S.kids>0 ? "Family Man" : "Remarried"; }
   if(S.money>S.peak) S.peak=S.money;
   var tb=document.getElementById("turnBanner");
-  if(tb){ if(PLAYERS){ tb.style.display="block"; tb.textContent="🎮 "+S.pname+"'s turn · "+PLAYERS[0].pname+" 😄"+PLAYERS[0].hap+" vs "+PLAYERS[1].pname+" 😄"+PLAYERS[1].hap; } else { tb.style.display="none"; } }
+  if(tb){ if(PLAYERS){ tb.style.display="block"; tb.textContent="🎮 "+S.pname+"'s turn · Age "+S.age+" · "+PLAYERS[0].pname+" 😄"+PLAYERS[0].hap+" vs "+PLAYERS[1].pname+" 😄"+PLAYERS[1].hap; } else { tb.style.display="none"; } }
   document.getElementById("sHap").textContent=S.hap;
   var hEl=document.getElementById("sHealth"); if(hEl){ hEl.textContent=S.health; document.getElementById("mHealth").style.width=S.health+"%"; }
-  var dEl=document.getElementById("sDebt"); if(dEl){ var td=totalDebt(); dEl.textContent=money(td); document.getElementById("debtWord").textContent= td===0?"Debt-free. Enjoy it while it lasts.": td<10000?"Manageable. Barely.": td<60000?"The minimum payments have a minimum payment.": td<150000?"You work for the bank now.":"A mortgage-sized anchor around your neck."; document.getElementById("sHome").textContent=S.home; document.getElementById("homeWord").textContent= S.home==="Homeowner" ? "Mortgage: "+money(S.dMort)+" still owed" : "Rent "+money(S.rentQ)+"/quarter, forever, for walls you don't own"; }
+  var dEl=document.getElementById("sDebt"); if(dEl){ var td=totalDebt(); dEl.textContent=money(td); document.getElementById("debtWord").textContent= td===0?"Debt-free. Enjoy it while it lasts.": td<10000?"Manageable. Barely.": td<60000?"The minimum payments have a minimum payment.": td<150000?"You work for the bank now.":"A mortgage-sized anchor around your neck."; document.getElementById("sHome").textContent=S.home; document.getElementById("homeWord").textContent= S.home==="Homeowner" ? "Mortgage: "+money(S.dMort)+" still owed" : "Rent "+money(S.rentQ*4)+"/year, forever, for walls you don't own"; }
   var dc=document.getElementById("cDCollege"); if(dc){ dc.textContent=money(S.dCollege); document.getElementById("cDCredit").textContent=money(S.dCredit); document.getElementById("cDMort").textContent=money(S.dMort); document.getElementById("cDCar").textContent=money(S.dCar); document.getElementById("cPeak").textContent=money(S.peak); document.getElementById("cBoys").textContent=S.boysTrips; }
   renderBoard();
   document.getElementById("mHap").style.width=S.hap+"%";
   document.getElementById("hapWord").textContent=hapWord(S.hap);
-  document.getElementById("sAge").innerHTML=S.age+"<small> · "+QNAMES[S.q-1]+"</small>";
-  document.getElementById("qWord").textContent=QSEASON[S.q-1]+(S.deployed?" · DEPLOYED":"");
+  document.getElementById("sAge").textContent=S.age;
+  document.getElementById("qWord").textContent="Lap "+(S.laps+1)+" of life"+(S.deployed?" · DEPLOYED":"");
   document.getElementById("sMoney").textContent=money(S.money);
   document.getElementById("moneyWord").textContent=moneyWord(S.money);
   document.getElementById("sStress").textContent=S.stress;
   document.getElementById("mStress").style.width=S.stress+"%";
   document.getElementById("sCredit").textContent=S.credit;
   document.getElementById("mCredit").style.width=((S.credit-300)/550*100)+"%";
-  document.getElementById("mLife").style.width=clamp(((S.age-18)+(S.q-1)/4)/Math.max(1,(S.deathAge-18))*100,0,100)+"%";
+  document.getElementById("mLife").style.width=clamp((S.age-18)/Math.max(1,(S.deathAge-18))*100,0,100)+"%";
   document.getElementById("cStatus").textContent=S.status;
   document.getElementById("cJob").textContent=S.job;
   document.getElementById("cSalary").textContent=S.salary>0?money(S.salary)+"/yr":"$0/yr";
@@ -430,8 +496,8 @@ function render(){
   if(S.military)chips.push('<span class="chip">🪖 '+(S.deployed?"Deployed":"Veteran / Serving")+'</span>');
   if(S.married)chips.push('<span class="chip">💍 Married</span>');
   if(S.sideGf>0)chips.push('<span class="chip bad">🕵️ Living dangerously</span>');
-  if(S.alimonyQ>0)chips.push('<span class="chip bad">💸 Alimony: '+money(S.alimonyQ)+'/qtr</span>');
-  if(S.childSupportQ>0)chips.push('<span class="chip bad">👶 Support: '+money(S.childSupportQ)+'/qtr</span>');
+  if(S.alimonyQ>0)chips.push('<span class="chip bad">💸 Alimony: '+money(S.alimonyQ*4)+'/yr</span>');
+  if(S.childSupportQ>0)chips.push('<span class="chip bad">👶 Support: '+money(S.childSupportQ*4)+'/yr</span>');
   if(S.stepdad)chips.push('<span class="chip">🧢 Stepdad</span>');
   if(S.sugar)chips.push('<span class="chip">🍬 Sugar Daddy</span>');
   if(S.overseas)chips.push('<span class="chip">✈️ Married overseas</span>');
@@ -447,7 +513,7 @@ function render(){
   if(S.log.length===0){ul.innerHTML='<li class="emptylog">Nothing yet. A blank page, full of potential and future regrets.</li>';}
   else{ ul.innerHTML=S.log.slice().reverse().map(function(e){return '<li><b class="age">'+e.age+'</b>'+e.title+'<span class="why">'+e.why+'</span></li>';}).join(""); }
 }
-function qLabel(){ return "AGE "+S.age+" · "+QNAMES[S.q-1]; }
+function qLabel(){ return "AGE "+S.age; }
 function logIt(title,why){ S.log.push({age:qLabel(),title:title,why:why}); }
 function queue(evObj){ S.pending=evObj; }
 function breakUp(whyText){
@@ -456,76 +522,78 @@ function breakUp(whyText){
   if(S.kids>0 && S.divorces>0){ S.childSupportQ=Math.min(2700, Math.max(S.childSupportQ, 900*S.kids)); }
 }
 /* ---------- ECONOMY: one quarter of existing ---------- */
-function quarterTick(){
+function yearTick(){
+  /* one full year settles when he gets back to Start: pay, living costs, family, debt */
   var notes=[];
-  if(S.salary>0){ var inc=Math.round(S.salary/4*0.76); S.money+=inc; notes.push("Paycheck after tax +"+money(inc)); }
-  else if(S.started&&S.age<62){ var ui=rnd(1400,2200); S.money+=ui; notes.push("Unemployment + odd jobs +"+money(ui)+" (the fridge still judges you)"); }
-  if(S.deployed){ S.money+=1100; notes.push("Deployment pay +$1,100"); }
-  if(S.age>=62){ var pen=rnd(1800,2300); S.money+=pen; notes.push("Pension / Social Security +"+money(pen)); }
-  var base=(S.military&&!partnered())?4600:6900;
-  if(S.deployed) base=2300;
-  if(partnered()) base+=900;
-  if(S.age>=60&&S.job.indexOf("Retired")>=0) base=5600;
-  base+=Math.round(Math.max(0,S.salary-30000)/4*0.22); /* lifestyle creep: raises get eaten */
-  var living=base + Math.min(S.kids,4)*800;
-  S.money-=living; notes.push("Rent, bills, food & gas −"+money(living));
+  if(S.salary>0){ var inc=Math.round(S.salary*0.76); S.money+=inc; notes.push("💵 Paycheck for the year, after tax +" + money(inc)); }
+  else if(S.started&&S.age<62){ var ui=rnd(5600,8800); S.money+=ui; notes.push("🧰 Unemployment and odd jobs +" + money(ui) + " (the fridge still judges you)"); }
+  if(S.deployed){ S.money+=4400; notes.push("🪖 Deployment pay +$4,400"); }
+  if(S.age>=62){ var pen=rnd(7200,9200); S.money+=pen; notes.push("👴 Pension and Social Security +" + money(pen)); }
+  var base=(S.military&&!partnered())?16000:24000;
+  if(S.deployed) base=8000;
+  if(partnered()) base+=3000;
+  if(S.age>=60&&S.job.indexOf("Retired")>=0) base=20000;
+  base+=Math.round(Math.max(0,S.salary-30000)*0.22); /* lifestyle creep: raises get eaten */
+  var living=base + Math.min(S.kids,4)*2800;
+  S.money-=living; notes.push("🏠 Rent or mortgage, bills, food and gas −" + money(living));
   if(partnered()){
-    var her=S.deployed?rnd(1800,3400):rnd(700,1800);
-    if(S.herWorks){ var hin=rnd(2400,3400); S.money+=hin; notes.push("Her paycheck +"+money(hin)); her+=rnd(300,800); }
-    S.money-=her; notes.push("Her spending −"+money(her)+" (don't ask what on)");
+    var her=S.deployed?rnd(6000,12000):rnd(2400,6000);
+    if(S.herWorks){ var hin=rnd(9600,13600); S.money+=hin; notes.push("💼 Her paycheck +" + money(hin)); her+=rnd(1200,3200); }
+    S.money-=her; notes.push("🛍️ Her spending −" + money(her) + " (don't ask what on)");
   }
-  if(S.sugar){ var sug=rnd(2000,3600); S.money-=sug; notes.push("The arrangement −"+money(sug)); }
-  if(S.alimonyQ>0){ S.money-=S.alimonyQ; notes.push("Alimony −"+money(S.alimonyQ)); }
-  if(S.childSupportQ>0){ S.money-=S.childSupportQ; notes.push("Child support −"+money(S.childSupportQ)); }
-  if(Math.random()<0.45){ var lt=rnd(120,850); var reasons=["Phone screen cracked","Washer died","Speeding ticket","Dentist 'found a spot'","Forgotten subscription renewed","Truck needed brakes","Water heater gave up"]; S.money-=lt; notes.push(reasons[rnd(0,reasons.length-1)]+" −"+money(lt)); }
-  if(S.money<-25000){ S.money=-1500; S.credit=380; S.hap=clamp(S.hap-6,0,100); S.stress=clamp(S.stress+8,0,100); S.flags.bankrupt=(S.flags.bankrupt||0)+1; notes.push("💥 BANKRUPTCY — Chapter 7 speedrun: the debts are wiped, the credit is a crater, the fresh start smells like paperwork"); }
-  else if(S.money<0){ var interest=Math.min(600,Math.round(Math.abs(S.money)*0.04)); S.money-=interest; S.stress=clamp(S.stress+5,0,100); S.credit=clamp(S.credit-6,300,850); notes.push("Debt interest −"+money(interest)+" · credit & nerves suffer"); }
-  else { S.credit=clamp(S.credit+2,300,850); }
+  if(S.sugar){ var sug=rnd(8000,14400); S.money-=sug; notes.push("🍬 The arrangement −" + money(sug)); }
+  if(S.alimonyQ>0){ S.money-=S.alimonyQ*4; notes.push("💸 Alimony for the year −" + money(S.alimonyQ*4)); }
+  if(S.childSupportQ>0){ S.money-=S.childSupportQ*4; notes.push("👶 Child support for the year −" + money(S.childSupportQ*4)); }
+  if(Math.random()<0.65){ var lt=rnd(300,2400); var reasons=["Phone screen cracked","Washer died","Speeding ticket","Dentist 'found a spot'","Forgotten subscription renewed","Truck needed brakes","Water heater gave up"]; S.money-=lt; notes.push("🧾 " + reasons[rnd(0,reasons.length-1)] + " −" + money(lt)); }
+  debtTick(notes);
+  if(S.home==="Homeowner"){ var hoa=rnd(1200,2080); S.money-=hoa; notes.push("🏡 Property tax, insurance and a roof that leaks on schedule −" + money(hoa)); }
+  if(S.money<-25000){ S.money=-1500; S.credit=380; S.hap=clamp(S.hap-6,0,100); S.stress=clamp(S.stress+8,0,100); S.flags.bankrupt=(S.flags.bankrupt||0)+1; notes.push("💥 BANKRUPTCY. Chapter 7 speedrun: the debts are wiped, the credit is a crater, the fresh start smells like paperwork"); }
+  else if(S.money<0){ var interest=Math.min(2400,Math.round(Math.abs(S.money)*0.16)); S.money-=interest; S.stress=clamp(S.stress+8,0,100); S.credit=clamp(S.credit-12,300,850); notes.push("🏦 Debt interest −" + money(interest) + ". Credit and nerves suffer"); }
+  else { S.credit=clamp(S.credit+4,300,850); }
   if(S.deployed&&partnered()) S.lonely+=1;
-  if(S.stress>=100){ S.stress=82; S.hap=clamp(S.hap-9,0,100); S.money-=1800; S.erVisits++; notes.push("⚠️ STRESS HIT 100 — panic attack in a parking lot, ER bill −$1,800"); }
-  else if(S.stress>=85){ S.hap=clamp(S.hap-3,0,100); notes.push("Stress is eating your happiness"); }
-  else if(S.stress<=35){ S.hap=clamp(S.hap+1,0,100); }
-  return notes.join(" · ");
+  if(S.stress>=100){ S.stress=82; S.hap=clamp(S.hap-9,0,100); S.money-=1800; S.erVisits++; notes.push("⚠️ STRESS HIT 100. Panic attack in a parking lot, ER bill −$1,800"); }
+  else if(S.stress>=85){ S.hap=clamp(S.hap-4,0,100); notes.push("🤯 Stress is eating your happiness"); }
+  else if(S.stress<=35){ S.hap=clamp(S.hap+2,0,100); }
+  if(S.stress>=70) S.health=clamp(S.health-4,0,100);
+  else if(S.stress>=50) S.health=clamp(S.health-2,0,100);
+  else if(S.stress<30 && S.age<50) S.health=clamp(S.health+2,0,100);
+  if(S.age>=55 && Math.random()<0.5) S.health=clamp(S.health-2,0,100);
+  if(S.health<=25 && Math.random()<0.3){ var hb=rnd(900,2400); S.money-=hb; notes.push("⚕️ Health scare. Tests, scans, and a bill with a comma −" + money(hb)); }
+  return notes.join("<br>");
 }
 
 function debtTick(notes){
-  /* per-quarter debt service: payments shrink balances, interest grows the nasty ones */
-  if(S.dCollege>0){ var p=Math.min(S.dCollege, 340); S.dCollege-=p; S.money-=p; S.dCollege+=Math.round(S.dCollege*0.011); notes.push("College loan payment −"+money(p)+" (balance "+money(S.dCollege)+")"); }
-  if(S.dMort>0){ var mp=Math.min(S.dMort, 1450); S.dMort-=mp; S.money-=mp; S.dMort+=Math.round(S.dMort*0.009); notes.push("Mortgage payment −"+money(mp)+" (still owe "+money(S.dMort)+")"); }
-  if(S.dCar>0){ var cp=Math.min(S.dCar, 480); S.dCar-=cp; S.money-=cp; S.dCar+=Math.round(S.dCar*0.014); notes.push("Car payment −"+money(cp)); }
-  if(S.dCredit>0){ var minp=Math.max(60,Math.round(S.dCredit*0.03)); var paid=Math.min(S.dCredit, minp); S.dCredit-=paid; S.money-=paid; var intr=Math.round(S.dCredit*0.055); S.dCredit+=intr; S.credit=clamp(S.credit-3,300,850); notes.push("Credit card minimum −"+money(paid)+", interest +"+money(intr)+" (balance "+money(S.dCredit)+")"); }
-  if(S.money<0 && Math.random()<0.6){ var swipe=rnd(180,700); S.dCredit+=swipe; S.money+=swipe; notes.push("Bills went on the credit card +"+money(swipe)+" of new card debt"); }
-}
-function turnTick(n){
-  var all=[];
-  for(var i=0;i<n;i++){
-    var before={col:S.dCollege,cred:S.dCredit,mort:S.dMort,car:S.dCar};
-    var t=quarterTick();
-    var dn=[]; debtTick(dn);
-    /* quarterTick already charged generic living costs incl. rent when renting; when homeowner, swap rent for taxes/insurance */
-    if(S.home==="Homeowner"){ var hoa=rnd(300,520); S.money-=hoa; dn.push("Property tax, insurance & a roof that leaks on schedule −"+money(hoa)); }
-    all.push("Q"+(i+1)+": "+t+(dn.length?" · "+dn.join(" · "):""));
-    if(S.stress>=70) S.health=clamp(S.health-2,0,100);
-    else if(S.stress>=50) S.health=clamp(S.health-1,0,100);
-    else if(S.stress<30 && S.age<50) S.health=clamp(S.health+1,0,100);
-    if(S.age>=55 && Math.random()<0.45) S.health=clamp(S.health-1,0,100);
-    if(S.health<=25 && Math.random()<0.3){ S.money-=rnd(900,2400); all.push("⚕️ Health scare — tests, scans, and a bill with a comma"); }
-  }
-  return all.join("<br>");
+  /* one year of debt service: payments shrink balances, interest grows the nasty ones */
+  if(S.dCollege>0){ var p=Math.min(S.dCollege, 1360); S.dCollege-=p; S.money-=p; S.dCollege+=Math.round(S.dCollege*0.045); notes.push("🎓 College loan payments −" + money(p) + " (balance " + money(S.dCollege) + ")"); }
+  if(S.dMort>0){ var mp=Math.min(S.dMort, 5800); S.dMort-=mp; S.money-=mp; S.dMort+=Math.round(S.dMort*0.037); notes.push("🏠 Mortgage payments −" + money(mp) + " (still owe " + money(S.dMort) + ")"); }
+  if(S.dCar>0){ var cp=Math.min(S.dCar, 1920); S.dCar-=cp; S.money-=cp; S.dCar+=Math.round(S.dCar*0.057); notes.push("🚗 Car payments −" + money(cp)); }
+  if(S.dCredit>0){ var minp=Math.max(240,Math.round(S.dCredit*0.12)); var paid=Math.min(S.dCredit, minp); S.dCredit-=paid; S.money-=paid; var intr=Math.round(S.dCredit*0.22); S.dCredit+=intr; S.credit=clamp(S.credit-6,300,850); notes.push("💳 Credit card minimums −" + money(paid) + ", interest +" + money(intr) + " (balance " + money(S.dCredit) + ")"); }
+  if(S.money<0 && Math.random()<0.6){ var swipe=rnd(700,2800); S.dCredit+=swipe; S.money+=swipe; notes.push("💳 Bills went on the credit card +" + money(swipe) + " of new card debt"); }
 }
 
 /* ---------- BOARD ---------- */
 var BOARD=[
- {t:"start",ic:"🏁",n:"START / Birthday"},{t:"pay",ic:"💵",n:"Payday"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"debt",ic:"🏠",n:"Rent Due"},{t:"chance",ic:"❓",n:"Chance"},{t:"trap",ic:"🧾",n:"Bills Pile Up"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"joy",ic:"🎣",n:"Boys' Weekend"},
- {t:"debt",ic:"💳",n:"Card Minimum Due"},{t:"choice",ic:"💼",n:"Work"},{t:"pay",ic:"💵",n:"Payday"},{t:"chance",ic:"❓",n:"Chance"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"debt",ic:"🎓",n:"Loan Payment"},{t:"choice",ic:"👨‍👧",n:"Family"},{t:"joy",ic:"🦌",n:"Hunting Trip"},
- {t:"chance",ic:"❓",n:"Chance"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"home",ic:"🔑",n:"House Square"},{t:"trap",ic:"🚗",n:"Car Trouble"},{t:"pay",ic:"💵",n:"Payday"},{t:"choice",ic:"💼",n:"Work"},{t:"chance",ic:"❓",n:"Chance"},{t:"choice",ic:"👶",n:"Kids & Family"},
- {t:"debt",ic:"🏦",n:"Debt Collector"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"joy",ic:"🏍️",n:"Off-Roading"},{t:"choice",ic:"⏰",n:"Overtime"},{t:"chance",ic:"❓",n:"Chance"},{t:"choice",ic:"❤️",n:"Love Life"},{t:"debt",ic:"🏠",n:"Rent / Mortgage"},{t:"pay",ic:"💵",n:"Payday"},
- {t:"trap",ic:"🏥",n:"Medical Bill"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"chance",ic:"❓",n:"Chance"},{t:"joy",ic:"🍖",n:"BBQ Summit"},{t:"choice",ic:"👨‍👧",n:"Family"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"debt",ic:"💳",n:"Credit Trap"},{t:"chance",ic:"❓",n:"Chance"}
+ {t:"start",ic:"🏁",n:"START"},{t:"pay",ic:"💵",n:"Payday"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"debt",ic:"🏠",n:"Rent Due"},{t:"chance",ic:"❓",n:"Chance"},{t:"joy",ic:"🎣",n:"Boys Weekend"},
+ {t:"choice",ic:"💼",n:"Work"},{t:"debt",ic:"💳",n:"Card Due"},{t:"choice",ic:"❤️",n:"Love Life"},{t:"chance",ic:"❓",n:"Chance"},{t:"home",ic:"🔑",n:"House"},
+ {t:"trap",ic:"🚗",n:"Car Trouble"},{t:"pay",ic:"💵",n:"Payday"},{t:"choice",ic:"👨‍👧",n:"Family"},{t:"trap",ic:"🏥",n:"Medical Bill"},{t:"joy",ic:"🍖",n:"BBQ"},
+ {t:"debt",ic:"🏦",n:"Debt Collector"},{t:"choice",ic:"🎴",n:"Life Choice"},{t:"chance",ic:"❓",n:"Chance"},{t:"choice",ic:"👶",n:"Kids"}
 ];
+/* Monopoly walk: Start at bottom right, left along the bottom, up the left side,
+   right across the top, down the right side, back to Start. [row, col] per square. */
+var BOARD_POS=[[6,6],[6,5],[6,4],[6,3],[6,2],[6,1],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[2,6],[3,6],[4,6],[5,6]];
 function renderBoard(){
   var g=document.getElementById("boardGrid"); if(!g) return;
   var other=PLAYERS?PLAYERS[1-CUR]:null;
-  g.innerHTML=BOARD.map(function(tile,i){ var here=(i===S.boardPos && S.started && !S.over); var there=(other && i===other.boardPos && other.started && !other.over); return '<div class="tile t-'+tile.t+(here?" here":"")+'"><span class="tnum">'+(i+1)+'</span><span class="tic">'+tile.ic+'</span><span class="tname">'+tile.n+'</span>'+(here?'<span class="token" title="'+esc(S.pname||"You")+'">🧍</span>':"")+(there?'<span class="token other" title="'+esc(other.pname)+'">👤</span>':"")+'</div>'; }).join("");
+  g.innerHTML=BOARD.map(function(tile,i){
+    var here=(i===S.boardPos && S.started && !S.over);
+    var there=(other && i===other.boardPos && other.started && !other.over);
+    var corner=(i===0||i===5||i===10||i===15)?" corner":"";
+    return '<div class="tile t-'+tile.t+corner+(here?" here":"")+'" style="grid-row:'+BOARD_POS[i][0]+';grid-column:'+BOARD_POS[i][1]+'">'
+      +'<span class="band"></span><span class="tic">'+tile.ic+'</span><span class="tname">'+tile.n+'</span>'
+      +(here?'<span class="token" title="'+esc(S.pname||"You")+'">🧍</span>':"")
+      +(there?'<span class="token other" title="'+esc(other.pname)+'">👤</span>':"")
+      +'</div>';
+  }).join("");
 }
 var FATE_GOOD=[
  {label:"🍀 LUCKY BREAK", text:"It goes better than it had any right to. People are impressed. You play it cool like this was the plan all along.", fx:{hap:5, money:600, stress:-4}},
@@ -1168,12 +1236,12 @@ function freeAction(raw){
 var stageEl=document.getElementById("stage"), actEl=document.getElementById("actionArea");
 function fxChips(fx){ return fxText(fx).map(function(x){return '<em class="'+x.c+'">'+x.t+'</em>';}).join(""); }
 function deltaChips(fx){ return fxText(fx).map(function(x){return '<span class="'+x.c+'">'+x.t+'</span>';}).join(""); }
-function ledgerHtml(tick){ return tick?'<div class="ledger"><b>📒 THE QUARTERLY LEDGER</b><br>'+tick+'</div>':""; }
+function ledgerHtml(tick){ return tick?'<div class="ledger"><b>🎂 YOUR YEAR IN MONEY</b><br>'+tick+'</div>':""; }
 
 function showIntro(){
   setBoardMode(false);
-  narrate("🎲 <b>Roll for initiative, mortal.</b> I am the Narrator — I have run this campaign ten thousand times and it has never once gone well. Now with 100% more satire and a love life that will personally bankrupt you. Your life begins at 18. Pick a class… and try to die interestingly, preferably not on Valentine's Day (surge pricing).");
-  stageEl.innerHTML='<span class="cardtag mile">v4 · 2-Player Pass-and-Play + 14 Endings</span><h2>🎲 Your life starts at 18 — pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll, move, and let the squares decide: payday, debt, love, and public humiliation in roughly equal measure. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything — satirically.</p>'+galleryHtml();
+  narrate("🎲 <b>Roll for initiative, mortal.</b> I am the Narrator. I have run this campaign ten thousand times and it has never once gone well. Your life begins at 18, on the Start square. Every lap around this board is another year. Pick a class, and try to die interestingly, preferably not on Valentine's Day (surge pricing).");
+  stageEl.innerHTML='<span class="cardtag mile">v5 · Board Edition · 14 Endings</span><h2>🎲 Your life starts at 18. Pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll two dice and walk the board, Monopoly style. Every lap back to Start is another year: you age, the paycheck lands, and the bills settle up. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything, satirically.</p>'+galleryHtml();
   actEl.innerHTML='<button class="bigbtn" id="startBtn">▶ 1 Player — Start Living (Age 18)</button>'
     +'<div class="pnames"><input id="p1Name" maxlength="16" placeholder="Player 1 name (optional)"><input id="p2Name" maxlength="16" placeholder="Player 2 name (optional)"></div>'
     +'<button class="bigbtn" id="start2Btn">👥 2 Players — Pass-and-Play Duel</button>'
@@ -1185,7 +1253,7 @@ function setBoardMode(canRoll){
   document.getElementById("rollBtn").disabled=!canRoll;
   var fa=document.querySelectorAll("#freeActs button");
   for(var i=0;i<fa.length;i++){ fa[i].disabled=!canRoll||S.freeUsed; }
-  document.getElementById("boardHint").textContent= canRoll ? (S.freeUsed?"Free move used. Roll when ready.":"Take one free move (optional), then roll the dice to move "+qLabel()+" forward.") : "Resolve the card on the table first — then the board unlocks.";
+  document.getElementById("boardHint").textContent= canRoll ? (S.freeUsed?"Free move used. Roll the dice.":"Optional free move below, then roll. Back to Start means another year.") : "Pick a choice on the card first. Then the board unlocks.";
   var ni=document.getElementById("narrInput"), nb=document.getElementById("narrBtn");
   if(ni&&nb){ var canAct=canRoll&&!S.freeUsed&&!S.over&&S.started; ni.disabled=!canAct; nb.disabled=!canAct; }
 }
@@ -1205,7 +1273,7 @@ document.getElementById("narrForm").onsubmit=function(e){
   else if(tone<=-4) narrate("🎲 "+npick(["You said it, you did it, it's canon now. No take-backs in this campaign.","The narrator writes it down in ink. INK.","Somewhere, a future consequence just stretched and woke up."]));
   else narrate("🎲 "+npick(["So be it. The campaign absorbs your decision like it absorbs everything: with fees.","Done. The narrator updates the great book and judges silently, which is worse.","Your move is law now. The quarter turns toward the dice."]));
   stageEl.innerHTML='<span class="cardtag chain">Your Move · '+qLabel()+'</span><h2>You do: '+esc(val)+'</h2><div class="resultbox">'+res.text+'<div class="delta">'+deltaChips(res.fx)+'</div></div>';
-  actEl.innerHTML='<p class="flavor">Free move spent. Roll the dice on the board to start the next quarter — the narrator will be watching. Closely. With snacks.</p>';
+  actEl.innerHTML='<p class="flavor">Free move spent. Roll the dice. The narrator will be watching. Closely. With snacks.</p>';
   var ss=document.getElementById("stageScroll"); if(ss) ss.scrollTop=0;
 };
 function pickEvent(){
@@ -1250,7 +1318,7 @@ function crossedMilestone(){
 }
 function isDead(){
   if(S.health<=0){ S.cause = S.stress>=70 ? "His heart filed for early retirement in a parking lot. Stress finally collected what it was owed." : "His body simply ran out of warranty. No recall was issued."; return true; }
-  if(S.age>S.deathAge || (S.age===S.deathAge && S.q===4)){ 
+  if(S.age>S.deathAge){ 
     if(S.health<30) S.cause="Years of stress, debt and deferred doctor visits finally sent one last invoice — payable in full, immediately.";
     else if(S.hap>=70) S.cause="He died the way he lived at his best: mid-story, mid-laugh, owing a little money and owed a lot of love.";
     else if(totalDebt()>80000) S.cause="He outran the debt collectors for decades. In the end, only one appointment couldn't be rescheduled.";
@@ -1278,10 +1346,10 @@ function eventForTile(tile){
 }
 function instantTile(tile, tick){
   var title, text, fx={};
-  if(tile.t==="pay"){ var bonus=S.salary>0?rnd(500,1400):rnd(150,450); fx={money:bonus, hap:2, stress:-2}; title="💵 PAYDAY SQUARE"; text="A bonus, a side gig, or found money in a coat you forgot you owned: +"+money(bonus)+". The ledger already took its cut above — this is the part that feels like winning."; }
-  else if(tile.t==="start"){ fx={hap:4, stress:-3}; title="🏁 BACK AT START — ANOTHER LAP OF LIFE"; text="You pass Start older, hopefully wiser, definitely more in debt or out of it. The board doesn't care. The board just keeps going. So do you — for now."; }
-  else if(tile.n.indexOf("Rent")>=0 || tile.n.indexOf("Mortgage")>=0){ if(S.home==="Homeowner"){ fx={money:-950, stress:5}; title="🏠 MORTGAGE SQUARE"; text="Homeowner life: the water heater chose violence, the HOA sent a letter about your lawn, and the mortgage payment left before you woke up. Equity, they call it."; } else { S.rentQ+=rnd(0,120); fx={money:-850, stress:6}; title="🏠 RENT DUE SQUARE"; text="Landlord Chad thanks you for your continued business. Rent is now "+money(S.rentQ)+" a quarter. The walls are still his. The stress is all yours."; } }
-  else if(tile.n.indexOf("Card Minimum")>=0 || tile.n.indexOf("Credit Trap")>=0){ var add=rnd(500,1400); S.dCredit+=add; fx={hap:-3, stress:7, credit:-6}; title="💳 CREDIT TRAP SQUARE"; text="A 'quick' purchase, a sale you couldn't afford to miss, and "+money(add)+" lands on the card at soul-crushing APR. The minimum payment will handle it. Slowly. Forever."; }
+  if(tile.t==="pay"){ var bonus=S.salary>0?rnd(500,1400):rnd(150,450); fx={money:bonus, hap:2, stress:-2}; title="💵 PAYDAY SQUARE"; text="A bonus, a side gig, or found money in a coat you forgot you owned: +"+money(bonus)+". This is the part that feels like winning."; }
+  else if(tile.t==="start"){ fx={hap:4, stress:-3}; title="🎂 BACK AT START. ANOTHER YEAR DONE"; text="You made it all the way around, so you are "+S.age+" now. Older, hopefully wiser, definitely more in debt or out of it. The year settled up above. The board does not care. The board just keeps going. So do you, for now."; }
+  else if(tile.n.indexOf("Rent")>=0 || tile.n.indexOf("Mortgage")>=0){ if(S.home==="Homeowner"){ fx={money:-950, stress:5}; title="🏠 MORTGAGE SQUARE"; text="Homeowner life: the water heater chose violence, the HOA sent a letter about your lawn, and the mortgage payment left before you woke up. Equity, they call it."; } else { S.rentQ+=rnd(0,30); fx={money:-850, stress:6}; title="🏠 RENT DUE SQUARE"; text="Landlord Chad thanks you for your continued business. Rent is now "+money(S.rentQ*4)+" a year. The walls are still his. The stress is all yours."; } }
+  else if(tile.n.indexOf("Card Due")>=0 || tile.n.indexOf("Credit Trap")>=0){ var add=rnd(500,1400); S.dCredit+=add; fx={hap:-3, stress:7, credit:-6}; title="💳 CARD DUE SQUARE"; text="A 'quick' purchase, a sale you couldn't afford to miss, and "+money(add)+" lands on the card at soul-crushing APR. The minimum payment will handle it. Slowly. Forever."; }
   else if(tile.n.indexOf("Loan Payment")>=0){ if(S.dCollege>0){ fx={money:-650, stress:5}; title="🎓 COLLEGE LOAN SQUARE"; text="Another chunk of the degree pays for itself — out of your account. The diploma on the wall offers no comment and no refund."; } else { fx={hap:3, stress:-2}; title="🎓 LOAN SQUARE — NOTHING OWED"; text="No college debt hanging over this square. You walk past the loan office whistling. Smugness: fully earned."; } }
   else if(tile.n.indexOf("Debt Collector")>=0){ if(totalDebt()>0){ fx={money:-500, stress:9, credit:-4}; title="🏦 DEBT COLLECTOR SQUARE"; text="They call at work now. They call at dinner. An extra payment buys a month of silence — the most expensive quiet you've ever purchased."; } else { fx={hap:4}; title="🏦 DEBT COLLECTOR SQUARE — WRONG NUMBER"; text="They're looking for a different man with your exact name. You almost feel sorry for him. Almost."; } }
   else if(tile.n.indexOf("Medical")>=0){ var bill=rnd(700,2600); fx={money:-bill, stress:8}; S.health=clamp(S.health-4,0,100); title="🏥 MEDICAL BILL SQUARE"; text="A scan, a specialist, and a bill for "+money(bill)+" that took longer to arrive than the results. Health −4. The American healthcare system sends its regards."; }
@@ -1291,32 +1359,54 @@ function instantTile(tile, tick){
   stageEl.innerHTML='<span class="cardtag chaos">Board Square · '+qLabel()+'</span><h2>'+title+'</h2><div class="resultbox">'+text+'<div class="delta">'+deltaChips(fx)+'</div></div>'+ledgerHtml(tick);
   continueBtn();
 }
+var DICE_FACES=["⚀","⚁","⚂","⚃","⚄","⚅"];
+function resetDice(){
+  var d1=document.getElementById("die1"), d2=document.getElementById("die2"), df=document.getElementById("dieFace");
+  if(d1) d1.textContent="?"; if(d2) d2.textContent="?"; if(df) df.textContent="";
+}
 function rollDice(){
   if(S.over) return;
   setBoardMode(false);
-  var die=1+Math.floor(Math.random()*6);
-  var face=document.getElementById("dieFace");
+  var a=1+Math.floor(Math.random()*6), b=1+Math.floor(Math.random()*6);
+  LAST_ROLL=a+b; LAP_PENDING=false;
+  var d1=document.getElementById("die1"), d2=document.getElementById("die2"), df=document.getElementById("dieFace");
   var spins=0;
-  face.textContent="🎲";
-  var iv=setInterval(function(){ face.textContent=1+Math.floor(Math.random()*6); spins++; if(spins>6){ clearInterval(iv); face.textContent=die; stepToken(die); } },70);
+  var iv=setInterval(function(){
+    if(d1) d1.textContent=DICE_FACES[Math.floor(Math.random()*6)];
+    if(d2) d2.textContent=DICE_FACES[Math.floor(Math.random()*6)];
+    spins++;
+    if(spins>6){
+      clearInterval(iv);
+      if(d1) d1.textContent=DICE_FACES[a-1];
+      if(d2) d2.textContent=DICE_FACES[b-1];
+      if(df) df.textContent="Rolled "+LAST_ROLL;
+      stepToken(LAST_ROLL);
+    }
+  },70);
 }
 function stepToken(stepsLeft){
   if(stepsLeft<=0){ finishRoll(); return; }
-  S.boardPos=(S.boardPos+1)%BOARD.length;
+  var next=(S.boardPos+1)%BOARD.length;
+  if(next===0) LAP_PENDING=true; /* back at Start: another year done */
+  S.boardPos=next;
   renderBoard();
-  setTimeout(function(){ stepToken(stepsLeft-1); },190);
+  setTimeout(function(){ stepToken(stepsLeft-1); },170);
 }
 function finishRoll(){
-  var dieSteps=parseInt(document.getElementById("dieFace").textContent)||1;
-  var startAge=S.age;
-  for(var i=0;i<dieSteps;i++){ S.q++; if(S.q>4){ S.q=1; S.age++; } if(S.deployed) S.depQ++; }
+  var tick="";
+  if(LAP_PENDING){
+    LAP_PENDING=false;
+    S.age++; S.laps++;
+    tick=yearTick();
+    logIt("🎂 Turned "+S.age, "Back at Start. Another year of life settled up.");
+  }
+  if(S.deployed) S.depQ++;
   S.freeUsed=false;
-  var tick=turnTick(dieSteps);
   render();
   if(isDead()){ return death(); }
   var mile=crossedMilestone();
   var tile=BOARD[S.boardPos];
-  logIt("🎲 Rolled "+dieSteps+" → "+tile.n, "Time passed: "+dieSteps+" quarter(s). Now "+qLabel()+".");
+  logIt("🎲 Rolled "+LAST_ROLL+" → "+tile.n, "Age "+S.age+", lap "+(S.laps+1)+" of life.");
   if(mile){ showChoice(mile, tick); return; }
   var card=eventForTile(tile);
   if(!card){ instantTile(tile, tick); return; }
@@ -1330,15 +1420,15 @@ function doFreeAction(kind){
   S.freeUsed=true;
   var fx={}, msg="";
   if(kind==="ot"){ fx={money:rnd(600,1100), stress:9, hap:-3}; msg="You grind overtime before the roll. The check grows. So does the eye twitch."; }
-  else if(kind==="boys"){ fx={money:-260, stress:-11, hap:10}; S.boysTrips++; S.health=clamp(S.health+2,0,100); msg="One call, one cooler, one afternoon with the boys. Cheaper than therapy and twice as effective."; }
-  else if(kind==="date"){ if(partnered()){ fx={money:-320, stress:-6, hap:9}; S.lonely=0; msg="🌹 Romance Move: real date night — no phones, actual eye contact, dessert ordered like you mean it. She notices. The relationship bank (the only bank that matters) grows. The boys call it 'simp behavior.' The boys are single."; } else { fx={money:-90, stress:-2, hap:6}; msg="🌹 Romance Move: you shoot your shot — a real compliment, a real plan, not just 'u up.' No girlfriend yet, but confidence XP acquired and one conversation that doesn't end in 'lol.' The dating apps tremble."; if(Math.random()<0.28){ S.gf=1; S.partner="Girlfriend (Romance Move worked)"; S.status="Taken"; S.herWorks=true; msg+=" And — plot twist — it WORKED. You have a girlfriend now. The narrator updates your file from 'feral' to 'domesticated (pending).'"; } } }
+  else if(kind==="boys"){ fx={money:-260, stress:-8, hap:6}; S.boysTrips++; S.health=clamp(S.health+2,0,100); msg="One call, one cooler, one afternoon with the boys. Cheaper than therapy and twice as effective."; }
+  else if(kind==="date"){ if(partnered()){ fx={money:-320, stress:-6, hap:7}; S.lonely=0; msg="🌹 Romance Move: real date night — no phones, actual eye contact, dessert ordered like you mean it. She notices. The relationship bank (the only bank that matters) grows. The boys call it 'simp behavior.' The boys are single."; } else { fx={money:-90, stress:-2, hap:4}; msg="🌹 Romance Move: you shoot your shot — a real compliment, a real plan, not just 'u up.' No girlfriend yet, but confidence XP acquired and one conversation that doesn't end in 'lol.' The dating apps tremble."; if(Math.random()<0.28){ S.gf=1; S.partner="Girlfriend (Romance Move worked)"; S.status="Taken"; S.herWorks=true; msg+=" And — plot twist — it WORKED. You have a girlfriend now. The narrator updates your file from 'feral' to 'domesticated (pending).'"; } } }
   else if(kind==="doctor"){ fx={money:-450, stress:-2}; S.health=clamp(S.health+10,0,100); S.deathAge+= (S.age<60?1:0); msg="The doctor finds everything early, lectures you about everything, and buys you real time. Health up, wallet down."; }
-  else if(kind==="gym"){ fx={money:-90, stress:-6, hap:3}; S.health=clamp(S.health+6,0,100); msg="You move heavy things in a room built for it. Stress down, health up, ego dangerously inflated."; }
+  else if(kind==="gym"){ fx={money:-90, stress:-6, hap:2}; S.health=clamp(S.health+6,0,100); msg="You move heavy things in a room built for it. Stress down, health up, ego dangerously inflated."; }
   else if(kind==="debt"){ var pay=Math.min(Math.max(0,S.money), 1200); if(totalDebt()<=0 || pay<=0){ msg="Nothing to pay — no debt, or no money to pay it with. The most American sentence ever written."; fx={hap:1}; } else { S.money-=pay; var left=pay; var order=["dCredit","dCollege","dCar","dMort"]; for(var oi=0; oi<order.length && left>0; oi++){ var k=order[oi]; var p=Math.min(S[k], left); S[k]-=p; left-=p; } S.credit=clamp(S.credit+6,300,850); fx={credit:6, hap:2, stress:-3}; msg="You throw "+money(pay)+" at your debts, ugliest interest rate first. The balances actually move. It feels illegal."; } }
   apply(fx); logIt("Free move", msg); render(); setBoardMode(true);
   narrate("🎲 "+npick(["A small move, quietly made. The campaign barely notices — which is sometimes the win.","The narrator approves of nothing, but files this under 'competent.' High praise. Burn it into memory.","Done. The dice await, impatient as ever."]));
   stageEl.innerHTML='<span class="cardtag joy">Free Move · '+qLabel()+'</span><h2>Your move before the roll</h2><div class="resultbox">'+msg+'<div class="delta">'+deltaChips(fx)+'</div></div>';
-  actEl.innerHTML='<p class="flavor">Now roll the dice on the board above to keep living.</p>';
+  actEl.innerHTML='<p class="flavor">Now roll the dice. Every lap past Start is another year.</p>';
 }
 function showChoice(card, tick){
   setBoardMode(false);
@@ -1364,7 +1454,7 @@ function pickChoice(card,c){
 }
 function boardStage(){
   setBoardMode(true);
-  stageEl.innerHTML='<span class="cardtag mile">The Board · '+qLabel()+'</span><h2>🧍 '+(PLAYERS?esc(S.pname)+", you are":"You are")+' on: '+BOARD[S.boardPos].ic+' '+BOARD[S.boardPos].n+'</h2><p class="desc">Age '+S.age+', '+QNAMES[S.q-1]+'. Health '+S.health+', happiness '+S.hap+', debt '+money(totalDebt())+'.</p><p class="flavor">Take a free move if you want one, then roll the dice on the board above. Every square is time, money, and consequences.</p>'+(PLAYERS?scoreboardHtml():"");
+  stageEl.innerHTML='<span class="cardtag mile">The Board · '+qLabel()+'</span><h2>🧍 '+(PLAYERS?esc(S.pname)+", you are":"You are")+' on: '+BOARD[S.boardPos].ic+' '+BOARD[S.boardPos].n+'</h2><p class="desc">Age '+S.age+'. Health '+S.health+', happiness '+S.hap+', debt '+money(totalDebt())+'.</p><p class="flavor">Take a free move if you want one, then roll the dice. Get back to Start and another year of your life is done.</p>'+(PLAYERS?scoreboardHtml():"");
   actEl.innerHTML="";
   var gc=document.getElementById("stageScroll"); if(gc){ gc.scrollTop=0; }
 }
@@ -1375,8 +1465,9 @@ function continueBtn(){
     document.getElementById("contBtn").onclick=function(){ passTurn(); };
     return;
   }
-  actEl.innerHTML='<button class="bigbtn" id="contBtn">🎲 Back to the Board — Roll Again</button>';
-  document.getElementById("contBtn").onclick=function(){ boardStage(); };
+  setBoardMode(true);
+  actEl.innerHTML='<button class="bigbtn" id="contBtn">🎲 Roll Again</button><p class="flavor">Or take your free move first, up by the board.</p>';
+  document.getElementById("contBtn").onclick=function(){ var bp=document.getElementById("boardPanel"); if(bp&&bp.scrollIntoView) bp.scrollIntoView({behavior:"smooth",block:"start"}); rollDice(); };
 }
 /* ---------- 2-PLAYER PASS-AND-PLAY (v4) — two separate lives, one board, one device ---------- */
 function cleanName(raw, fallback){
@@ -1399,14 +1490,14 @@ function winnerIndex(){
 function scoreboardHtml(){
   if(!PLAYERS) return "";
   var rows=PLAYERS.map(function(st,i){
-    var state=st.over?("☠️ Died at "+st.age+(st.finalEnding?" · "+esc(st.finalEnding):"")):(st.started?("Age "+st.age+" · "+QNAMES[st.q-1]+" · "+esc(st.status)):"Not started yet");
+    var state=st.over?("☠️ Died at "+st.age+(st.finalEnding?" · "+esc(st.finalEnding):"")):(st.started?("Age "+st.age+" · "+esc(st.status)):"Not started yet");
     return '<div class="sb-row'+(i===CUR&&!st.over?" active":"")+'"><span>'+(i===CUR&&!st.over?"🧍 ":"👤 ")+'<b>'+esc(st.pname)+'</b> — '+state+'</span><span>😄 '+st.hap+'/100 · 💰 '+money(st.money)+' · Net '+money(netWorth(st))+'</span></div>';
   }).join("");
   return '<div class="scoreboard"><b>🏆 THE DUEL — HAPPIER MAN WINS</b>'+rows+'</div>';
 }
 function startSolo(){
   PLAYERS=null; CUR=0; S=fresh();
-  document.getElementById("dieFace").textContent="?";
+  resetDice();
   beginTurn();
 }
 function startTwo(names){
@@ -1421,13 +1512,13 @@ function startTwo(names){
   PLAYERS[1].pname=cleanName(n2,"Player 2");
   if(PLAYERS[1].pname===PLAYERS[0].pname) PLAYERS[1].pname=PLAYERS[1].pname+" (2)";
   CUR=0; S=PLAYERS[0];
-  document.getElementById("dieFace").textContent="?";
+  resetDice();
   narrate("🎲 <b>Two souls enter the campaign.</b> "+esc(PLAYERS[0].pname)+" goes first. "+esc(PLAYERS[1].pname)+", watch and learn exactly nothing — your mistakes will be entirely your own. Happier corpse wins.");
   beginTurn();
 }
 function beginTurn(){
   render();
-  document.getElementById("dieFace").textContent="?";
+  resetDice();
   if(!S.started){
     S.started=true; S.milestonesDone[18]=true;
     if(PLAYERS) narrate("🎲 <b>"+esc(S.pname)+", your life begins at 18.</b> Pick a class. Choose badly — it makes a better story and the other guy is already judging you.");
@@ -1519,7 +1610,7 @@ function death(){
   var net=S.money-totalDebt();
   var highlights=S.log.slice(-6).map(function(e){return "• "+e.title+" ("+e.age+")";}).join("<br>");
   stageEl.innerHTML='<span class="cardtag chaos">☠️ Game Over — He Died at '+diedAge+'</span>'
-    +'<div class="tombstone"><p class="rip">R.I.P.</p><div class="tname2">'+(PLAYERS?esc(S.pname):"A Man")+'</div><div class="tdates">AGE 18 — DIED AGE '+diedAge+' · '+QNAMES[S.q-1]+'</div>'
+    +'<div class="tombstone"><p class="rip">R.I.P.</p><div class="tname2">'+(PLAYERS?esc(S.pname):"A Man")+'</div><div class="tdates">AGE 18 TO '+diedAge+'</div>'
     +'<div class="tepitaph">"'+title+'"<br>'+verdict+'</div>'
     +(isNew?'<div class="newending">🏆 NEW ENDING UNLOCKED — '+loadEndings().length+' of '+ENDINGS.length+' collected!</div>':'<div class="newending old">🏆 Ending already in your collection — '+loadEndings().length+' of '+ENDINGS.length+' collected.</div>')
     +'<div class="tepitaph" style="border-top:2px dashed rgba(0,0,0,.25);padding-top:10px">🗣️ <b>THE NARRATOR, OVER THE GRAVE:</b> '+narratorEpitaph()+'</div>'
@@ -1543,7 +1634,7 @@ function death(){
     document.getElementById("verdictBtn").onclick=function(){ finalVerdict(); };
   } else {
     actEl.innerHTML='<button class="bigbtn" id="againBtn">🔄 Live Again (Reincarnate)</button>';
-    document.getElementById("againBtn").onclick=function(){ PLAYERS=null; CUR=0; S=fresh(); document.getElementById("dieFace").textContent="?"; render(); showIntro(); };
+    document.getElementById("againBtn").onclick=function(){ PLAYERS=null; CUR=0; S=fresh(); resetDice(); render(); showIntro(); };
   }
   logIt("☠️ He died at "+diedAge, title+" — final happiness "+S.hap+"/100, net worth "+money(net)); render();
 }
