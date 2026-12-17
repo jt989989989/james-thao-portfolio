@@ -1,9 +1,7 @@
 // ContentView.swift
-// My main screen: the camera on top with the scan frame, the answer
-// banner, and the per-question cards below — no scrolling to see an
-// answer. Everything reads on this phone; the camera image is never
-// uploaded. Maths never leaves the phone either — only a general
-// knowledge question I cannot solve on-device goes to Wikipedia.
+// Main camera-first HUD. OCR and local solving stay on-device. Optional
+// cloud reasoning receives recognized question text and choices only —
+// never camera images — and is disabled until the user opts in.
 
 import SwiftUI
 import PhotosUI
