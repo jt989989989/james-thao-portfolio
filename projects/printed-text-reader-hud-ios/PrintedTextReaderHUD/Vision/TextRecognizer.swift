@@ -97,7 +97,7 @@ public final class TextRecognizer {
     /// coordinates so the camera overlay still lands in the right place.
     public func recognizeBand(_ cgImage: CGImage, band: TextBox) async -> RecognizedText {
         let w = cgImage.width, h = cgImage.height
-        let rect = CGRect(x: Int(band.x0 * Double(w)), y: Int(band.y0 * Double(h)),
+        let rect = CGRect(x: Int(band.x0 * Double(w)), y: Int((1 - band.y1) * Double(h)),
                           width: max(1, Int(band.width * Double(w))),
                           height: max(1, Int(band.height * Double(h))))
         guard let cropped = cgImage.cropping(to: rect) else { return RecognizedText(lines: []) }
@@ -168,9 +168,12 @@ public final class TextRecognizer {
             kCIInputExtentKey: CIVector(cgRect: ci.extent)
         ]), let out = filter.outputImage else { return 0.5 }
         var pixel = [UInt8](repeating: 0, count: 4)
-        ciContext.render(out, toBitmap: &pixel, rowBytes: 4,
-                         bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
-                         format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        pixel.withUnsafeMutableBytes { buffer in
+            guard let address = buffer.baseAddress else { return }
+            ciContext.render(out, toBitmap: address, rowBytes: 4,
+                             bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                             format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        }
         return Double(pixel[0]) / 255 * 0.299 + Double(pixel[1]) / 255 * 0.587 + Double(pixel[2]) / 255 * 0.114
     }
 
