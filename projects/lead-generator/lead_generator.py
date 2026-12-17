@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lead Generator — find small-business leads from Google Maps data.
+"""Lead Generator — I built this to find small business leads from Google Maps data.
 
 Uses the official Google Places API (New), not screen-scraping of
 google.com/maps pages. Scraping Maps pages breaks Google's Terms of

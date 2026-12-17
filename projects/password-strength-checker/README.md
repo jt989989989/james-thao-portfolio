@@ -1,6 +1,6 @@
 # Password Strength Checker
 
-A Python CLI that scores a password 0–100 and explains *why* — length, character variety, common words, and predictable patterns — so you can learn what actually makes a password strong.
+I built this Python CLI to score a password 0 to 100 and explain *why* — length, character variety, common words, and predictable patterns — so you can learn what actually makes a password strong.
 
 Built as a beginner defensive cybersecurity project. It is **not** a cracking tool: it never guesses, tests, or attacks any account, and it never sends, saves, or logs a password. Everything runs locally, offline, with the Python standard library only.
 

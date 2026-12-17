@@ -1,10 +1,10 @@
 # Lead Generator
 
-A Python CLI that finds small-business leads from Google Maps data — using the **official Google Places API**, not scraping.
+I built this Python CLI to find small business leads from Google Maps data, using the **official Google Places API**, not scraping.
 
 Give it a niche and a place, like `plumbers` in `Alpena, MI`, and it returns a scored, deduped CSV of businesses: name, niche, phone, website, address, rating, review count, and a Google Maps link — ready for outreach.
 
-Built as a portfolio project. It is a demo of the lead-generation workflow behind All Stars Automations: find businesses that could use a website, booking, or follow-up system, and rank the ones with the most room to improve first.
+I built it as a portfolio project. It is a demo of the lead-generation workflow behind All Stars Automations: find businesses that could use a website, booking, or follow-up system, and rank the ones with the most room to improve first.
 
 ## Why the Places API, not scraping
 

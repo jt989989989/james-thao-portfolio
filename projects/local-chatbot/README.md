@@ -1,6 +1,6 @@
 # Local Chatbot
 
-A simple offline chatbot — Python, standard library only. It answers
+I built this simple offline chatbot in Python, standard library only. It answers
 questions about All Stars Automations and my GitHub portfolio
 from a built-in knowledge base, using plain keyword/intent matching.
 

@@ -1,4 +1,4 @@
-"""SQL Injection Lab — see the bypass, then see the fix.
+"""SQL Injection Lab — my local lab to see the bypass, then see the fix.
 
 A tiny local demo that shows, side by side, how SQL injection works
 and how parameterized queries stop it. Everything runs against a

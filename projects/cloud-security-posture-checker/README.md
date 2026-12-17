@@ -1,6 +1,6 @@
 # Cloud Security Posture Checker — v1.0.0
 
-A defensive CLI that scores an AWS account's security posture — the checks I run on my own accounts, in one place. It flags public S3 buckets, users without MFA, old or unused access keys, root-account risks, weak password policies, security groups open to the world, missing CloudTrail, public or unencrypted databases, GuardDuty off, and KMS keys without rotation. Every finding comes with the fix.
+I built this defensive CLI to score the security posture of my own AWS accounts, with the checks I run in one place. It flags public S3 buckets, users without MFA, old or unused access keys, root-account risks, weak password policies, security groups open to the world, missing CloudTrail, public or unencrypted databases, GuardDuty off, and KMS keys without rotation. Every finding comes with the fix.
 
 It never changes anything. It only reads, and it only reports.
 

@@ -1,8 +1,8 @@
 # Scientific Calculator
 
-A scientific calculator that runs in the browser — open `index.html`, no build step or server needed.
+I built this scientific calculator to run in the browser. Open `index.html`, no build step or server needed.
 
-Built as a portfolio project. The interesting part is not the buttons, it is the expression parser in `calculator.js`: a recursive-descent parser that evaluates typed expressions without ever using `eval()`.
+I built it as a portfolio project. The interesting part is not the buttons, it is the expression parser in `calculator.js`: a recursive-descent parser that evaluates typed expressions without ever using `eval()`.
 
 ## What it does
 

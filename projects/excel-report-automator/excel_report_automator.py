@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Excel Report Automator — turn a messy spreadsheet export into a clean,
+"""Excel Report Automator — I built this to turn a messy spreadsheet export into a clean,
 presentation-ready workbook, with pivot summaries.
 
 Usage:

@@ -1,6 +1,6 @@
 # Phishing Email Detector
 
-A local, offline email phishing classifier — Python, standard library only.
+I built this local, offline email phishing classifier in Python, standard library only.
 It scores an email as **LEGITIMATE / SUSPICIOUS / PHISHING** (0–100) and
 explains every point in the score, so you can see *why* it flagged something.
 

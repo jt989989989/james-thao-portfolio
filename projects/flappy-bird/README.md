@@ -1,6 +1,6 @@
 # Flappy Bird Clone
 
-A simple Flappy Bird–style game in a single HTML file. No build step, no
+I built this simple Flappy Bird style game in a single HTML file to practice game loops and collision checks. No build step, no
 dependencies, no copied art or trademarked assets — the bird is a plain
 yellow circle with an eye and beak, the pipes are flat green rectangles.
 

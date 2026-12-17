@@ -1,7 +1,6 @@
 # Expense Tracker CLI
 
-A simple expense tracker for the command line, written in Swift.
-Add expenses, list them, and see totals by category and by month.
+I built this simple expense tracker for the command line in Swift so I can add expenses, list them, and see totals by category and by month.
 Data lives in a local JSON file — no accounts, no network, nothing
 leaves your machine.
 

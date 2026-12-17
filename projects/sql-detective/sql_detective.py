@@ -1,4 +1,4 @@
-"""SQL Detective — solve a small mystery by writing real SQL queries.
+"""SQL Detective — my game where you solve a small mystery by writing real SQL queries.
 
 The case: the Maplewood Mustangs' mascot costume, "Captain Clover",
 vanished from the stadium locker room on Friday night, between 9 PM

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phishing Email Detector — local, offline email phishing classifier.
+"""Phishing Email Detector — my local, offline email phishing classifier.
 
 Scores an email as LEGITIMATE / SUSPICIOUS / PHISHING and explains why.
 

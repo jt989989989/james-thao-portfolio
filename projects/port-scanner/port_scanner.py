@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Port Scanner v6 — a threaded TCP/UDP port scanner for lab targets only.
+"""Port Scanner v6 — my threaded TCP/UDP port scanner for lab targets only.
 
 Scans a target host over a port range (or a list of ports) and prints
 which ports are OPEN and which are CLOSED, with a short summary. v6

@@ -1,6 +1,6 @@
 # Orbit Hop
 
-Playable browser game — hop between orbits, dodge hazards, and chase a high score.
+I built this playable browser game: hop between orbits, dodge hazards, and chase a high score.
 
 Open `index.html` in a browser to play. No build step or server needed.
 

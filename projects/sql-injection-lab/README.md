@@ -1,6 +1,6 @@
 # SQL Injection Lab
 
-An educational demo of SQL injection — and the fix — on a local
+I built this educational demo of SQL injection, and the fix, on a local
 database with four fake users. Try classic payloads against a
 deliberately vulnerable login, watch the bypass happen, then run
 the same payloads against the parameterized version and watch them

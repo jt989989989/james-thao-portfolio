@@ -1,4 +1,4 @@
-/* Scientific Calculator — expression parser.
+/* Scientific Calculator — my expression parser.
  *
  * Parses and evaluates math expressions WITHOUT eval().
  * Recursive-descent parser: expression -> term -> factor -> postfix -> primary.

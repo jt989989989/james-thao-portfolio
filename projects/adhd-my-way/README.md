@@ -4,7 +4,7 @@
 
 My first project during my internship as a software engineer touched up with modern skills. Originally built on Ionic 4 framework. Now updated with Ionic 8 framework.
 
-An **Ionic** mobile app that helps children under 12 focus on their daily tasks — with
+I keep building it as an **Ionic** mobile app that helps children under 12 focus on their daily tasks — with
 coins, a customisable avatar, and mini games to keep it fun.
 
 **Try it live:** https://jt989989989.github.io/james-thao-portfolio/projects/adhd-my-way/www/ — the built app in `www/`. (The folder's `index.html` is the Vite source entry, not the runnable app — opening the folder URL without `/www/` shows unstyled text because its script path doesn't resolve on GitHub Pages.)

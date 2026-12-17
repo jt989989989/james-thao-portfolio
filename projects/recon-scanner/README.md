@@ -1,7 +1,7 @@
 # Recon Scanner
 
-A passive recon CLI for bug bounty and security work — the first step of a
-hunt, before any active probing. Given a domain, it:
+I built this passive recon CLI for my bug bounty and security work, as the
+first step of a hunt before any active probing. Given a domain, it:
 
 1. **Finds subdomains** from Certificate Transparency, via crt.sh.
    Certificates are public records, so this only reads data that is

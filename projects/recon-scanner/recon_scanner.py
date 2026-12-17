@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Passive Recon Scanner — first-step recon for bug bounty and security work.
+"""Passive Recon Scanner — my first step recon tool for bug bounty and security work.
 
 Given a domain, this tool does three passive things:
 

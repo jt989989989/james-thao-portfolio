@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Password Strength Checker — a defensive, beginner cybersecurity tool.
+"""Password Strength Checker — my defensive, beginner cybersecurity tool.
 
 It scores a password 0-100 and explains *why*, so you can learn what
 makes a password strong: length first, then variety, then avoiding
