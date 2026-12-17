@@ -19,9 +19,23 @@ This is the native iPhone version of my web prototype. The web version reads wit
 - **Dark screens.** I detect a dark-mode quiz screen, invert it, and read the inverted copy if it reads better.
 - **Burst frames.** Every scan grabs up to 3 frames and keeps the sharpest read; if the read was shaky, I say so.
 
-Everything reads on this phone. The camera image is never uploaded. Maths never leaves the phone — only a general-knowledge question I cannot solve on-device goes to Wikipedia, and only the question text goes, never the image.
+Camera capture and OCR stay on this phone. Optional cloud reasoning is off by default and sends only the recognized question text and printed choices to a user-configured HTTPS gateway; camera images are never sent. Local math and the built-in banks are tried first. Cloud answers are always marked as suggestions, not verified facts. The separate cloud gateway must be deployed and protected before enabling this feature.
 
 I am a prototype, not a full AI. My cybersecurity bank is study knowledge only — it is not a claim that I hold CISSP. I hold CompTIA Security+.
+
+## Optional cloud reasoning (text only)
+
+Cloud assistance is disabled by default. To use it:
+
+1. Deploy the Worker in `../printed-text-reader-hud-cloud` using its README.
+2. Configure the OpenAI API key as a server-side secret, select an API model ID in the Worker environment, set the allowed web origins, and configure the required rate-limit binding.
+3. Copy the Worker HTTPS URL.
+4. In the app, enable **Cloud help (recognized text only)** and paste the HTTPS endpoint.
+5. Scan normally. Local math, fact-bank, dictionary and reference checks run first. Only unresolved questions are sent as text and choices.
+
+The app never sends a camera frame, photo, image, or video to the cloud. Do not put an OpenAI API key in the app. Cloud answers are shown as suggestions because model confidence is not a calibrated probability. If the gateway is not configured or is unavailable, the app continues with local solving.
+
+OpenAI API data is not used for model training by default, but abuse-monitoring logs may retain content for up to 30 days by default. Review current OpenAI data controls before sending sensitive text.
 
 ## How to open it in Xcode and run it on your iPhone
 
