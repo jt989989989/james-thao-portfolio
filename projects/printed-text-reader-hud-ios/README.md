@@ -49,7 +49,7 @@ You need your MacBook Pro with Xcode installed (free from the App Store). No acc
 6. **Run it.** Click ▶ (or press ⌘R). The first time, your iPhone may ask you to trust the developer: go to **Settings → General → VPN & Device Management** on the iPhone, tap your Apple ID, and tap **Trust**.
 7. **Use it.** Point the camera at a printed question and tap **Scan & solve**. Allow the camera when it asks.
 
-That is all. There is nothing to install, no API key, and no server.
+That is all for local-only use. No API key or server is required unless you choose to enable optional cloud reasoning.
 
 ## How to use it
 
