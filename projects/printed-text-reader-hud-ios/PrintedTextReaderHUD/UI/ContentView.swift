@@ -463,7 +463,18 @@ public struct ContentView: View {
                 Button("Photo") { showingPhotoPicker = true }
                     .buttonStyle(.bordered)
             }
-            Text("Reading happens on this device — the camera image is never uploaded.")
+            Toggle("Cloud help (recognized text only)", isOn: $model.cloudEnabled)
+                .font(.subheadline)
+            TextField("HTTPS cloud endpoint URL", text: $model.cloudEndpoint)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .textFieldStyle(.roundedBorder)
+            Text(model.cloudEnabled
+                 ? (model.cloudEndpoint.isEmpty
+                    ? "Cloud help is enabled but not configured. Paste your secure reasoning endpoint above."
+                    : "Only recognized question text and answer choices are sent when local solving cannot answer. Camera images stay on this phone.")
+                 : "Cloud help is off. All scanning and solving stays on this phone.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
