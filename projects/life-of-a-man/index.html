@@ -448,6 +448,43 @@ function fresh(){
 }
 function totalDebt(){ return S.dCollege+S.dCredit+S.dMort+S.dCar; }
 S = fresh();
+/* ---------- AUTOSAVE (v5.1): the life in progress survives a refresh ---------- */
+var SAVE_KEY="lom_save_v5";
+var PHASE="intro"; /* board, pass, dead, verdict, intro */
+function saveStore(){ try{ if(typeof localStorage==="undefined") return null; return localStorage; }catch(e){ return null; } }
+function stripState(st){ return JSON.parse(JSON.stringify(st,function(k,v){ return k==="pending"?null:v; })); }
+function clearSave(){ var st=saveStore(); if(st){ try{ st.removeItem(SAVE_KEY); }catch(e){} } }
+function saveGame(){
+  var st=saveStore(); if(!st||!S||!S.started||S.log.length===0) return;
+  if(!PLAYERS && S.over){ clearSave(); return; }
+  if(PLAYERS && PLAYERS[0].over && PLAYERS[1].over){ clearSave(); return; }
+  var payload={v:5, phase:PHASE, cur:CUR,
+    players:PLAYERS?[stripState(PLAYERS[0]),stripState(PLAYERS[1])]:null,
+    solo:PLAYERS?null:stripState(S), savedAt:Date.now()};
+  try{ st.setItem(SAVE_KEY, JSON.stringify(payload)); }catch(e){}
+}
+function loadSave(){
+  var st=saveStore(); if(!st) return null;
+  try{ var raw=st.getItem(SAVE_KEY); if(!raw) return null; var d=JSON.parse(raw);
+    if(!d||d.v!==5) return null;
+    if(d.players){ if(!d.players[0]||typeof d.players[0].age!=="number") return null; }
+    else if(!d.solo||typeof d.solo.age!=="number") return null;
+    return d;
+  }catch(e){ return null; }
+}
+function continueSave(){
+  var d=loadSave(); if(!d) return false;
+  if(d.players){ PLAYERS=d.players; CUR=d.cur===1?1:0; S=PLAYERS[CUR]; }
+  else { PLAYERS=null; CUR=0; S=d.solo; }
+  PHASE=d.phase||"board";
+  resetDice(); render();
+  if(PLAYERS && PLAYERS[0].over && PLAYERS[1].over){ finalVerdict(); return true; }
+  if(S.over && PLAYERS){ passTurn(); return true; }
+  if(PHASE==="pass" && PLAYERS){ showPass(); return true; }
+  narrate("💾 <b>Welcome back.</b> Your life was saved exactly where you left it, age "+S.age+", happiness "+S.hap+"/100. The narrator kept the seat warm and the debts compounding.");
+  boardStage();
+  return true;
+}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function rnd(a,b){return Math.floor(a+Math.random()*(b-a+1));}
 function money(n){var s=n<0?"-$":"$";return s+Math.abs(Math.round(n)).toLocaleString();}
@@ -522,6 +559,7 @@ function render(){
   var ul=document.getElementById("logList");
   if(S.log.length===0){ul.innerHTML='<li class="emptylog">Nothing yet. A blank page, full of potential and future regrets.</li>';}
   else{ ul.innerHTML=S.log.slice().reverse().map(function(e){return '<li><b class="age">'+e.age+'</b>'+e.title+'<span class="why">'+e.why+'</span></li>';}).join(""); }
+  saveGame();
 }
 function qLabel(){ return "AGE "+S.age; }
 function logIt(title,why){ S.log.push({age:qLabel(),title:title,why:why}); }
@@ -1252,10 +1290,18 @@ function showIntro(){
   setBoardMode(false);
   narrate("🎲 <b>Roll for initiative, mortal.</b> I am the Narrator. I have run this campaign ten thousand times and it has never once gone well. Your life begins at 18, on the Start square. Every lap around this board is another year. Pick a class, and try to die interestingly, preferably not on Valentine's Day (surge pricing).");
   stageEl.innerHTML='<span class="cardtag mile">v5 · Board Edition · 14 Endings</span><h2>🎲 Your life starts at 18. Pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll two dice and walk the board, Monopoly style. Every lap back to Start is another year: you age, the paycheck lands, and the bills settle up. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything, satirically.</p>'+galleryHtml();
-  actEl.innerHTML='<button class="bigbtn" id="startBtn">▶ 1 Player — Start Living (Age 18)</button>'
+  var saved=loadSave();
+  var contHtml="";
+  if(saved){
+    var who=saved.players?(esc(saved.players[0].pname||"Player 1")+" age "+saved.players[0].age+" vs "+esc(saved.players[1].pname||"Player 2")+" age "+saved.players[1].age):("Age "+saved.solo.age+", happiness "+saved.solo.hap+"/100, "+money(saved.solo.money)+" in hand");
+    contHtml='<button class="bigbtn" id="continueBtn">💾 Continue Your Saved Life — '+who+'</button>'
+      +'<p class="flavor">Your progress saves automatically after every move on this device. Starting a new life below replaces the saved one.</p>';
+  }
+  actEl.innerHTML=contHtml+'<button class="bigbtn" id="startBtn">▶ 1 Player — Start Living (Age 18)</button>'
     +'<div class="pnames"><input id="p1Name" maxlength="16" placeholder="Player 1 name (optional)"><input id="p2Name" maxlength="16" placeholder="Player 2 name (optional)"></div>'
     +'<button class="bigbtn" id="start2Btn">👥 2 Players — Pass-and-Play Duel</button>'
     +'<p class="flavor">Two men, one board, one device. Take turns living whole lives — free move, roll, resolve your card, then pass it over. Whoever dies happier wins. Net worth breaks a tie, because of course it does.</p>';
+  var cb=document.getElementById("continueBtn"); if(cb) cb.onclick=function(){ continueSave(); };
   document.getElementById("startBtn").onclick=function(){ startSolo(); };
   document.getElementById("start2Btn").onclick=function(){ startTwo(); };
 }
@@ -1463,6 +1509,7 @@ function pickChoice(card,c){
   continueBtn();
 }
 function boardStage(){
+  PHASE="board";
   setBoardMode(true);
   stageEl.innerHTML='<span class="cardtag mile">The Board · '+qLabel()+'</span><h2>🧍 '+(PLAYERS?esc(S.pname)+", you are":"You are")+' on: '+BOARD[S.boardPos].ic+' '+BOARD[S.boardPos].n+'</h2><p class="desc">Age '+S.age+'. Health '+S.health+', happiness '+S.hap+', debt '+money(totalDebt())+'.</p><p class="flavor">Take a free move if you want one, then roll the dice. Get back to Start and another year of your life is done.</p>'+(PLAYERS?scoreboardHtml():"");
   actEl.innerHTML="";
@@ -1506,11 +1553,13 @@ function scoreboardHtml(){
   return '<div class="scoreboard"><b>🏆 THE DUEL — HAPPIER MAN WINS</b>'+rows+'</div>';
 }
 function startSolo(){
+  clearSave(); PHASE="board";
   PLAYERS=null; CUR=0; S=fresh();
   resetDice();
   beginTurn();
 }
 function startTwo(names){
+  clearSave(); PHASE="board";
   var n1,n2;
   if(names){ n1=names[0]; n2=names[1]; }
   else{
@@ -1540,6 +1589,10 @@ function beginTurn(){
 }
 function passTurn(){
   CUR=1-CUR; S=PLAYERS[CUR];
+  showPass();
+}
+function showPass(){
+  PHASE="pass";
   render(); setBoardMode(false);
   narrate("📱 <b>Pass the device to "+esc(S.pname)+".</b> No peeking at the other man's character sheet. His debts are his own shame to carry.");
   stageEl.innerHTML='<span class="cardtag mile">Pass-and-Play</span><h2>📱 '+esc(S.pname)+", you are up</h2>"
@@ -1551,6 +1604,7 @@ function passTurn(){
   var gc=document.getElementById("stageScroll"); if(gc){ gc.scrollTop=0; }
 }
 function finalVerdict(){
+  PHASE="verdict"; clearSave();
   var w=winnerIndex();
   setBoardMode(false);
   if(w>=0) narrate("🏆 <b>The duel is decided.</b> "+esc(PLAYERS[w].pname)+" died happier. Somewhere, a trophy made of participation ribbons is being engraved.");
@@ -1560,7 +1614,7 @@ function finalVerdict(){
     +scoreboardHtml()+galleryHtml();
   actEl.innerHTML='<button class="bigbtn" id="rematchBtn">🔄 Rematch — Same Two Men, New Lives</button><button class="bigbtn" id="menuBtn">🏠 Back to the Start Screen</button>';
   document.getElementById("rematchBtn").onclick=function(){ startTwo([PLAYERS[0].pname,PLAYERS[1].pname]); };
-  document.getElementById("menuBtn").onclick=function(){ PLAYERS=null; CUR=0; S=fresh(); render(); showIntro(); };
+  document.getElementById("menuBtn").onclick=function(){ clearSave(); PLAYERS=null; CUR=0; S=fresh(); render(); showIntro(); };
   var gc=document.getElementById("stageScroll"); if(gc){ gc.scrollTop=0; }
 }
 /* ---------- MULTIPLE ENDINGS (v3) — 14 endings, one per life path ---------- */
@@ -1610,6 +1664,7 @@ function galleryHtml(){
 }
 function death(){
   if(S.over){ return; }
+  PHASE="dead";
   S.over=true; setBoardMode(false); render();
   narrate("☠️ <b>And so the campaign ends.</b> The dice are gathered. The character sheet is closed. I have written your epitaph below — I was fair. I was even, occasionally, kind. Read it, then roll a new soul.");
   var diedAge=S.age;
@@ -1644,7 +1699,7 @@ function death(){
     document.getElementById("verdictBtn").onclick=function(){ finalVerdict(); };
   } else {
     actEl.innerHTML='<button class="bigbtn" id="againBtn">🔄 Live Again (Reincarnate)</button>';
-    document.getElementById("againBtn").onclick=function(){ PLAYERS=null; CUR=0; S=fresh(); resetDice(); render(); showIntro(); };
+    document.getElementById("againBtn").onclick=function(){ clearSave(); PLAYERS=null; CUR=0; S=fresh(); resetDice(); render(); showIntro(); };
   }
   logIt("☠️ He died at "+diedAge, title+" — final happiness "+S.hap+"/100, net worth "+money(net)); render();
 }

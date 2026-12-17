@@ -113,6 +113,16 @@ I rebuilt the game to be easier to read and play, like a real board game:
   lives headlessly to check pacing: sensible play reaches old age, dumb
   play dies young and broke, as it should.
 
+## v5.1 — Autosave (Dec 17, 2026)
+
+Your life in progress now saves automatically after every move on the same
+device. Close the tab, refresh, or come back tomorrow and the start screen
+offers **Continue Your Saved Life** with your age, happiness, and money.
+Starting a new life replaces the saved one, and dying clears it. Two player
+duels save both lives and whose turn it is. Five new tests cover saving,
+restoring after a refresh, wiping on a new game, clearing on death, and
+the two player save. 34 of 34 tests pass.
+
 ## Notes
 
 - Single self-contained HTML file — no build step, no dependencies, no
