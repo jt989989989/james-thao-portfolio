@@ -48,7 +48,7 @@ footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
  <footer>Prototype only. This build tests camera access, OCR, question grouping, choice extraction, and a limited reference-backed answer check. It may return no answer when evidence is insufficient. Use printed practice material you are allowed to scan. For best results, hold the phone steady, keep the full question and all choices inside the guide, and use bright even lighting.</footer>
 </main>
 <script type="module">
-import { createWorker } from 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm';
+let createWorker=null;
 const $ = id => document.getElementById(id);
 const video=$('video'), startBtn=$('start'), scanBtn=$('scan'), switchBtn=$('switch');
 let stream=null, worker=null, fullFrame=false, scanning=false, lastOverlay=null, selectedAnswer=null, selectedAnswerStatus=null;
@@ -58,6 +58,7 @@ function setBusy(on){scanning=on;scanBtn.disabled=on||!stream;startBtn.disabled=
 async function loadOCR(){
  if(worker)return worker;
  $('engine').textContent='OCR engine: loading…';
+ if(!createWorker){const module=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm');createWorker=module.createWorker;}
  worker=await createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')$('status').textContent='Reading text '+Math.round((m.progress||0)*100)+'%';}});
  $('engine').textContent='OCR engine: ready';return worker;
 }
@@ -87,14 +88,19 @@ function drawOverlay(){
 }
 window.addEventListener('resize',drawOverlay);
 async function startCamera(){
+ startBtn.disabled=true;setStatus('Checking camera support…');
  try{
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera access requires a secure HTTPS page in a supported browser.');
+  if(!window.isSecureContext)throw new Error('This page is not in a secure context. Open the HTTPS preview directly in Safari.');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser does not expose camera access. Open the link in the Safari app, not the ChatGPT in-app browser.');
   setStatus('Requesting camera permission…');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
   video.srcObject=stream;await video.play();
   $('placeholder').hidden=true;$('frame').hidden=false;scanBtn.disabled=false;
   startBtn.textContent='Camera ready';setStatus('Rear camera ready','good');
- }catch(e){setStatus(e.message||'Could not start camera','warn');$('placeholder').hidden=false;$('placeholder').textContent='Camera could not start. Check Safari camera permission and reload this page.';}
+ }catch(e){
+  startBtn.disabled=false;setStatus((e.name||'Camera error')+': '+(e.message||'Could not start camera'),'warn');
+  $('placeholder').hidden=false;$('placeholder').textContent='Camera could not start: '+(e.message||e.name||'Unknown error');
+ }
 }
 function cleanOCRLine(raw){
  return raw.replace(/^[\s*•·»~+|]+/,'').replace(/^\s*\d+[.)]\s*/,'').trim().replace(/^[*»~]+\s*/,'').replace(/\s+/g,' ');
@@ -229,7 +235,7 @@ async function scan(){
   $('answerDetail').textContent='';
   window.currentQuestion=parsed.question;window.currentChoices=parsed.choices;
   setStatus(warnings.length?'Scan complete — review capture':'Scan complete','good');
- }catch(e){setStatus('Scan failed: '+(e.message||e),'warn');$('quality').hidden=false;$('quality').textContent='OCR could not complete. Check your internet connection for the initial OCR engine download, then try again.';}
+ }catch(e){setStatus('Scan failed: '+(e.message||e),'warn');$('quality').hidden=false;$('quality').textContent='OCR could not complete: '+(e.message||'Unknown error')+'. Check your connection and reload to retry the OCR engine download.';}
  finally{setBusy(false)}
 }
 $('solve').addEventListener('click',async()=>{
