@@ -123,3 +123,17 @@ When no question-mark or answer-label anchors are recognized, the text reader no
 The camera starts with continuous autofocus and auto-exposure when supported. Taps on the preview are converted by AVCaptureVideoPreviewLayer into the camera device's focus coordinate space, while the separate metadata-coordinate conversion continues to drive OCR crop coordinates. This avoids mixing two coordinate systems in portrait orientation.
 
 Regression coverage was added for dominant-column fallback and OCR confidence aggregation. A full Xcode build and physical-device test are still required to validate camera behavior, layout, and supported-device differences.
+
+## Question capture quality gate
+
+The camera pipeline now keeps OCR structure separate from answer solving:
+
+- It groups question and answer anchors into the strongest horizontal column before passing text to the solver, reducing unrelated text from nearby columns.
+- It counts A–E choices whether Vision returns them as separate rows or inline on one row.
+- It recognizes common multiple-choice prompts such as “which of the following” and checks that detected choice labels form a contiguous sequence beginning with A.
+- If a likely multiple-choice question has no readable options, or the labels show a gap, the answer engine is held and the HUD asks for another scan instead of guessing from a partial read.
+- The full-frame scan uses the structural choice count to decide whether an enlarged choice-band OCR retry is worthwhile. Inline choices do not trigger a useless crop below the question row.
+
+The OCR percentage remains the mean confidence reported by Apple Vision for recognized text lines. It is a text-recognition diagnostic, not a calibrated probability that the answer is correct.
+
+These are heuristic layout and completeness checks. They need validation against a representative image set and real iPhone camera tests, especially for two-column worksheets, unlabeled choices, low-contrast text, and questions whose wording does not use common multiple-choice phrases. The app should not be described as fully accurate until those tests are completed.
