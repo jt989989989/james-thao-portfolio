@@ -114,11 +114,11 @@ final class ScanModel: ObservableObject {
         // The choices are the faint part — white text on dark pills. If
         // the whole-frame read found fewer than three, re-read just the
         // choice rows, enlarged, and merge them back in.
-        if read.choiceBoxes().count < 3, let band = choiceBand(in: read) {
+        if read.detectedChoiceCount < 3, let band = choiceBand(in: read) {
             let strip = await recognizer.recognizeBand(image, band: band)
             let merged = RecognizedText(lines: read.lines + strip.lines)
             let col = merged.mainColumn()
-            if col.choiceBoxes().count > read.choiceBoxes().count { read = col }
+            if col.detectedChoiceCount > read.detectedChoiceCount { read = col }
         }
         guard !read.lines.isEmpty else {
             status = "Nothing readable in this frame."
@@ -139,6 +139,9 @@ final class ScanModel: ObservableObject {
             let y1 = min(1, boxes.map { $0.box.y1 }.max()! + 0.02)
             return TextBox(x0: 0, y0: y0, x1: 1, y1: y1)
         }
+        // Inline choices share the stem's OCR row; a crop below that row
+        // cannot recover them, so do not waste another recognition pass.
+        if read.detectedChoiceCount > 0 { return nil }
         if let stem = read.stemBox() {
             return TextBox(x0: 0, y0: stem.y1, x1: 1, y1: 0.95)
         }
