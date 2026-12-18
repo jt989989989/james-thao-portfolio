@@ -184,6 +184,7 @@ final class ScanModel: ObservableObject {
 
     func handleTap(at point: CGPoint) async {
         guard tapToFocus, camera.isRunning, !isScanning else { return }
+        camera.focus(at: point)
         guard let frame = camera.latestFrameImage() else {
             status = "The camera hasn't delivered a frame yet — wait a second and tap again."
             return
