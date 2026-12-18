@@ -51,7 +51,7 @@ footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
 import { createWorker } from 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm';
 const $ = id => document.getElementById(id);
 const video=$('video'), startBtn=$('start'), scanBtn=$('scan'), switchBtn=$('switch');
-let stream=null, worker=null, fullFrame=false, scanning=false, lastOverlay=null, selectedAnswer=null;
+let stream=null, worker=null, fullFrame=false, scanning=false, lastOverlay=null, selectedAnswer=null, selectedAnswerStatus=null;
 const overlay=$('scanOverlay'), overlayCtx=overlay.getContext('2d');
 function setStatus(message,kind=''){$('status').textContent=message;$('dot').className='dot '+kind}
 function setBusy(on){scanning=on;scanBtn.disabled=on||!stream;startBtn.disabled=on;scanBtn.textContent=on?'Scanning…':'Scan question'}
@@ -72,18 +72,18 @@ function drawOverlay(){
   const b=line.bbox;if(!b)continue;
   const raw=(line.text||'').trim(),clean=cleanOCRLine(raw),isQ=isQuestionLine(clean),ch=parseChoice(raw)||parseChoice(clean);
   const isSelected=selectedAnswer&&ch&&ch.label===selectedAnswer;
-  const color=isSelected?'#45f0a4':isQ?'#55d6c2':ch?'#f3c66b':'#91a2b8';
+  const color=isSelected?(selectedAnswerStatus==='solved'?'#45f0a4':'#ffbd59'):isQ?'#55d6c2':ch?'#f3c66b':'#91a2b8';
   const x=xMap(b.x0),y=yMap(b.y0),w=Math.max(8,xMap(b.x1)-x),hh=Math.max(8,yMap(b.y1)-y);
   overlayCtx.strokeStyle=color;overlayCtx.lineWidth=isSelected?3:1.5;
   overlayCtx.fillStyle=isSelected?'#20d98a22':isQ?'#55d6c21c':ch?'#f3c66b18':'#91a2b810';
   overlayCtx.fillRect(x,y,w,hh);overlayCtx.strokeRect(x,y,w,hh);
   overlayCtx.font='bold 10px -apple-system, sans-serif';
-  const tag=(isSelected?'SELECTED · ':'')+Math.round(line.confidence||0)+'%';
+  const tag=(isSelected?(selectedAnswerStatus==='solved'?'ANSWER · ':'SUGGESTED · '):'')+Math.round(line.confidence||0)+'% OCR';
   const tw=overlayCtx.measureText(tag).width+8;
   overlayCtx.fillStyle=color;overlayCtx.fillRect(x,Math.max(0,y-14),tw,13);
   overlayCtx.fillStyle='#07111c';overlayCtx.fillText(tag,x+4,Math.max(10,y-4));
  }
- $('cameraHud').textContent='OCR '+(lastOverlay.mean||0)+'% · '+(selectedAnswer?'ANSWER '+selectedAnswer:'ANSWER —');
+ $('cameraHud').textContent='OCR '+(lastOverlay.mean||0)+'% · '+(selectedAnswer?(selectedAnswerStatus==='solved'?'ANSWER ':'SUGGESTED ')+selectedAnswer:'ANSWER —');
 }
 window.addEventListener('resize',drawOverlay);
 async function startCamera(){
@@ -197,7 +197,7 @@ async function scan(){
   setStatus('Recognizing text…');
   const result=await ocr.recognize(canvas);
   const data=result.data, lines=(data.lines||[]).filter(l=>l.text&&l.text.trim());
-  selectedAnswer=null;lastOverlay={lines,sx,sy,scale,sourceW:w,sourceH:h,mean:Math.round(lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0)};drawOverlay();
+  selectedAnswer=null;selectedAnswerStatus=null;lastOverlay={lines,sx,sy,scale,sourceW:w,sourceH:h,mean:Math.round(lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0)};drawOverlay();
   const groups=parseQuestionGroups(lines);
   const allLines=lines.map(l=>l.text.trim());
   const avg=lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0;
@@ -239,15 +239,15 @@ $('solve').addEventListener('click',async()=>{
  if(result.status==='solved'||result.status==='suggested'){
   $('answer').textContent=result.status==='solved'?'Correct option: '+result.letter+' — '+result.text:'Suggested option: '+result.letter+' — '+result.text;
   $('answerDetail').textContent=result.detail;
-  selectedAnswer=result.letter;drawOverlay();
+  selectedAnswer=result.letter;selectedAnswerStatus=result.status;drawOverlay();
   const nodes=[...$('choices').children];nodes.forEach(n=>{if(n.textContent.startsWith(result.letter+'.'))n.style.borderColor='#55d6c2';});
- }else{$('answer').textContent=result.message;$('answerDetail').textContent='The prototype will not invent an answer when the evidence is insufficient.';selectedAnswer=null;drawOverlay();}
+ }else{$('answer').textContent=result.message;$('answerDetail').textContent='The prototype will not invent an answer when the evidence is insufficient.';selectedAnswer=null;selectedAnswerStatus=null;drawOverlay();}
  btn.textContent='Check answer';btn.disabled=!(window.currentQuestion&&window.currentChoices?.length===4);
 });
 startBtn.addEventListener('click',startCamera);
 scanBtn.addEventListener('click',scan);
 switchBtn.addEventListener('click',()=>{fullFrame=!fullFrame;$('frame').hidden=fullFrame;switchBtn.textContent=fullFrame?'Use question guide':'Use full frame';setStatus(fullFrame?'Full-frame scan selected':'Question guide selected');});
-$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;lastOverlay=null;selectedAnswer=null;drawOverlay();$('cameraHud').textContent='OCR — · ANSWER —';$('answer').textContent='Scan a complete question and its choices to check an answer.';$('answerDetail').textContent='';$('solve').disabled=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
+$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;lastOverlay=null;selectedAnswer=null;selectedAnswerStatus=null;drawOverlay();$('cameraHud').textContent='OCR — · ANSWER —';$('answer').textContent='Scan a complete question and its choices to check an answer.';$('answerDetail').textContent='';$('solve').disabled=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
 window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate();});
 </script>
 </body>
