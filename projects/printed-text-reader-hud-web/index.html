@@ -7,7 +7,7 @@
 :root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--teal:#55d6c2;--gold:#f3c66b;--green:#45f0a4;--red:#ff7777}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1a2b43 0,#080d18 58%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
 main{max-width:820px;margin:auto;padding:18px 0 34px}.brand{font-size:12px;letter-spacing:.16em;color:var(--teal);font-weight:800}.intro h1{font-size:27px;margin:8px 0}.intro p,.hint{color:var(--muted);font-size:13px;line-height:1.5}
-.camera{position:relative;background:#02050a;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:4/3}.camera video{width:100%;height:100%;object-fit:fill}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:10% 5%;border:1px dashed #55d6c299;border-radius:10px;pointer-events:none}.hud{position:absolute;top:8px;left:8px;background:#07131de8;border:1px solid #55d6c277;padding:7px 9px;border-radius:8px;font-size:11px;color:#c7fff4}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
+.camera{position:relative;background:#02050a;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:4/3}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:10% 5%;border:1px dashed #55d6c299;border-radius:10px;pointer-events:none}.hud{position:absolute;top:8px;left:8px;background:#07131de8;border:1px solid #55d6c277;padding:7px 9px;border-radius:8px;font-size:11px;color:#c7fff4}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
 .controls{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:12px 0}.btn{min-height:47px;border-radius:11px;border:1px solid var(--line);background:#172338;color:var(--text);font-weight:700;padding:11px}.primary{background:var(--teal);border-color:var(--teal);color:#061512}.btn:disabled{opacity:.45}.status{font-size:12px;color:var(--muted);margin:8px 2px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric,.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}.metric small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}.metric b{font-size:20px;display:block;margin-top:5px}.card{margin-top:10px}.card h2{font-size:12px;letter-spacing:.08em;margin:0 0 9px;color:#b9c7d9}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.choice{padding:8px 10px;border:1px solid #33435a;border-radius:8px;margin:6px 0;font-size:14px}.warn{color:#f5dca4;background:#2a2519;border-left:3px solid var(--gold);padding:9px;border-radius:5px;font-size:12px;margin-top:9px}.legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:11px;margin:8px 2px}.swatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}.teal{background:var(--teal)}.gold{background:var(--gold)}.green{background:var(--green)}
 @media(min-width:650px){.intro h1{font-size:34px}.controls{grid-template-columns:repeat(4,1fr)}}
 </style></head>
@@ -37,7 +37,7 @@ async function startCamera(){
   if(!window.isSecureContext)throw Error('Camera requires a secure HTTPS page. Open this link directly in Safari.');
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera API unavailable. Use the Safari app rather than an in-app browser.');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  video.srcObject=stream;await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('live').disabled=false;$('start').textContent='Camera ready';status('Rear camera ready. Frame one question plus every choice.');$('hud').textContent='CAMERA ON · OCR READY';
+  video.srcObject=stream;await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return}const timer=setTimeout(()=>reject(Error('Camera opened but no video frames arrived. Check Safari camera permission and reload the page.')),10000);video.onloadeddata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(Error('The camera stream could not be displayed by this browser.'))}});await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('live').disabled=false;$('start').textContent='Camera ready';status('Rear camera ready. Frame one question plus every choice.');$('hud').textContent='CAMERA ON · OCR READY';
  }catch(e){$('start').disabled=false;status((e.name||'Camera error')+': '+e.message);$('placeholder').hidden=false;$('placeholder').textContent=e.message}
 }
 async function getWorker(){
@@ -73,8 +73,9 @@ function buildLines(words){
 function isPrompt(s){return /^(?:\s*\d+[.)]?\s*)?(?:what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define|according to|based on|the passage|read the)\b/i.test(s)||/[?？]\s*$/.test(s)}
 function choiceStart(s){
  const t=s.trim().replace(/^[•·*+\-–—]\s*/,'');
- const m=t.match(/^(?:\(?\s*([A-D])\s*\)?\s*[.):\-]|\[\s*([A-D])\s*\]\s*)\s*(.*)$/i);
- if(!m)return null;const label=(m[1]||m[2]||'').toUpperCase(),text=(m[3]||'').trim();
+ // Accept common printed forms: A. text, (A) text, [A] text, and A text.
+ const m=t.match(/^(?:\(?\s*([A-D])\s*\)?\s*[.):\-]|\[\s*([A-D])\s*\]|([A-D])\s+)\s*(.*)$/i);
+ if(!m)return null;const label=(m[1]||m[2]||m[3]||'').toUpperCase(),text=(m[4]||'').trim();
  return text?{label,text}:null;
 }
 function understand(lines,canvasHeight){
@@ -82,14 +83,14 @@ function understand(lines,canvasHeight){
  const prompts=records.filter(l=>isPrompt(l.text));
  let prompt=prompts.sort((a,b)=>Math.abs((a.bbox.y0+a.bbox.y1)/2-canvasHeight*.43)-Math.abs((b.bbox.y0+b.bbox.y1)/2-canvasHeight*.43))[0]||null;
  // If OCR omitted punctuation/interrogative lead-in, use the strongest sentence immediately above the first option.
- const tagged=records.map(l=>({...l,choice:choiceStart(l.text)}));
+ const tagged=records.map(l=>({...l,source:l,choice:choiceStart(l.text)}));
  const firstChoice=tagged.findIndex(l=>l.choice);
  if(!prompt&&firstChoice>0){prompt=tagged.slice(0,firstChoice).filter(l=>l.text.length>12).slice(-1)[0]||null}
  if(!prompt&&firstChoice<0){prompt=records.filter(l=>l.text.length>18).sort((a,b)=>(b.confidence||0)-(a.confidence||0))[0]||null}
  let choices=[],lastChoice=null;
  for(const l of tagged){
-  if(l.choice){const existing=choices.find(c=>c.label===l.choice.label);if(existing){lastChoice=existing;existing.text+=' '+l.choice.text;existing.lines.push(l)}else{lastChoice={label:l.choice.label,text:l.choice.text,lines:[l]};choices.push(lastChoice)}}
-  else if(lastChoice&&l.text.length>1&&l.bbox.y0-lastChoice.lines[lastChoice.lines.length-1].bbox.y1<l.bbox.y1-l.bbox.y0+22&&l.bbox.x0<lastChoice.lines[0].bbox.x0+90){lastChoice.text+=' '+l.text;lastChoice.lines.push(l)}
+  if(l.choice){const existing=choices.find(c=>c.label===l.choice.label);if(existing){lastChoice=existing;existing.text+=' '+l.choice.text;existing.lines.push(l)}else{lastChoice={label:l.choice.label,text:l.choice.text,lines:[l.source]};choices.push(lastChoice)}}
+  else if(lastChoice&&l.text.length>1&&l.bbox.y0-lastChoice.lines[lastChoice.lines.length-1].bbox.y1<l.bbox.y1-l.bbox.y0+22&&l.bbox.x0<lastChoice.lines[0].bbox.x0+90){lastChoice.text+=' '+l.text;lastChoice.lines.push(l.source)}
  }
  choices=choices.filter(c=>c.text.trim());
  // Restrict choices to the nearest coherent set after the selected prompt.
