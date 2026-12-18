@@ -184,7 +184,6 @@ final class ScanModel: ObservableObject {
 
     func handleTap(at point: CGPoint) async {
         guard tapToFocus, camera.isRunning, !isScanning else { return }
-        camera.focus(at: point)
         guard let frame = camera.latestFrameImage() else {
             status = "The camera hasn't delivered a frame yet — wait a second and tap again."
             return
@@ -356,9 +355,12 @@ public struct ContentView: View {
     private var cameraSection: some View {
         ZStack(alignment: .top) {
             if model.camera.isRunning {
-                CameraPreviewView(session: model.camera.session, boxes: model.overlayBoxes) { point in
-                    Task { await model.handleTap(at: point) }
-                }
+                CameraPreviewView(
+                    session: model.camera.session,
+                    boxes: model.overlayBoxes,
+                    onTap: { point in Task { await model.handleTap(at: point) } },
+                    onFocus: { point in model.camera.focus(at: point) }
+                )
                 .frame(height: 380)
                 .cornerRadius(14)
             } else {
