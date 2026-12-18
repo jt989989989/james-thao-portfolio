@@ -7,7 +7,7 @@
 :root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--teal:#55d6c2;--gold:#f3c66b;--green:#45f0a4;--red:#ff7777}
 *{box-sizing:border-box}body{margin:0;background:#02050a;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;overflow:hidden;padding:0}
 main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding:0}.brand{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:14px;font-size:10px;letter-spacing:.13em;color:#d9e8f4;font-weight:800;text-shadow:0 1px 5px #000}.intro{display:none}
-.camera{position:fixed;inset:0;background:#02050a;overflow:hidden;aspect-ratio:auto;border:0;border-radius:0}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:12% 4% 18%;border:1px dashed #ffffff55;border-radius:10px;pointer-events:none}.hud{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:12px;right:12px;background:#07131dcc;border:1px solid #ffffff30;padding:7px 10px;border-radius:8px;font-size:11px;color:#f4f7fb;z-index:3;max-height:48px;overflow:hidden}.scan-summary{display:none}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
+.camera{position:fixed;inset:0;background:#02050a;overflow:hidden;aspect-ratio:auto;border:0;border-radius:0}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:12% 4% 18%;border:1px solid #ffffff22;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px #00000008}.hud{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:12px;right:12px;background:#07131dcc;border:1px solid #ffffff30;padding:7px 10px;border-radius:8px;font-size:11px;color:#f4f7fb;z-index:3;max-height:48px;overflow:hidden}.scan-summary{display:none}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
 .controls{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin:0}.btn{min-height:44px;border-radius:12px;border:1px solid #ffffff44;background:#101b2cdd;color:var(--text);font-weight:700;padding:10px 8px;font-size:13px;backdrop-filter:blur(10px)}.primary{background:#facc15;border-color:#facc15;color:#17130a}.btn:disabled{opacity:.45}.status{position:fixed;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 66px);font-size:11px;color:#fff;text-shadow:0 1px 4px #000;margin:0;pointer-events:none}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head>
 <body><main>
@@ -70,14 +70,14 @@ function choiceStart(s){
  return text?{label,text}:null;
 }
 function understand(lines,canvasHeight){
- const records=lines.map(l=>({...l,text:l.text.trim()})).filter(l=>l.text);
+ const records=lines.map(l=>({...l,text:l.text.trim()})).filter(l=>l.text&&l.confidence>=25);
  const prompts=records.filter(l=>isPrompt(l.text));
  let prompt=prompts.sort((a,b)=>Math.abs((a.bbox.y0+a.bbox.y1)/2-canvasHeight*.43)-Math.abs((b.bbox.y0+b.bbox.y1)/2-canvasHeight*.43))[0]||null;
  // If OCR omitted punctuation/interrogative lead-in, use the strongest sentence immediately above the first option.
  const tagged=records.map(l=>({...l,source:l,choice:choiceStart(l.text)}));
  const firstChoice=tagged.findIndex(l=>l.choice);
  if(!prompt&&firstChoice>0){prompt=tagged.slice(0,firstChoice).filter(l=>l.text.length>12).slice(-1)[0]||null}
- if(!prompt&&firstChoice<0){prompt=records.filter(l=>l.text.length>18).sort((a,b)=>(b.confidence||0)-(a.confidence||0))[0]||null}
+
  let choices=[],lastChoice=null;
  for(const l of tagged){
   if(l.choice){const existing=choices.find(c=>c.label===l.choice.label);if(existing){lastChoice=existing;existing.text+=' '+l.choice.text;existing.lines.push(l)}else{lastChoice={label:l.choice.label,text:l.choice.text,lines:[l.source]};choices.push(lastChoice)}}
@@ -105,7 +105,7 @@ function paint(){
 async function scan(){
  if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;
  try{
-  const w=video.videoWidth,h=video.videoHeight;const crop={x:0,y:0,w,h};
+  const w=video.videoWidth,h=video.videoHeight;const crop={x:Math.round(w*.04),y:Math.round(h*.12),w:Math.round(w*.92),h:Math.round(h*.70)};
   const base=document.createElement('canvas');base.width=crop.w;base.height=crop.h;base.getContext('2d').drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
   const ocr=await getWorker();let best=null;
   for(const mode of ['normal','contrast']){
@@ -124,7 +124,7 @@ async function scan(){
  finally{busy=false;$('scan').disabled=false}
 }
 $('start').addEventListener('click',startCamera);$('scan').addEventListener('click',scan);
-$('guide').hidden=true;
+$('guide').hidden=false;
 $('live').addEventListener('click',()=>{live=!live;$('live').textContent=live?'Stop live':'Live scan';if(live){status('Live scan running. OCR updates approximately every 2.5 seconds.');liveTimer=setInterval(()=>{if(!busy)scan()},2500)}else{clearInterval(liveTimer);status('Live scan paused.')}});
 window.addEventListener('pagehide',()=>{clearInterval(liveTimer);if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate()});
 resizeOverlay();
