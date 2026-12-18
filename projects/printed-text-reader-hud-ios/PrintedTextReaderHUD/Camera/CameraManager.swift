@@ -19,6 +19,7 @@ public final class CameraManager: NSObject, ObservableObject {
     private let bufferLock = NSLock()
     private var latestBuffer: CVPixelBuffer?
     private var latestSequence = 0
+    private var activeDevice: AVCaptureDevice?
     private let ciContext = CIContext()
 
     override public init() {
@@ -43,7 +44,16 @@ public final class CameraManager: NSObject, ObservableObject {
             if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
                let input = try? AVCaptureDeviceInput(device: device),
                self.session.canAddInput(input) {
+                self.activeDevice = device
                 self.session.addInput(input)
+                try? device.lockForConfiguration()
+                if device.isFocusModeSupported(.continuousAutoFocus) {
+                    device.focusMode = .continuousAutoFocus
+                }
+                if device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposureMode = .continuousAutoExposure
+                }
+                device.unlockForConfiguration()
             }
             self.output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             self.output.alwaysDiscardsLateVideoFrames = true
@@ -61,6 +71,38 @@ public final class CameraManager: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             self?.session.stopRunning()
             DispatchQueue.main.async { self?.isRunning = false }
+        }
+    }
+
+    /// Drive the physical camera focus and exposure toward a tap in the
+    /// preview. Coordinates are normalized 0...1 with a top-left origin.
+    public func focus(at point: CGPoint) {
+        let x = min(1, max(0, point.x))
+        let y = min(1, max(0, point.y))
+        sessionQueue.async { [weak self] in
+            guard let device = self?.activeDevice else { return }
+            do {
+                try device.lockForConfiguration()
+                let focusPoint = CGPoint(x: x, y: y)
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = focusPoint
+                }
+                if device.isFocusModeSupported(.continuousAutoFocus) {
+                    device.focusMode = .continuousAutoFocus
+                } else if device.isFocusModeSupported(.autoFocus) {
+                    device.focusMode = .autoFocus
+                }
+                if device.isExposurePointOfInterestSupported {
+                    device.exposurePointOfInterest = focusPoint
+                }
+                if device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposureMode = .continuousAutoExposure
+                }
+                device.unlockForConfiguration()
+            } catch {
+                // Keep the existing continuous camera settings if a
+                // device temporarily refuses a focus-point update.
+            }
         }
     }
 
