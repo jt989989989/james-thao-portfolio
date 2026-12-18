@@ -23,7 +23,7 @@ This repository is my project index for programming and IT roles. Each project i
 | [Lead Generator](projects/lead-generator/) | My CLI that finds small business leads from Google Maps data via the official Places API — scores and dedupes them into a CSV, filters by rating range and open-now status, and prints a top-10 summary | Python (stdlib only) | Automation / data / sales ops |
 | [Password Strength Checker](projects/password-strength-checker/) | My defensive CLI that scores a password 0–100 and explains why — length, variety, common words, patterns; runs locally, never sends or saves a password | Python (stdlib only) | Security / defensive |
 | [Secret Scanner](projects/secret-scanner/) | My defensive CLI for scanning a codebase for leaked secrets — AWS keys, GitHub/Slack tokens, JWTs, private keys, Stripe keys, passwords, .env secrets, high-entropy strings; reports file, line, rule, and severity, with a --min-severity CI filter (v2) | Python (stdlib only) | Security / defensive |
-| [Recon Scanner](projects/recon-scanner/) | My passive recon CLI: finds subdomains from Certificate Transparency (crt.sh), checks DNS liveness, and grades security headers + TLS on a domain; public data and one normal request only | Python (stdlib only) | Security / bug bounty |
+| [Recon Scanner](projects/recon-scanner/) | My passive recon CLI: finds subdomains from Certificate Transparency (crt.sh), checks DNS liveness, grades security headers + TLS, and grades SPF/DMARC email authentication so I can spot spoofable domains; public data and normal requests only | Python (stdlib only) | Security / bug bounty |
 | [SQL Detective](projects/sql-detective/) | My fun SQL practice game: solve the case of the missing mascot by writing real SQL queries against a fictional SQLite database; hints and a checker included | Python (stdlib only, sqlite3) | SQL / databases / games |
 | [SQL Injection Lab](projects/sql-injection-lab/) | My educational local only lab: try classic injection payloads against a deliberately vulnerable login, then see the same payloads fail against parameterized queries; spot-it and fix-it guide included | Python (stdlib only, sqlite3) | Security / defensive |
 | [Phishing Email Detector](projects/phishing-email-detector/) | My local ML email classifier: Naive Bayes word model trained on built-in fictional samples plus rule signals (urgency, credential requests, Reply-To mismatch, deceptive links, risky attachments); v2 adds typosquat-domain detection, deeper suspicious-URL checks (punycode, @ trick, percent-encoded hosts) and attachment-risk checks (double extensions, macro files, password in the email); v3 makes the model trainable on your own labeled emails (`--train`, `--save-model` / `--load-model`) and adds an accuracy report (`--evaluate`: confusion matrix + precision / recall / F1) with a held-out testset scoring 8/8; scores an email 0–100 and explains why | Python (stdlib only) | Security / AI / defensive |
@@ -109,7 +109,8 @@ cd ../secret-scanner
 python -m unittest discover -s tests -v
 python secret_scanner.py samples/
 
-# Recon Scanner — 14 unit tests; offline demo finds 6 subdomains, grades headers D
+# Recon Scanner — 25 unit tests; offline demo finds 6 subdomains, grades headers D, SPF/DMARC ok
+# python recon_scanner.py example.com --email-only   # SPF/DMARC spoofing check only
 cd ../recon-scanner
 python -m unittest discover -s tests -v
 python recon_scanner.py --demo

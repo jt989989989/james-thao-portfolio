@@ -1,0 +1,1 @@
+{"domain": "example.com", "spf_txt": ["v=spf1 include:_spf.example.net mx ~all"], "dmarc_txt": ["v=DMARC1; p=quarantine; pct=50; rua=mailto:dmarc@example.com"]}
