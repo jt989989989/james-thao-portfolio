@@ -163,7 +163,7 @@ final class ScanModel: ObservableObject {
         if let confidence = read.ocrConfidencePercent, confidence < 35 {
             results = []
             updateOverlay()
-            status = "Text recognition is too uncertain (OCR \\(confidence)%). Hold the phone steady, move closer, and scan again."
+            status = "Text recognition is too uncertain (OCR \(confidence)%). Hold the phone steady, move closer, and scan again."
             return
         }
 
