@@ -73,6 +73,18 @@ function parseResult(text) {
 }
 
 async function runFreeModel(env, image, ocrText) {
+  try {
+    return await runFreeModelOnce(env, image, ocrText);
+  } catch (error) {
+    const message = error?.message || String(error || "");
+    if (!/agreement|license|5016/i.test(message)) throw error;
+    // First use on an account: agree to the Meta license once, then retry.
+    await env.AI.run(FREE_MODEL, { prompt: "agree" });
+    return runFreeModelOnce(env, image, ocrText);
+  }
+}
+
+async function runFreeModelOnce(env, image, ocrText) {
   const response = await env.AI.run(FREE_MODEL, {
     messages: [
       { role: "system", content: INSTRUCTIONS },
