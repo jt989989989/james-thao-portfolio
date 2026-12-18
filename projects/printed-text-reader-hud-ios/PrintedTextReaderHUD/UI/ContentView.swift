@@ -160,7 +160,7 @@ final class ScanModel: ObservableObject {
         if read.hasIncompleteChoices {
             results = []
             updateOverlay()
-            status = "Question detected, but the answer choices look incomplete (\\(read.detectedChoiceCount) found). Center the question and all choices, then scan again."
+            status = "Question detected, but the answer choices look incomplete (\(read.detectedChoiceCount) found). Center the question and all choices, then scan again."
             return
         }
 
