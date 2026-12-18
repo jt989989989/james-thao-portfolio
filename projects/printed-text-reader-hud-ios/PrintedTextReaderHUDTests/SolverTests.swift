@@ -333,6 +333,16 @@ final class SolverTests: XCTestCase {
         XCTAssertTrue(read.hasIncompleteChoices)
     }
 
+    func testQuestionStemWithoutQuestionMarkIsRecognized() {
+        let read = RecognizedText(lines: [
+            RecognizedLine(text: "Determine the value of x",
+                           box: TextBox(x0: 0.1, y0: 0.2, x1: 0.7, y1: 0.27), confidence: 0.95),
+            RecognizedLine(text: "A. 2", box: TextBox(x0: 0.1, y0: 0.4, x1: 0.25, y1: 0.45), confidence: 0.95),
+            RecognizedLine(text: "B. 4", box: TextBox(x0: 0.1, y0: 0.5, x1: 0.25, y1: 0.55), confidence: 0.95)
+        ])
+        XCTAssertTrue(read.hasQuestionStem)
+    }
+
     func testLikelyMultipleChoiceWithoutOptionsIsHeldForRescan() {
         let read = RecognizedText(lines: [
             RecognizedLine(text: "Which of the following protocols encrypts web traffic?",
