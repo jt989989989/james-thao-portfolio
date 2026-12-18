@@ -5,18 +5,16 @@
 <title>Printed Text Reader HUD — Perception Test</title>
 <style>
 :root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--teal:#55d6c2;--gold:#f3c66b;--green:#45f0a4;--red:#ff7777}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1a2b43 0,#080d18 58%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
-main{max-width:820px;margin:auto;padding:18px 0 34px}.brand{font-size:12px;letter-spacing:.16em;color:var(--teal);font-weight:800}.intro h1{font-size:27px;margin:8px 0}.intro p,.hint{color:var(--muted);font-size:13px;line-height:1.5}
-.camera{position:relative;background:#02050a;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:4/3}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:10% 5%;border:1px dashed #55d6c299;border-radius:10px;pointer-events:none}.hud{position:absolute;top:8px;left:8px;right:8px;background:#07131de8;border:1px solid #55d6c277;padding:7px 9px;border-radius:8px;font-size:11px;color:#c7fff4;z-index:3}.scan-summary{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#07131de8;border:1px solid #26364e;padding:8px 10px;border-radius:9px;font-size:11px;color:#e8eef7;z-index:3}.scan-summary b{color:#facc15}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
-.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:12px 0}.btn{min-height:47px;border-radius:11px;border:1px solid var(--line);background:#172338;color:var(--text);font-weight:700;padding:11px}.primary{background:var(--teal);border-color:var(--teal);color:#061512}.btn:disabled{opacity:.45}.status{font-size:12px;color:var(--muted);margin:8px 2px}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(min-width:650px){.intro h1{font-size:34px}.controls{grid-template-columns:repeat(4,1fr)}}
+*{box-sizing:border-box}body{margin:0;background:#02050a;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;overflow:hidden;padding:0}
+main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding:0}.brand{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:14px;font-size:10px;letter-spacing:.13em;color:#d9e8f4;font-weight:800;text-shadow:0 1px 5px #000}.intro{display:none}
+.camera{position:fixed;inset:0;background:#02050a;overflow:hidden;aspect-ratio:auto;border:0;border-radius:0}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:12% 4% 18%;border:1px dashed #ffffff55;border-radius:10px;pointer-events:none}.hud{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:12px;right:12px;background:#07131dcc;border:1px solid #ffffff30;padding:7px 10px;border-radius:8px;font-size:11px;color:#f4f7fb;z-index:3;max-height:48px;overflow:hidden}.scan-summary{display:none}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
+.controls{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin:0}.btn{min-height:44px;border-radius:12px;border:1px solid #ffffff44;background:#101b2cdd;color:var(--text);font-weight:700;padding:10px 8px;font-size:13px;backdrop-filter:blur(10px)}.primary{background:#facc15;border-color:#facc15;color:#17130a}.btn:disabled{opacity:.45}.status{position:fixed;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 66px);font-size:11px;color:#fff;text-shadow:0 1px 4px #000;margin:0;pointer-events:none}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head>
 <body><main>
-<div class="brand">PRINTED TEXT READER · PERCEPTION ENGINE TEST</div>
-<section class="intro"><h1>Printed Text Reader</h1><p>Frame one complete question and its answer choices. Key scan information appears directly on the camera view.</p></section>
-<div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="guide" id="guide"></div><div class="hud" id="hud">CAMERA OFF · READY</div><div class="scan-summary" id="scanSummary"><span>OCR <b id="confidence">—</b></span><span>Choices <b id="count">0 / 4</b></span><span>Question <b id="found">Not found</b></span></div><div class="placeholder" id="placeholder">Tap Start camera, allow Safari access, then frame one complete question and its choices.</div></div>
-<div class="controls"><button class="btn primary" id="start">Start camera</button><button class="btn" id="scan" disabled>Scan frame</button><button class="btn" id="live" disabled>Start live scan</button><button class="btn" id="full">Use full frame</button></div>
-<div class="status" id="status">Camera is off. Tap Start camera to begin.</div>
+<div class="brand">PRINTED TEXT READER</div>
+<div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="guide" id="guide"></div><div class="hud" id="hud">CAMERA OFF</div><div class="placeholder" id="placeholder">Tap Start to open the full-screen camera. Frame one question and its choices.</div></div>
+<div class="controls"><button class="btn primary" id="start">Start camera</button><button class="btn" id="scan" disabled>Scan</button><button class="btn" id="live" disabled>Live scan</button></div>
+<div class="status" id="status">Camera is off.</div>
 </main>
 <script type="module">
 const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),ctx=overlay.getContext('2d');
@@ -93,7 +91,8 @@ function understand(lines,canvasHeight){
 function paint(){
  const r=overlay.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);if(!last)return;
  const {lines,crop,source,scale}=last;
- const mapX=x=>(crop.x+x/scale)/source.w*r.width,mapY=y=>(crop.y+y/scale)/source.h*r.height;
+ const coverScale=Math.max(r.width/source.w,r.height/source.h),offsetX=(r.width-source.w*coverScale)/2,offsetY=(r.height-source.h*coverScale)/2;
+ const mapX=x=>(crop.x+x/scale)*coverScale+offsetX,mapY=y=>(crop.y+y/scale)*coverScale+offsetY;
  for(const l of lines){
   const s=l.text.trim(),q=last.model.prompt&&l===last.model.prompt,c=last.model.choices.find(o=>o.lines.includes(l));
   if(!q&&!c)continue;
@@ -106,7 +105,7 @@ function paint(){
 async function scan(){
  if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;
  try{
-  const w=video.videoWidth,h=video.videoHeight;let crop=full?{x:0,y:0,w,h}:{x:Math.round(w*.04),y:Math.round(h*.08),w:Math.round(w*.92),h:Math.round(h*.84)};
+  const w=video.videoWidth,h=video.videoHeight;const crop={x:0,y:0,w,h};
   const base=document.createElement('canvas');base.width=crop.w;base.height=crop.h;base.getContext('2d').drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
   const ocr=await getWorker();let best=null;
   for(const mode of ['normal','contrast']){
@@ -118,19 +117,15 @@ async function scan(){
   }
   const model=understand(best.lines,base.height);
   last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale};paint();
-  $('confidence').textContent=Math.round(best.mean)+'%';$('count').textContent=model.choices.length+' / 4';$('found').textContent=model.prompt?'Found':'Not found';
-  const labels=model.choices.map(c=>c.label),missing=['A','B','C','D'].filter(x=>!labels.includes(x)),warnings=[];
-  if(best.mean<55)warnings.push('Text recognition confidence is low ('+Math.round(best.mean)+'%).');
-  if(!model.prompt)warnings.push('Question classification is uncertain.');
-  if(missing.length)warnings.push('Missing choice labels: '+missing.join(', ')+'. Do not treat this as a complete question.');
-  $('hud').textContent=warnings.length?'SCAN INCOMPLETE · '+warnings.join(' '):'QUESTION + '+model.choices.length+' CHOICES DETECTED';
-  status('Scan complete. Key results are displayed on the camera view.');
+  const labels=model.choices.map(c=>c.label),missing=['A','B','C','D'].filter(x=>!labels.includes(x));
+  $('hud').textContent=model.prompt?'QUESTION FOUND · '+model.choices.length+'/4 CHOICES'+(missing.length?' · INCOMPLETE':''):'QUESTION NOT FOUND';
+  status('Scan complete.');
  }catch(e){status('Scan failed: '+e.message)}
  finally{busy=false;$('scan').disabled=false}
 }
 $('start').addEventListener('click',startCamera);$('scan').addEventListener('click',scan);
-$('full').addEventListener('click',()=>{full=!full;$('guide').hidden=full;$('full').textContent=full?'Use question guide':'Use full frame';status(full?'Full-frame capture selected.':'Question guide selected.')});
-$('live').addEventListener('click',()=>{live=!live;$('live').textContent=live?'Stop live scan':'Start live scan';if(live){status('Live scan running. OCR updates approximately every 2.5 seconds.');liveTimer=setInterval(()=>{if(!busy)scan()},2500)}else{clearInterval(liveTimer);status('Live scan paused.')}});
+$('guide').hidden=true;
+$('live').addEventListener('click',()=>{live=!live;$('live').textContent=live?'Stop live':'Live scan';if(live){status('Live scan running. OCR updates approximately every 2.5 seconds.');liveTimer=setInterval(()=>{if(!busy)scan()},2500)}else{clearInterval(liveTimer);status('Live scan paused.')}});
 window.addEventListener('pagehide',()=>{clearInterval(liveTimer);if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate()});
 resizeOverlay();
 </script></body></html>
