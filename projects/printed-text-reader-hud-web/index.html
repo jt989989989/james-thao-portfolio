@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<title>Printed Text Reader HUD — Web Test</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--accent:#55d6c2;--gold:#f3c66b;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1a2b43 0,#080d18 58%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+main{max-width:760px;margin:0 auto;padding:18px 0 34px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.brand{font-size:12px;letter-spacing:.16em;color:var(--accent);font-weight:800}.tag{font-size:11px;border:1px solid #42635f;color:#9ce9dc;padding:6px 9px;border-radius:30px}.intro h1{font-size:27px;line-height:1.12;margin:5px 0 8px}.intro p{color:var(--muted);font-size:14px;line-height:1.45;margin:0 0 18px}
+.camera{background:#02050a;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;aspect-ratio:4/3;display:grid;place-items:center}.camera video{width:100%;height:100%;object-fit:cover}.placeholder{position:absolute;text-align:center;color:#aebbd0;padding:20px;font-size:14px}.frame{position:absolute;inset:12% 6%;border:1px solid #55d6c2aa;border-radius:10px;pointer-events:none;box-shadow:0 0 0 999px #0002}.frame:after{content:"QUESTION + ANSWERS";position:absolute;top:-22px;left:0;font-size:10px;letter-spacing:.12em;color:#9ce9dc}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.btn{border:1px solid var(--line);background:#172338;color:var(--text);padding:13px 12px;border-radius:12px;font-weight:700;font-size:14px;min-height:48px}.btn.primary{background:var(--accent);color:#061512;border-color:var(--accent)}.btn:disabled{opacity:.45}.btn.subtle{background:transparent}.wide{grid-column:1/-1}
+.statusline{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin:8px 2px 14px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#74849a;margin-right:6px}.dot.good{background:var(--accent)}.dot.warn{background:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px}.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}.metric strong{display:block;font-size:20px;margin-top:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin-top:10px}.card h2{font-size:14px;letter-spacing:.04em;margin:0 0 10px}.hint{color:var(--muted);font-size:12px;line-height:1.45}.result{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.choice{padding:8px 10px;border:1px solid #2a3b53;border-radius:9px;margin:6px 0;font-size:14px;line-height:1.4}.empty{color:#8797ad;font-size:13px}.warnbox{border-left:3px solid var(--gold);padding:9px 11px;background:#2a2519;color:#f5dca4;font-size:12px;line-height:1.45;border-radius:5px;margin-top:10px}
+footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
+@media(min-width:620px){.intro h1{font-size:34px}.controls{grid-template-columns:repeat(3,1fr)}.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="brand">PRINTED TEXT READER</div><div class="tag">BROWSER TEST BUILD</div></div>
+ <section class="intro"><h1>Point. Scan. Read.</h1><p>Live camera OCR test for printed questions and multiple-choice options. The scan runs on your device; the image is not uploaded.</p></section>
+ <div class="camera">
+  <video id="video" autoplay muted playsinline></video>
+  <div class="placeholder" id="placeholder">Tap <b>Start camera</b> and allow Safari to use your camera.</div>
+  <div class="frame" id="frame" hidden></div>
+ </div>
+ <div class="controls">
+  <button class="btn primary" id="start">Start camera</button>
+  <button class="btn" id="scan" disabled>Scan question</button>
+  <button class="btn subtle" id="switch">Use full frame</button>
+ </div>
+ <div class="statusline"><span><i class="dot" id="dot"></i><span id="status">Camera not started</span></span><span id="engine">OCR engine: not loaded</span></div>
+ <div class="grid">
+  <div class="metric"><small>OCR confidence</small><strong id="confidence">—</strong></div>
+  <div class="metric"><small>Choices found</small><strong id="choiceCount">0</strong></div>
+  <div class="metric"><small>Question found</small><strong id="questionFound">No</strong></div>
+ </div>
+ <section class="card"><h2>DETECTED QUESTION</h2><div class="result" id="question"><span class="empty">Your detected question will appear here.</span></div></section>
+ <section class="card"><h2>MULTIPLE-CHOICE OPTIONS</h2><div id="choices" class="empty">No options detected yet.</div><div id="quality" class="warnbox" hidden></div></section>
+ <section class="card"><h2>FULL OCR TRANSCRIPTION</h2><div class="result" id="transcript"><span class="empty">The recognized text will appear here.</span></div></section>
+ <div class="controls"><button class="btn subtle wide" id="clear">Clear results</button></div>
+ <footer>Prototype only. This build tests camera access, OCR, question-stem detection, choice extraction, and OCR confidence. It does not generate answers yet. Use printed practice material you are allowed to scan. For best results, hold the phone steady, keep the full question and all choices inside the guide, and use bright even lighting.</footer>
+</main>
+<script type="module">
+import { createWorker } from 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm';
+const $ = id => document.getElementById(id);
+const video=$('video'), startBtn=$('start'), scanBtn=$('scan'), switchBtn=$('switch');
+let stream=null, worker=null, fullFrame=false, scanning=false;
+function setStatus(message,kind=''){$('status').textContent=message;$('dot').className='dot '+kind}
+function setBusy(on){scanning=on;scanBtn.disabled=on||!stream;startBtn.disabled=on;scanBtn.textContent=on?'Scanning…':'Scan question'}
+async function loadOCR(){
+ if(worker)return worker;
+ $('engine').textContent='OCR engine: loading…';
+ worker=await createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')$('status').textContent='Reading text '+Math.round((m.progress||0)*100)+'%';}});
+ $('engine').textContent='OCR engine: ready';return worker;
+}
+async function startCamera(){
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera access requires a secure HTTPS page in a supported browser.');
+  setStatus('Requesting camera permission…');
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+  video.srcObject=stream;await video.play();
+  $('placeholder').hidden=true;$('frame').hidden=false;scanBtn.disabled=false;
+  startBtn.textContent='Camera ready';setStatus('Rear camera ready','good');
+ }catch(e){setStatus(e.message||'Could not start camera','warn');$('placeholder').hidden=false;$('placeholder').textContent='Camera could not start. Check Safari camera permission and reload this page.';}
+}
+function splitText(lines){
+ const choices=[];const ordinary=[];
+ for(const raw of lines){
+  const line=raw.trim();if(!line)continue;
+  const m=line.match(/^\(?([A-E])\)?[.)\-:]\s*(.+)$/i);
+  if(m){choices.push({label:m[1].toUpperCase(),text:m[2].trim()});continue;}
+  const inline=[...line.matchAll(/(?:^|\s)\(?([A-E])\)?[.)\-:]\s+(.+?)(?=(?:\s+\(?[A-E]\)?[.)\-:]\s+)|$)/gi)];
+  if(inline.length>=2){for(const x of inline)choices.push({label:x[1].toUpperCase(),text:x[2].trim()});continue;}
+  ordinary.push(line);
+ }
+ const qIndex=ordinary.findIndex(t=>t.includes('?')||/^(what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define)\b/i.test(t));
+ let question=qIndex>=0?ordinary[qIndex]:'';
+ if(!question&&ordinary.length)question=ordinary.reduce((a,b)=>b.length>a.length?b:a,'');
+ return {question,choices,ordinary};
+}
+async function scan(){
+ if(!stream||scanning)return;
+ if(video.readyState<2){setStatus('Camera is still warming up','warn');return}
+ setBusy(true);
+ try{
+  setStatus('Preparing image…');
+  const w=video.videoWidth,h=video.videoHeight,canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  let sx=0,sy=0,sw=w,sh=h;
+  if(!fullFrame){sx=Math.round(w*.05);sy=Math.round(h*.12);sw=Math.round(w*.90);sh=Math.round(h*.76);}
+  const maxWidth=1800,scale=Math.min(1,maxWidth/sw);
+  canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
+  ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+  setStatus('Loading on-device OCR…');
+  const ocr=await loadOCR();
+  setStatus('Recognizing text…');
+  const result=await ocr.recognize(canvas);
+  const data=result.data, lines=(data.lines||[]).filter(l=>l.text&&l.text.trim());
+  const texts=lines.map(l=>l.text.trim());
+  const parsed=splitText(texts);
+  const conf=typeof data.confidence==='number'?data.confidence:(lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0);
+  $('confidence').textContent=Math.round(conf)+'%';
+  $('choiceCount').textContent=parsed.choices.length;
+  $('questionFound').textContent=parsed.question?'Yes':'No';
+  $('question').textContent=parsed.question||'No clear question stem detected. Try centering the question and scanning again.';
+  $('choices').innerHTML='';
+  if(parsed.choices.length){
+   parsed.choices.forEach(c=>{const el=document.createElement('div');el.className='choice';el.textContent=c.label+'. '+c.text;$('choices').appendChild(el);});
+  }else{$('choices').textContent='No multiple-choice options detected.';$('choices').className='empty';}
+  $('transcript').textContent=texts.join('\n')||'No text recognized. Try better lighting or move closer.';
+  const labels=parsed.choices.map(c=>c.label),unique=[...new Set(labels)],complete=['A','B','C','D'].every(x=>unique.includes(x));
+  const warnings=[];
+  if(conf<55)warnings.push('OCR confidence is low. Hold steady, improve lighting, and scan again.');
+  if(!parsed.question)warnings.push('Question stem was not confidently identified.');
+  if(parsed.choices.length&&(!complete||unique.length!==parsed.choices.length))warnings.push('Choice labels may be missing, duplicated, or out of sequence. Reframe the full set of options.');
+  if(!parsed.choices.length)warnings.push('No choices were extracted. Make sure every option is visible inside the guide.');
+  $('quality').hidden=!warnings.length;$('quality').textContent=warnings.join(' ');
+  setStatus(warnings.length?'Scan complete — review capture':'Scan complete','good');
+ }catch(e){setStatus('Scan failed: '+(e.message||e),'warn');$('quality').hidden=false;$('quality').textContent='OCR could not complete. Check your internet connection for the initial OCR engine download, then try again.';}
+ finally{setBusy(false)}
+}
+startBtn.addEventListener('click',startCamera);
+scanBtn.addEventListener('click',scan);
+switchBtn.addEventListener('click',()=>{fullFrame=!fullFrame;$('frame').hidden=fullFrame;switchBtn.textContent=fullFrame?'Use question guide':'Use full frame';setStatus(fullFrame?'Full-frame scan selected':'Question guide selected');});
+$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate();});
+</script>
+</body>
+</html>
