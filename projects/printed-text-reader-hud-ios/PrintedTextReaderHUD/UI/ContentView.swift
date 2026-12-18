@@ -153,6 +153,17 @@ final class ScanModel: ObservableObject {
         ocrConfidencePercent = read.ocrConfidencePercent
         questionStructureDetected = read.hasQuestionStem
         detectedChoiceCount = read.detectedChoiceCount
+
+        // Never let a visibly incomplete multiple-choice read reach the
+        // answer engine. A confident answer to a partial question is worse
+        // than asking the wearer to reframe and scan again.
+        if read.hasIncompleteChoices {
+            results = []
+            updateOverlay()
+            status = "Question detected, but the answer choices look incomplete (\\(read.detectedChoiceCount) found). Center the question and all choices, then scan again."
+            return
+        }
+
         results = await solver.solve(read.text)
         updateOverlay()
         let solved = results.filter { $0.result.status == .solved }.count
