@@ -1,5 +1,7 @@
 # Life of a Man
 
+**Play it live:** https://jt989989989.github.io/james-thao-portfolio/projects/life-of-a-man/
+
 I built this satire board game life sim so I could watch a man ruin his own
 life one year at a time: ages 18 to death, every lap around the board a bad
 decision waiting to happen. My purpose was a game that is funny because it
