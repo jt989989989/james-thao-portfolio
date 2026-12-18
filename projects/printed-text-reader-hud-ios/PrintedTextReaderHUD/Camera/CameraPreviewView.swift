@@ -33,11 +33,13 @@ public struct CameraPreviewView: UIViewRepresentable {
     public let session: AVCaptureSession
     public var boxes: [CameraOverlayBox]
     public var onTap: ((CGPoint) -> Void)?
+    public var onFocus: ((CGPoint) -> Void)?
 
-    public init(session: AVCaptureSession, boxes: [CameraOverlayBox] = [], onTap: ((CGPoint) -> Void)? = nil) {
+    public init(session: AVCaptureSession, boxes: [CameraOverlayBox] = [], onTap: ((CGPoint) -> Void)? = nil, onFocus: ((CGPoint) -> Void)? = nil) {
         self.session = session
         self.boxes = boxes
         self.onTap = onTap
+        self.onFocus = onFocus
     }
 
     public func makeUIView(context: Context) -> CameraPreviewUIView {
@@ -51,22 +53,32 @@ public struct CameraPreviewView: UIViewRepresentable {
 
     public func updateUIView(_ view: CameraPreviewUIView, context: Context) {
         context.coordinator.onTap = onTap
+        context.coordinator.onFocus = onFocus
         view.normalizedBoxes = boxes
         view.refreshOverlay()
     }
 
     public func makeCoordinator() -> Coordinator {
-        Coordinator(onTap: onTap)
+        Coordinator(onTap: onTap, onFocus: onFocus)
     }
 
     public final class Coordinator: NSObject {
         var onTap: ((CGPoint) -> Void)?
-        init(onTap: ((CGPoint) -> Void)?) { self.onTap = onTap }
+        var onFocus: ((CGPoint) -> Void)?
+        init(onTap: ((CGPoint) -> Void)?, onFocus: ((CGPoint) -> Void)?) {
+            self.onTap = onTap
+            self.onFocus = onFocus
+        }
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
             guard let view = gesture.view as? CameraPreviewUIView else { return }
             let point = gesture.location(in: view)
             let meta = view.previewLayer.metadataOutputRectConverted(
                 fromLayerRect: CGRect(x: point.x, y: point.y, width: 1, height: 1))
+            // OCR crop coordinates and physical camera focus coordinates are
+            // different coordinate spaces. Let AVFoundation convert the tap
+            // for focus so portrait rotation and aspect-fill cropping are handled.
+            let devicePoint = view.previewLayer.captureDevicePointConverted(fromLayerPoint: point)
+            onFocus?(devicePoint)
             onTap?(CGPoint(x: meta.midX, y: meta.midY))
         }
     }
