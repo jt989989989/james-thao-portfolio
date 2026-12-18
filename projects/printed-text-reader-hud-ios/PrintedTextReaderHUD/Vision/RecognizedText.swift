@@ -248,7 +248,10 @@ public struct RecognizedText: Sendable {
     }
 
     private func isQuestionLine(_ text: String) -> Bool {
-        text.contains("?") || regexContains(#"^\s*(?:question\s*)?\d{1,3}\s*[\)\.\:]\s+\S"#, in: text, options: [.caseInsensitive])
+        text.contains("?")
+            || regexContains(#"^\s*(?:question\s*)?\d{1,3}\s*[\)\.\:]\s+\S"#, in: text, options: [.caseInsensitive])
+            || regexContains(#"^\s*(what|which|who|whom|whose|where|when|why|how|find|calculate|determine|identify|select|choose|name|define)\b"#,
+                             in: text, options: [.caseInsensitive])
     }
 
     private func choiceLetter(of text: String) -> String? {
