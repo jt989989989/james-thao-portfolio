@@ -417,12 +417,12 @@ public struct ContentView: View {
                 }
                 HStack(spacing: 6) {
                     diagnosticPill(
-                        model.ocrConfidencePercent.map { "OCR \\($0)%" } ?? "OCR —",
+                        model.ocrConfidencePercent.map { "OCR \($0)%" } ?? "OCR —",
                         color: (model.ocrConfidencePercent ?? 0) >= 80 ? .green : ((model.ocrConfidencePercent ?? 0) >= 55 ? .orange : .red)
                     )
                     diagnosticPill(model.questionStructureDetected ? "QUESTION FOUND" : "QUESTION NOT CONFIRMED",
                                    color: model.questionStructureDetected ? .green : .orange)
-                    diagnosticPill("CHOICES \\(model.detectedChoiceCount)",
+                    diagnosticPill("CHOICES \(model.detectedChoiceCount)",
                                    color: model.detectedChoiceCount >= 2 ? .blue : .orange)
                     Spacer(minLength: 0)
                 }
