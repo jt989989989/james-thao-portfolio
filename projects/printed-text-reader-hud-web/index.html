@@ -19,7 +19,7 @@ main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding
 </main>
 <script type="module">
 const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),ctx=overlay.getContext('2d');
-const AI_ENDPOINT='https://YOUR-WORKER.workers.dev/analyze'; // Replace after deploying the Cloudflare Worker.
+const AI_ENDPOINT='https://printed-text-reader-hud-api.jt989989989.workers.dev/analyze'; // Replace after deploying the Cloudflare Worker.
 let stream=null,worker=null,busy=false,last=null,aiBusy=false,lastAiKey='';
 function status(s){$('status').textContent=s}
 function resizeOverlay(){const r=overlay.getBoundingClientRect(),d=window.devicePixelRatio||1;overlay.width=Math.round(r.width*d);overlay.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);paint()}
