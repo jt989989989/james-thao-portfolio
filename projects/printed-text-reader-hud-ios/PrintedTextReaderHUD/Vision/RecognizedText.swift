@@ -126,8 +126,12 @@ public struct RecognizedText: Sendable {
     public var detectedChoiceCount: Int { choiceBoxes().count }
 
     public var hasQuestionStem: Bool {
-        guard let box = stemBox() else { return false }
-        return box.width > 0.01 && box.height > 0.005
+        let sorted = lines.sorted { $0.box.centerY < $1.box.centerY }
+        let stemLines = sorted.prefix { !isChoiceLine($0.text) }
+        guard !stemLines.isEmpty else { return false }
+        if stemLines.contains(where: { isQuestionLine($0.text) }) { return true }
+        let stemText = stemLines.map(\.text).joined(separator: " ")
+        return choiceBoxes().count >= 2 && stemText.trimmingCharacters(in: .whitespaces).count >= 12
     }
 
     /// The box covering the question's lines — the stem lines before
