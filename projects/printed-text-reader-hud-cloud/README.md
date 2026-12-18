@@ -7,7 +7,7 @@ This Worker is the **text-only** cloud adapter. It accepts OCR text and optional
 Set Worker secrets/variables:
 
 - `OPENAI_API_KEY` — secret containing your OpenAI API key.
-- `OPENAI_MODEL` — an API model ID enabled for your account that supports the Responses API and Structured Outputs; choose it in the deployment environment rather than hardcoding a model into the apps.
+- `OPENAI_MODEL` — an API model ID enabled for your account that supports the Responses API and Structured Outputs. For the current flagship reasoning model, use `gpt-6.3-astra`; model selection remains server-side so it can be changed without rebuilding either client. API access and billing are separate from a ChatGPT subscription.
 - `ALLOWED_ORIGINS` — comma-separated exact browser origins allowed to call the endpoint. Include the deployed web app origin(s). Native iOS requests may omit Origin.
 
 In Cloudflare Worker settings, add a **Rate limiting** binding named `HUD_RATE_LIMITER`, keyed by the incoming IP address, with a conservative starting limit such as 20 requests per minute. The Worker deliberately returns 503 if the binding is missing; do not remove this fail-closed check for a public deployment.
