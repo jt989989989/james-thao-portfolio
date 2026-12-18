@@ -40,9 +40,10 @@ footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
  </div>
  <section class="card"><h2>DETECTED QUESTION</h2><div class="result" id="question"><span class="empty">Your detected question will appear here.</span></div></section>
  <section class="card"><h2>MULTIPLE-CHOICE OPTIONS</h2><div id="choices" class="empty">No options detected yet.</div><div id="quality" class="warnbox" hidden></div></section>
+ <section class="card"><h2>ANSWER</h2><div class="result" id="answer">Scan a complete question and its choices to check an answer.</div><div class="hint" id="answerDetail"></div><button class="btn primary wide" id="solve" disabled>Check answer</button></section>
  <section class="card"><h2>FULL OCR TRANSCRIPTION</h2><div class="result" id="transcript"><span class="empty">The recognized text will appear here.</span></div></section>
  <div class="controls"><button class="btn subtle wide" id="clear">Clear results</button></div>
- <footer>Prototype only. This build tests camera access, OCR, question-stem detection, choice extraction, and OCR confidence. It does not generate answers yet. Use printed practice material you are allowed to scan. For best results, hold the phone steady, keep the full question and all choices inside the guide, and use bright even lighting.</footer>
+ <footer>Prototype only. This build tests camera access, OCR, question grouping, choice extraction, and a limited reference-backed answer check. It may return no answer when evidence is insufficient. Use printed practice material you are allowed to scan. For best results, hold the phone steady, keep the full question and all choices inside the guide, and use bright even lighting.</footer>
 </main>
 <script type="module">
 import { createWorker } from 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm';
@@ -67,20 +68,88 @@ async function startCamera(){
   startBtn.textContent='Camera ready';setStatus('Rear camera ready','good');
  }catch(e){setStatus(e.message||'Could not start camera','warn');$('placeholder').hidden=false;$('placeholder').textContent='Camera could not start. Check Safari camera permission and reload this page.';}
 }
-function splitText(lines){
- const choices=[];const ordinary=[];
- for(const raw of lines){
-  const line=raw.trim();if(!line)continue;
-  const m=line.match(/^\(?([A-E])\)?[.)\-:]\s*(.+)$/i);
-  if(m){choices.push({label:m[1].toUpperCase(),text:m[2].trim()});continue;}
-  const inline=[...line.matchAll(/(?:^|\s)\(?([A-E])\)?[.)\-:]\s+(.+?)(?=(?:\s+\(?[A-E]\)?[.)\-:]\s+)|$)/gi)];
-  if(inline.length>=2){for(const x of inline)choices.push({label:x[1].toUpperCase(),text:x[2].trim()});continue;}
-  ordinary.push(line);
+function cleanOCRLine(raw){
+ return raw.replace(/^[\\s*•·»~+|]+/,'').replace(/^\\s*\\d+[.)]\\s*/,'').trim().replace(/^[*»~]+\\s*/,'').replace(/\\s+/g,' ');
+}
+function parseChoice(raw){
+ const s=raw.trim();
+ const m=s.match(/^[\\s*•·»~+|]*\\(?([A-D])\\)?\\s*[.)\\-:]\\s*(.+)$/i);
+ if(!m)return null;
+ let text=m[2].replace(/^[*»~+|]+\\s*/,'').trim();
+ if(!text || /^[A-D]$/i.test(text))return null;
+ return {label:m[1].toUpperCase(),text};
+}
+function isQuestionLine(s){
+ return /^(?:\\d+[.)]?\\s*)?(?:what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define|in what|according to)\\b/i.test(s)||/\\?\\s*$/.test(s);
+}
+function parseQuestionGroups(lines){
+ const records=lines.map((l,i)=>({raw:(l.text||'').trim(),text:cleanOCRLine(l.text||''),y:(l.bbox?.y0??i*20),conf:l.confidence??0})).filter(x=>x.text);
+ const groups=[];let current=null;
+ for(const rec of records){
+  const q=isQuestionLine(rec.text);
+  const choice=parseChoice(rec.raw)||parseChoice(rec.text);
+  if(q){
+   if(current)groups.push(current);
+   current={question:rec.text.replace(/^\\d+[.)]?\\s*/,''),choices:[],lines:[rec.text],y:rec.y,confidence:[rec.conf]};
+   continue;
+  }
+  if(!current){
+   current={question:'',choices:[],lines:[],y:rec.y,confidence:[]};
+  }
+  if(choice){
+   const prior=current.choices.find(c=>c.label===choice.label);
+   if(!prior)current.choices.push(choice);
+   else prior.text += ' '+choice.text;
+   current.confidence.push(rec.conf);
+  }else if(current.choices.length && rec.text.length>2 && !/^[*»~+|]+$/.test(rec.text)){
+   current.choices[current.choices.length-1].text+=' '+rec.text;
+   current.confidence.push(rec.conf);
+  }else{
+   current.lines.push(rec.text);
+   if(!current.question && rec.text.length>10)current.question=rec.text;
+   current.confidence.push(rec.conf);
+  }
  }
- const qIndex=ordinary.findIndex(t=>t.includes('?')||/^(what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define)\b/i.test(t));
- let question=qIndex>=0?ordinary[qIndex]:'';
- if(!question&&ordinary.length)question=ordinary.reduce((a,b)=>b.length>a.length?b:a,'');
- return {question,choices,ordinary};
+ if(current)groups.push(current);
+ return groups.filter(g=>g.question||g.choices.length);
+}
+async function lookupAnswer(question,choices){
+ const q=question.trim();
+ if(!q||!choices.length)return {status:'not-ready',message:'A question and its answer choices are required before solving.'};
+ // A few reliable, explicit facts are solved locally; other fact questions
+ // are checked against Wikipedia evidence, never guessed from OCR alone.
+ const localFacts=[
+  {test:/first president of the united states/i,answer:/george washington/i},
+  {test:/which president.*one.cent coin|president.*penny/i,answer:/abraham lincoln/i},
+  {test:/second president of the united states/i,answer:/john adams/i},
+  {test:/president resigned.*1974|watergate/i,answer:/richard nixon/i},
+  {test:/president elected.*four times|elected to office four times/i,answer:/franklin d\\.? roosevelt/i}
+ ];
+ for(const fact of localFacts){
+  if(fact.test.test(q)){
+   const hit=choices.find(c=>fact.answer.test(c.text));
+   if(hit)return {status:'solved',letter:hit.label,text:hit.text,detail:'Matched against a built-in verified fact.'};
+  }
+ }
+ try{
+  const url='https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&format=json&origin=*';
+  const response=await fetch(url);
+  if(!response.ok)throw new Error('Reference lookup unavailable');
+  const data=await response.json();
+  const pages=Object.values(data.query?.pages||{});
+  const evidence=pages.map(p=>(p.title+' '+(p.extract||'')).toLowerCase()).join(' ');
+  const scores=choices.map(c=>{
+   const words=c.text.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\\s+/).filter(w=>w.length>2);
+   const hits=words.filter(w=>evidence.includes(w));
+   return {...c,score:words.length?hits.length/words.length:0,hits:hits.length};
+  }).sort((a,b)=>b.score-a.score||b.hits-a.hits);
+  if(scores.length&&scores[0].hits>=2&&(scores.length===1||scores[0].score>scores[1].score)){
+   return {status:'suggested',letter:scores[0].label,text:scores[0].text,detail:'Best match against a Wikipedia reference extract. Verify the wording and source before relying on it.'};
+  }
+  return {status:'uncertain',message:'The reference lookup did not clearly distinguish one option. No answer selected.'};
+ }catch(e){
+  return {status:'unavailable',message:'Reference lookup unavailable. Check your connection; no answer was guessed.'};
+ }
 }
 async function scan(){
  if(!stream||scanning)return;
@@ -100,33 +169,55 @@ async function scan(){
   setStatus('Recognizing text…');
   const result=await ocr.recognize(canvas);
   const data=result.data, lines=(data.lines||[]).filter(l=>l.text&&l.text.trim());
-  const texts=lines.map(l=>l.text.trim());
-  const parsed=splitText(texts);
-  const conf=typeof data.confidence==='number'?data.confidence:(lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0);
-  $('confidence').textContent=Math.round(conf)+'%';
+  const groups=parseQuestionGroups(lines);
+  const allLines=lines.map(l=>l.text.trim());
+  const avg=lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0;
+  // Prefer the question nearest the vertical center of the guide; this
+  // reduces accidental mixing when several questions appear on a page.
+  const guideCenter=video.videoHeight*.50;
+  const selected=groups.filter(g=>g.question).sort((a,b)=>Math.abs((a.y||0)-guideCenter)-Math.abs((b.y||0)-guideCenter))[0]||groups[0];
+  const parsed=selected||{question:'',choices:[]};
+  $('confidence').textContent=Math.round(avg)+'%';
   $('choiceCount').textContent=parsed.choices.length;
   $('questionFound').textContent=parsed.question?'Yes':'No';
-  $('question').textContent=parsed.question||'No clear question stem detected. Try centering the question and scanning again.';
+  $('question').textContent=parsed.question||'No clear question stem detected. Center one question and all its choices, then scan again.';
   $('choices').innerHTML='';
   if(parsed.choices.length){
    parsed.choices.forEach(c=>{const el=document.createElement('div');el.className='choice';el.textContent=c.label+'. '+c.text;$('choices').appendChild(el);});
+   $('choices').className='';
   }else{$('choices').textContent='No multiple-choice options detected.';$('choices').className='empty';}
-  $('transcript').textContent=texts.join('\n')||'No text recognized. Try better lighting or move closer.';
-  const labels=parsed.choices.map(c=>c.label),unique=[...new Set(labels)],complete=['A','B','C','D'].every(x=>unique.includes(x));
+  $('transcript').textContent=allLines.join('\\n')||'No text recognized. Try better lighting or move closer.';
+  const labels=parsed.choices.map(c=>c.label),unique=[...new Set(labels)];
+  const complete=['A','B','C','D'].every(x=>unique.includes(x))&&unique.length===4;
   const warnings=[];
-  if(conf<55)warnings.push('OCR confidence is low. Hold steady, improve lighting, and scan again.');
+  if(avg<55)warnings.push('OCR confidence is low. Hold steady, improve lighting, and scan again.');
   if(!parsed.question)warnings.push('Question stem was not confidently identified.');
-  if(parsed.choices.length&&(!complete||unique.length!==parsed.choices.length))warnings.push('Choice labels may be missing, duplicated, or out of sequence. Reframe the full set of options.');
-  if(!parsed.choices.length)warnings.push('No choices were extracted. Make sure every option is visible inside the guide.');
+  if(parsed.choices.length&&(!complete||unique.length!==parsed.choices.length))warnings.push('Choice labels are incomplete or duplicated. Reframe one full question and all four options.');
+  if(!parsed.choices.length)warnings.push('No choices were extracted. Make sure all four options are visible inside the guide.');
   $('quality').hidden=!warnings.length;$('quality').textContent=warnings.join(' ');
+  $('solve').disabled=!(parsed.question&&complete);
+  $('answer').textContent=parsed.question&&complete?'Question and four options captured. Tap Check answer.':'Waiting for a complete question and A–D choices.';
+  $('answerDetail').textContent='';
+  window.currentQuestion=parsed.question;window.currentChoices=parsed.choices;
   setStatus(warnings.length?'Scan complete — review capture':'Scan complete','good');
  }catch(e){setStatus('Scan failed: '+(e.message||e),'warn');$('quality').hidden=false;$('quality').textContent='OCR could not complete. Check your internet connection for the initial OCR engine download, then try again.';}
  finally{setBusy(false)}
 }
+$('solve').addEventListener('click',async()=>{
+ const btn=$('solve');btn.disabled=true;btn.textContent='Checking…';
+ $('answer').textContent='Checking the question against available reference information…';
+ const result=await lookupAnswer(window.currentQuestion||'',window.currentChoices||[]);
+ if(result.status==='solved'||result.status==='suggested'){
+  $('answer').textContent=result.status==='solved'?'Correct option: '+result.letter+' — '+result.text:'Suggested option: '+result.letter+' — '+result.text;
+  $('answerDetail').textContent=result.detail;
+  const nodes=[...$('choices').children];nodes.forEach(n=>{if(n.textContent.startsWith(result.letter+'.'))n.style.borderColor='#55d6c2';});
+ }else{$('answer').textContent=result.message;$('answerDetail').textContent='The prototype will not invent an answer when the evidence is insufficient.';}
+ btn.textContent='Check answer';btn.disabled=!(window.currentQuestion&&window.currentChoices?.length===4);
+});
 startBtn.addEventListener('click',startCamera);
 scanBtn.addEventListener('click',scan);
 switchBtn.addEventListener('click',()=>{fullFrame=!fullFrame;$('frame').hidden=fullFrame;switchBtn.textContent=fullFrame?'Use question guide':'Use full frame';setStatus(fullFrame?'Full-frame scan selected':'Question guide selected');});
-$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
+$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;$('answer').textContent='Scan a complete question and its choices to check an answer.';$('answerDetail').textContent='';$('solve').disabled=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
 window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate();});
 </script>
 </body>
