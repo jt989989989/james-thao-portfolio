@@ -69,18 +69,18 @@ async function startCamera(){
  }catch(e){setStatus(e.message||'Could not start camera','warn');$('placeholder').hidden=false;$('placeholder').textContent='Camera could not start. Check Safari camera permission and reload this page.';}
 }
 function cleanOCRLine(raw){
- return raw.replace(/^[\\s*•·»~+|]+/,'').replace(/^\\s*\\d+[.)]\\s*/,'').trim().replace(/^[*»~]+\\s*/,'').replace(/\\s+/g,' ');
+ return raw.replace(/^[\s*•·»~+|]+/,'').replace(/^\s*\d+[.)]\s*/,'').trim().replace(/^[*»~]+\s*/,'').replace(/\s+/g,' ');
 }
 function parseChoice(raw){
  const s=raw.trim();
- const m=s.match(/^[\\s*•·»~+|]*\\(?([A-D])\\)?\\s*[.)\\-:]\\s*(.+)$/i);
+ const m=s.match(/^[\s*•·»~+|]*\(?([A-D])\)?\s*[.)\-:]\s*(.+)$/i);
  if(!m)return null;
- let text=m[2].replace(/^[*»~+|]+\\s*/,'').trim();
+ let text=m[2].replace(/^[*»~+|]+\s*/,'').trim();
  if(!text || /^[A-D]$/i.test(text))return null;
  return {label:m[1].toUpperCase(),text};
 }
 function isQuestionLine(s){
- return /^(?:\\d+[.)]?\\s*)?(?:what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define|in what|according to)\\b/i.test(s)||/\\?\\s*$/.test(s);
+ return /^(?:\d+[.)]?\s*)?(?:what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define|in what|according to)\b/i.test(s)||/\?\s*$/.test(s);
 }
 function parseQuestionGroups(lines){
  const records=lines.map((l,i)=>({raw:(l.text||'').trim(),text:cleanOCRLine(l.text||''),y:(l.bbox?.y0??i*20),conf:l.confidence??0})).filter(x=>x.text);
@@ -90,7 +90,7 @@ function parseQuestionGroups(lines){
   const choice=parseChoice(rec.raw)||parseChoice(rec.text);
   if(q){
    if(current)groups.push(current);
-   current={question:rec.text.replace(/^\\d+[.)]?\\s*/,''),choices:[],lines:[rec.text],y:rec.y,confidence:[rec.conf]};
+   current={question:rec.text.replace(/^\d+[.)]?\s*/,''),choices:[],lines:[rec.text],y:rec.y,confidence:[rec.conf]};
    continue;
   }
   if(!current){
@@ -123,7 +123,7 @@ async function lookupAnswer(question,choices){
   {test:/which president.*one.cent coin|president.*penny/i,answer:/abraham lincoln/i},
   {test:/second president of the united states/i,answer:/john adams/i},
   {test:/president resigned.*1974|watergate/i,answer:/richard nixon/i},
-  {test:/president elected.*four times|elected to office four times/i,answer:/franklin d\\.? roosevelt/i}
+  {test:/president elected.*four times|elected to office four times/i,answer:/franklin d\.? roosevelt/i}
  ];
  for(const fact of localFacts){
   if(fact.test.test(q)){
@@ -139,7 +139,7 @@ async function lookupAnswer(question,choices){
   const pages=Object.values(data.query?.pages||{});
   const evidence=pages.map(p=>(p.title+' '+(p.extract||'')).toLowerCase()).join(' ');
   const scores=choices.map(c=>{
-   const words=c.text.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\\s+/).filter(w=>w.length>2);
+   const words=c.text.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
    const hits=words.filter(w=>evidence.includes(w));
    return {...c,score:words.length?hits.length/words.length:0,hits:hits.length};
   }).sort((a,b)=>b.score-a.score||b.hits-a.hits);
@@ -186,7 +186,7 @@ async function scan(){
    parsed.choices.forEach(c=>{const el=document.createElement('div');el.className='choice';el.textContent=c.label+'. '+c.text;$('choices').appendChild(el);});
    $('choices').className='';
   }else{$('choices').textContent='No multiple-choice options detected.';$('choices').className='empty';}
-  $('transcript').textContent=allLines.join('\\n')||'No text recognized. Try better lighting or move closer.';
+  $('transcript').textContent=allLines.join('\n')||'No text recognized. Try better lighting or move closer.';
   const labels=parsed.choices.map(c=>c.label),unique=[...new Set(labels)];
   const complete=['A','B','C','D'].every(x=>unique.includes(x))&&unique.length===4;
   const warnings=[];
