@@ -83,10 +83,27 @@ public struct RecognizedText: Sendable {
     public func mainColumn() -> RecognizedText {
         let anchors = lines.filter { isChoiceLine($0.text) || isQuestionLine($0.text) }
         if !anchors.isEmpty {
-            var lo = anchors.map { $0.box.x0 }.min() ?? 0
-            var hi = anchors.map { $0.box.x1 }.max() ?? 1
-            lo = max(0, lo - 0.05)
-            hi = min(1, hi + 0.05)
+            // Select one horizontal anchor cluster instead of allowing a
+            // question in one column and choices in another to widen the
+            // crop across the entire camera frame.
+            var selectedAnchors: [RecognizedLine] = []
+            var selectedScore = -Double.infinity
+            for seed in anchors {
+                let cluster = anchors.filter { abs($0.box.x0 - seed.box.x0) <= 0.22 }
+                let choices = cluster.filter { isChoiceLine($0.text) }.count
+                let words = cluster.reduce(0) { $0 + $1.text.split(separator: " ").count }
+                let confidence = cluster.reduce(0.0) { $0 + Double($1.confidence) } / Double(cluster.count)
+                let score = Double(cluster.count) + Double(choices) * 2.5
+                    + Double(words) * 0.08 + confidence * 0.5
+                if score > selectedScore {
+                    selectedScore = score
+                    selectedAnchors = cluster
+                }
+            }
+            var lo = selectedAnchors.map { $0.box.x0 }.min() ?? 0
+            var hi = selectedAnchors.map { $0.box.x1 }.max() ?? 1
+            lo = max(0, lo - 0.07)
+            hi = min(1, hi + 0.07)
             let kept = lines.filter { line in
                 guard line.box.centerX >= lo && line.box.centerX <= hi else { return false }
                 let trimmed = line.text.trimmingCharacters(in: .whitespaces)
