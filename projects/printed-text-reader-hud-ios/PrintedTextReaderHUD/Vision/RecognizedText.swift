@@ -172,7 +172,7 @@ public struct RecognizedText: Sendable {
         let stem = lines.sorted { $0.box.centerY < $1.box.centerY }
             .prefix { !isChoiceLine($0.text) }
             .map(\.text).joined(separator: " ")
-        return regexContains(#"\\b(which of the following|select one|choose one|multiple[- ]choice|best answer|correct option)\\b"#,
+        return regexContains(#"\\b(which of the following|select one|choose one|multiple[- ]choice|best answer|correct option)\b"#,
                              in: stem, options: [.caseInsensitive])
     }
 
