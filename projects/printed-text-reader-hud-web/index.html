@@ -8,17 +8,19 @@
 *{box-sizing:border-box}body{margin:0;background:#02050a;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;overflow:hidden;padding:0}
 main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding:0}.brand{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:14px;font-size:10px;letter-spacing:.13em;color:#d9e8f4;font-weight:800;text-shadow:0 1px 5px #000}.intro{display:none}
 .camera{position:fixed;inset:0;background:#02050a;overflow:hidden;aspect-ratio:auto;border:0;border-radius:0}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:12% 4% 18%;border:1px solid #ffffff22;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px #00000008}.hud{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:12px;right:12px;background:#07131dcc;border:1px solid #ffffff30;padding:7px 10px;border-radius:8px;font-size:11px;color:#f4f7fb;z-index:3;max-height:48px;overflow:hidden}.scan-summary{display:none}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
-.controls{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin:0}.btn{min-height:44px;border-radius:12px;border:1px solid #ffffff44;background:#101b2cdd;color:var(--text);font-weight:700;padding:10px 8px;font-size:13px;backdrop-filter:blur(10px)}.primary{background:#facc15;border-color:#facc15;color:#17130a}.btn:disabled{opacity:.45}.status{position:fixed;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 66px);font-size:11px;color:#fff;text-shadow:0 1px 4px #000;margin:0;pointer-events:none}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.controls{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.btn{min-height:44px;border-radius:12px;border:1px solid #ffffff44;background:#101b2cdd;color:var(--text);font-weight:700;padding:10px 8px;font-size:13px;backdrop-filter:blur(10px)}.primary{background:#facc15;border-color:#facc15;color:#17130a}.btn:disabled{opacity:.45}.status{position:fixed;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 66px);font-size:11px;color:#fff;text-shadow:0 1px 4px #000;margin:0;pointer-events:none}.answer-card{position:fixed;z-index:7;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 68px);max-height:34svh;overflow:auto;background:#07131ded;border:1px solid #ffffff55;border-radius:14px;padding:12px;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0008}.answer-card[hidden]{display:none!important}.answer-question{font-size:12px;color:#facc15;line-height:1.4;margin:0 0 7px}.answer-main{font-size:17px;font-weight:800;color:#45f0a4;line-height:1.25;margin:0 0 6px}.answer-explanation{font-size:12px;line-height:1.45;color:#f4f7fb;margin:0}.answer-meta{font-size:10px;color:#9eacc0;margin-top:7px}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head>
 <body><main>
 <div class="brand">PRINTED TEXT READER</div>
 <div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="guide" id="guide"></div><div class="hud" id="hud">CAMERA OFF</div><div class="placeholder" id="placeholder">Tap Start to open the full-screen camera. Frame one question and its choices.</div></div>
-<div class="controls"><button class="btn primary" id="start">Start camera</button><button class="btn" id="scan" disabled>Scan</button><button class="btn" id="live" disabled>Live scan</button></div>
+<div class="answer-card" id="answerCard" hidden><p class="answer-question" id="answerQuestion"></p><p class="answer-main" id="answerMain"></p><p class="answer-explanation" id="answerExplanation"></p><div class="answer-meta" id="answerMeta"></div></div>
+<div class="controls"><button class="btn primary" id="start">Start camera</button><button class="btn" id="scan" disabled>Scan question</button></div>
 <div class="status" id="status">Camera is off.</div>
 </main>
 <script type="module">
 const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),ctx=overlay.getContext('2d');
-let stream=null,worker=null,full=false,live=false,liveTimer=null,busy=false,last=null;
+const AI_ENDPOINT='https://YOUR-WORKER.workers.dev/analyze'; // Replace after deploying the Cloudflare Worker.
+let stream=null,worker=null,busy=false,last=null,aiBusy=false,lastAiKey='';
 function status(s){$('status').textContent=s}
 function resizeOverlay(){const r=overlay.getBoundingClientRect(),d=window.devicePixelRatio||1;overlay.width=Math.round(r.width*d);overlay.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);paint()}
 window.addEventListener('resize',resizeOverlay);
@@ -102,6 +104,35 @@ function paint(){
  }
  $('hud').textContent='OCR '+Math.round(last.mean)+'% · '+(last.model.prompt?'QUESTION FOUND':'FINDING QUESTION')+' · '+last.model.choices.length+' OPTIONS';
 }
+
+function showAIResult(data){
+ $('answerCard').hidden=false;
+ $('answerQuestion').textContent=data.question||'Question reconstructed from camera image';
+ $('answerMain').textContent=data.answer_label?(data.answer_label+'. '+(data.answer||'')):(data.answer||'No reliable answer recovered');
+ $('answerExplanation').textContent=data.explanation||data.uncertainty||'No explanation available.';
+ const source=data.answer_source==='generated'?'AI-generated answer':data.answer_source==='choice'?'Matched to detected choice':'Needs another scan';
+ $('answerMeta').textContent=source+' · AI estimate '+Math.round(data.confidence||0)+'%'+(data.complete===false?' · Question may be incomplete':'');
+}
+async function analyzeWithAI(base,model){
+ if(!model.prompt||model.prompt.text.trim().length<12)return;
+ const ocrText=model.lines.map(l=>l.text).join('\n').slice(0,7000);
+ const key=(model.prompt.text+'|'+model.choices.map(c=>c.label+':'+c.text).join('|')).toLowerCase().replace(/\s+/g,' ').trim();
+ if(aiBusy||key===lastAiKey)return;
+ if(!AI_ENDPOINT||AI_ENDPOINT.includes('YOUR-WORKER')){
+  status('Question detected. AI backend source is ready but not deployed yet.');
+  return;
+ }
+ aiBusy=true;lastAiKey=key;status('AI is checking the question and solving it…');
+ try{
+  const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:base.toDataURL('image/jpeg',0.82),ocrText}),signal:AbortSignal.timeout(45000)});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||'AI service returned '+response.status);
+  if(!payload.result)throw new Error('AI response was missing its result.');
+  showAIResult(payload.result);status('AI analysis complete.');
+ }catch(e){lastAiKey='';status('AI analysis failed: '+e.message)}
+ finally{aiBusy=false}
+}
+
 async function scan(){
  if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;
  try{
@@ -120,12 +151,12 @@ async function scan(){
   const labels=model.choices.map(c=>c.label),missing=['A','B','C','D'].filter(x=>!labels.includes(x));
   $('hud').textContent=model.prompt?'QUESTION FOUND · '+model.choices.length+'/4 CHOICES'+(missing.length?' · INCOMPLETE':''):'QUESTION NOT FOUND';
   status('Scan complete.');
+  if(model.prompt)await analyzeWithAI(base,model);else{$('answerCard').hidden=true;status('No complete question detected. Reframe and scan again.')}
  }catch(e){status('Scan failed: '+e.message)}
  finally{busy=false;$('scan').disabled=false}
 }
 $('start').addEventListener('click',startCamera);$('scan').addEventListener('click',scan);
 $('guide').hidden=false;
-$('live').addEventListener('click',()=>{live=!live;$('live').textContent=live?'Stop live':'Live scan';if(live){status('Live scan running. OCR updates approximately every 2.5 seconds.');liveTimer=setInterval(()=>{if(!busy)scan()},2500)}else{clearInterval(liveTimer);status('Live scan paused.')}});
-window.addEventListener('pagehide',()=>{clearInterval(liveTimer);if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate()});
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate()});
 resizeOverlay();
 </script></body></html>
