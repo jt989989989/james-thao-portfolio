@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--accent:#55d6c2;--gold:#f3c66b;--red:#ff7777}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1a2b43 0,#080d18 58%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
 main{max-width:760px;margin:0 auto;padding:18px 0 34px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.brand{font-size:12px;letter-spacing:.16em;color:var(--accent);font-weight:800}.tag{font-size:11px;border:1px solid #42635f;color:#9ce9dc;padding:6px 9px;border-radius:30px}.intro h1{font-size:27px;line-height:1.12;margin:5px 0 8px}.intro p{color:var(--muted);font-size:14px;line-height:1.45;margin:0 0 18px}
-.camera{background:#02050a;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;aspect-ratio:4/3;display:grid;place-items:center}.camera video{width:100%;height:100%;object-fit:cover}.placeholder{position:absolute;text-align:center;color:#aebbd0;padding:20px;font-size:14px}.frame{position:absolute;inset:12% 6%;border:1px solid #55d6c2aa;border-radius:10px;pointer-events:none;box-shadow:0 0 0 999px #0002}.frame:after{content:"QUESTION + ANSWERS";position:absolute;top:-22px;left:0;font-size:10px;letter-spacing:.12em;color:#9ce9dc}
+.camera{background:#02050a;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;aspect-ratio:4/3;display:grid;place-items:center}.camera video{width:100%;height:100%;object-fit:fill}.scan-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.camera-hud{position:absolute;top:9px;right:9px;z-index:3;background:#07131ddd;border:1px solid #55d6c2aa;border-radius:9px;padding:6px 9px;font-size:11px;color:#bdf8ee;pointer-events:none}.overlay-legend{font-size:11px;color:var(--muted);margin:7px 2px 0;line-height:1.4}.placeholder{position:absolute;text-align:center;color:#aebbd0;padding:20px;font-size:14px}.frame{position:absolute;inset:12% 6%;border:1px solid #55d6c2aa;border-radius:10px;pointer-events:none;box-shadow:0 0 0 999px #0002}.frame:after{content:"QUESTION + ANSWERS";position:absolute;top:-22px;left:0;font-size:10px;letter-spacing:.12em;color:#9ce9dc}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.btn{border:1px solid var(--line);background:#172338;color:var(--text);padding:13px 12px;border-radius:12px;font-weight:700;font-size:14px;min-height:48px}.btn.primary{background:var(--accent);color:#061512;border-color:var(--accent)}.btn:disabled{opacity:.45}.btn.subtle{background:transparent}.wide{grid-column:1/-1}
 .statusline{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin:8px 2px 14px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#74849a;margin-right:6px}.dot.good{background:var(--accent)}.dot.warn{background:var(--gold)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px}.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}.metric strong{display:block;font-size:20px;margin-top:4px}
@@ -25,6 +25,7 @@ footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
  <div class="camera">
   <video id="video" autoplay muted playsinline></video>
   <div class="placeholder" id="placeholder">Tap <b>Start camera</b> and allow Safari to use your camera.</div>
+  <canvas id="scanOverlay" class="scan-overlay"></canvas><div class="camera-hud" id="cameraHud">OCR — · ANSWER —</div>
   <div class="frame" id="frame" hidden></div>
  </div>
  <div class="controls">
@@ -32,6 +33,7 @@ footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
   <button class="btn" id="scan" disabled>Scan question</button>
   <button class="btn subtle" id="switch">Use full frame</button>
  </div>
+ <div class="overlay-legend">On-camera boxes: teal = detected question · amber = answer choices · green = selected answer. Box labels show OCR confidence, not answer correctness.</div>
  <div class="statusline"><span><i class="dot" id="dot"></i><span id="status">Camera not started</span></span><span id="engine">OCR engine: not loaded</span></div>
  <div class="grid">
   <div class="metric"><small>OCR confidence</small><strong id="confidence">—</strong></div>
@@ -49,7 +51,8 @@ footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
 import { createWorker } from 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm';
 const $ = id => document.getElementById(id);
 const video=$('video'), startBtn=$('start'), scanBtn=$('scan'), switchBtn=$('switch');
-let stream=null, worker=null, fullFrame=false, scanning=false;
+let stream=null, worker=null, fullFrame=false, scanning=false, lastOverlay=null, selectedAnswer=null;
+const overlay=$('scanOverlay'), overlayCtx=overlay.getContext('2d');
 function setStatus(message,kind=''){$('status').textContent=message;$('dot').className='dot '+kind}
 function setBusy(on){scanning=on;scanBtn.disabled=on||!stream;startBtn.disabled=on;scanBtn.textContent=on?'Scanning…':'Scan question'}
 async function loadOCR(){
@@ -58,6 +61,31 @@ async function loadOCR(){
  worker=await createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')$('status').textContent='Reading text '+Math.round((m.progress||0)*100)+'%';}});
  $('engine').textContent='OCR engine: ready';return worker;
 }
+function drawOverlay(){
+ const rect=overlay.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+ overlay.width=Math.round(rect.width*dpr);overlay.height=Math.round(rect.height*dpr);
+ overlayCtx.setTransform(dpr,0,0,dpr,0,0);overlayCtx.clearRect(0,0,rect.width,rect.height);
+ if(!lastOverlay)return;
+ const {lines,sx,sy,scale,sourceW,sourceH}=lastOverlay;
+ const xMap=x=>(sx+x/scale)/sourceW*rect.width,yMap=y=>(sy+y/scale)/sourceH*rect.height;
+ for(const line of lines){
+  const b=line.bbox;if(!b)continue;
+  const raw=(line.text||'').trim(),clean=cleanOCRLine(raw),isQ=isQuestionLine(clean),ch=parseChoice(raw)||parseChoice(clean);
+  const isSelected=selectedAnswer&&ch&&ch.label===selectedAnswer;
+  const color=isSelected?'#45f0a4':isQ?'#55d6c2':ch?'#f3c66b':'#91a2b8';
+  const x=xMap(b.x0),y=yMap(b.y0),w=Math.max(8,xMap(b.x1)-x),hh=Math.max(8,yMap(b.y1)-y);
+  overlayCtx.strokeStyle=color;overlayCtx.lineWidth=isSelected?3:1.5;
+  overlayCtx.fillStyle=isSelected?'#20d98a22':isQ?'#55d6c21c':ch?'#f3c66b18':'#91a2b810';
+  overlayCtx.fillRect(x,y,w,hh);overlayCtx.strokeRect(x,y,w,hh);
+  overlayCtx.font='bold 10px -apple-system, sans-serif';
+  const tag=(isSelected?'SELECTED · ':'')+Math.round(line.confidence||0)+'%';
+  const tw=overlayCtx.measureText(tag).width+8;
+  overlayCtx.fillStyle=color;overlayCtx.fillRect(x,Math.max(0,y-14),tw,13);
+  overlayCtx.fillStyle='#07111c';overlayCtx.fillText(tag,x+4,Math.max(10,y-4));
+ }
+ $('cameraHud').textContent='OCR '+(lastOverlay.mean||0)+'% · '+(selectedAnswer?'ANSWER '+selectedAnswer:'ANSWER —');
+}
+window.addEventListener('resize',drawOverlay);
 async function startCamera(){
  try{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera access requires a secure HTTPS page in a supported browser.');
@@ -169,6 +197,7 @@ async function scan(){
   setStatus('Recognizing text…');
   const result=await ocr.recognize(canvas);
   const data=result.data, lines=(data.lines||[]).filter(l=>l.text&&l.text.trim());
+  selectedAnswer=null;lastOverlay={lines,sx,sy,scale,sourceW:w,sourceH:h,mean:Math.round(lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0)};drawOverlay();
   const groups=parseQuestionGroups(lines);
   const allLines=lines.map(l=>l.text.trim());
   const avg=lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0;
@@ -210,14 +239,15 @@ $('solve').addEventListener('click',async()=>{
  if(result.status==='solved'||result.status==='suggested'){
   $('answer').textContent=result.status==='solved'?'Correct option: '+result.letter+' — '+result.text:'Suggested option: '+result.letter+' — '+result.text;
   $('answerDetail').textContent=result.detail;
+  selectedAnswer=result.letter;drawOverlay();
   const nodes=[...$('choices').children];nodes.forEach(n=>{if(n.textContent.startsWith(result.letter+'.'))n.style.borderColor='#55d6c2';});
- }else{$('answer').textContent=result.message;$('answerDetail').textContent='The prototype will not invent an answer when the evidence is insufficient.';}
+ }else{$('answer').textContent=result.message;$('answerDetail').textContent='The prototype will not invent an answer when the evidence is insufficient.';selectedAnswer=null;drawOverlay();}
  btn.textContent='Check answer';btn.disabled=!(window.currentQuestion&&window.currentChoices?.length===4);
 });
 startBtn.addEventListener('click',startCamera);
 scanBtn.addEventListener('click',scan);
 switchBtn.addEventListener('click',()=>{fullFrame=!fullFrame;$('frame').hidden=fullFrame;switchBtn.textContent=fullFrame?'Use question guide':'Use full frame';setStatus(fullFrame?'Full-frame scan selected':'Question guide selected');});
-$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;$('answer').textContent='Scan a complete question and its choices to check an answer.';$('answerDetail').textContent='';$('solve').disabled=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
+$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;lastOverlay=null;selectedAnswer=null;drawOverlay();$('cameraHud').textContent='OCR — · ANSWER —';$('answer').textContent='Scan a complete question and its choices to check an answer.';$('answerDetail').textContent='';$('solve').disabled=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
 window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate();});
 </script>
 </body>
