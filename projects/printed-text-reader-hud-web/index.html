@@ -174,7 +174,7 @@ async function scan(){
   const avg=lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0;
   // Prefer the question nearest the vertical center of the guide; this
   // reduces accidental mixing when several questions appear on a page.
-  const guideCenter=video.videoHeight*.50;
+  const guideCenter=canvas.height*.50;
   const selected=groups.filter(g=>g.question).sort((a,b)=>Math.abs((a.y||0)-guideCenter)-Math.abs((b.y||0)-guideCenter))[0]||groups[0];
   const parsed=selected||{question:'',choices:[]};
   $('confidence').textContent=Math.round(avg)+'%';
