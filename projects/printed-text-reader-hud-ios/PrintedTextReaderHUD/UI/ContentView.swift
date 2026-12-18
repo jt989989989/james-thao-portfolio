@@ -157,6 +157,16 @@ final class ScanModel: ObservableObject {
         questionStructureDetected = read.hasQuestionStem
         detectedChoiceCount = read.detectedChoiceCount
 
+        // Do not solve an obviously weak OCR result. Vision confidence is
+        // only a text-recognition signal, but extremely low reads should
+        // trigger another capture instead of producing a plausible guess.
+        if let confidence = read.ocrConfidencePercent, confidence < 35 {
+            results = []
+            updateOverlay()
+            status = "Text recognition is too uncertain (OCR \\(confidence)%). Hold the phone steady, move closer, and scan again."
+            return
+        }
+
         // Never let a visibly incomplete multiple-choice read reach the
         // answer engine. A confident answer to a partial question is worse
         // than asking the wearer to reframe and scan again.
