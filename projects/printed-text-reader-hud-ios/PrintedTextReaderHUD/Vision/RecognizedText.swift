@@ -112,6 +112,8 @@ public struct RecognizedText: Sendable {
             let score = Double(words) * confidence + Double(cluster.count) * 0.35 + centrality * 0.5
             if score > bestScore { bestScore = score; best = cluster }
         }
+        // If no aligned column can be established, preserve the original
+        // read rather than silently deleting a short one-line question.
         return RecognizedText(lines: best.count >= 2 ? best : lines)
     }
 
@@ -123,7 +125,35 @@ public struct RecognizedText: Sendable {
         return Int((mean * 100).rounded())
     }
 
-    public var detectedChoiceCount: Int { choiceBoxes().count }
+    /// Unique A–E labels found both as separate OCR rows and inline
+    /// on a single row (common in compact quiz interfaces).
+    public var choiceLabels: [String] {
+        var labels = Set(choiceBoxes().map { $0.letter })
+        let inlinePattern = #"(?:^|\\s)\\(?([A-Ea-e])\\s*[\\)\\.\\:\\-]\\s+\\S"#
+        for line in lines {
+            for match in allMatchRanges(inlinePattern, in: line.text) {
+                if match.captures.indices.contains(1) {
+                    labels.insert(match.captures[1].uppercased())
+                }
+            }
+        }
+        return labels.sorted()
+    }
+
+    public var detectedChoiceCount: Int { choiceLabels.count }
+
+    /// A conservative structural check. It accepts two-choice questions,
+    /// but flags missing starting labels or gaps such as A, B, D.
+    public var choiceSequenceIsComplete: Bool {
+        let labels = choiceLabels
+        guard !labels.isEmpty else { return true }
+        let expected = Array(["A", "B", "C", "D", "E"].prefix(labels.count))
+        return labels == expected
+    }
+
+    public var hasIncompleteChoices: Bool {
+        !choiceLabels.isEmpty && (choiceLabels.count < 2 || !choiceSequenceIsComplete)
+    }
 
     public var hasQuestionStem: Bool {
         let sorted = lines.sorted { $0.box.centerY < $1.box.centerY }
