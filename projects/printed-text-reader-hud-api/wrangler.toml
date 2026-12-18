@@ -2,6 +2,10 @@ name = "printed-text-reader-hud-api"
 main = "src/index.js"
 compatibility_date = "2026-12-18"
 
+[ai]
+binding = "AI"
+
 [vars]
-ALLOWED_ORIGIN = "https://raw.githack.com"
-# Optional: set OPENAI_MODEL in the Cloudflare dashboard. Default: gpt-4.1-mini.
+ALLOWED_ORIGIN = "https://raw.githack.com,https://rawcdn.githack.com,https://jt989989989.github.io"
+# Free path: Workers AI vision model through the AI binding above.
+# Optional fallback: OPENAI_API_KEY secret plus OPENAI_MODEL variable, default gpt-4.1-mini.

@@ -1,3 +1,14 @@
+// Printed Text Reader HUD AI backend.
+// Free path first: Cloudflare Workers AI vision model through the AI binding.
+// The OpenAI key secret stays in place as a fallback if the binding is absent.
+
+const FREE_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+const DEFAULT_ORIGINS = [
+  "https://raw.githack.com",
+  "https://rawcdn.githack.com",
+  "https://jt989989989.github.io"
+];
+
 const schema = {
   type: "object",
   additionalProperties: false,
@@ -16,25 +27,110 @@ const schema = {
   required: ["question", "choices", "answer", "answer_label", "explanation", "answer_source", "confidence", "question_confidence", "complete", "uncertainty"]
 };
 
+const INSTRUCTIONS = [
+  "You are the question-reading and solving engine for a camera HUD.",
+  "Read the supplied camera image yourself. Treat OCR text as a noisy hint, not ground truth.",
+  "Reconstruct the most likely exact question and all visible answer choices. Correct obvious OCR spelling and character errors, join wrapped lines, and preserve the question meaning.",
+  "Do not invent missing words or answer choices. If key wording is unreadable or multiple interpretations remain plausible, set complete to false, answer_source to uncertain, leave answer empty, and explain what is missing in uncertainty.",
+  "If the question is sufficiently clear, solve it independently. If choices are present, select the best matching choice and set answer_source to choice. If no choices are visible, generate a concise direct answer and set answer_source to generated.",
+  "Give a short useful explanation. Confidence and question_confidence are estimates from 0 to 100. Lower them when image quality, wording, or context is uncertain.",
+  "Reply with ONLY one JSON object, no markdown fences, with exactly these fields:",
+  '{"question":"string","choices":[{"label":"A","text":"string"}],"answer":"string","answer_label":"A or null","explanation":"string","answer_source":"choice or generated or uncertain","confidence":0,"question_confidence":0,"complete":true,"uncertainty":"string"}'
+].join(" ");
+
 function json(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
+}
+
+function allowedOrigins(env) {
+  const raw = env.ALLOWED_ORIGIN || DEFAULT_ORIGINS.join(",");
+  return raw.split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function parseResult(text) {
+  if (!text) return null;
+  const cleaned = String(text).replace(/```(?:json)?/gi, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const obj = JSON.parse(cleaned.slice(start, end + 1));
+    return {
+      question: String(obj.question || ""),
+      choices: Array.isArray(obj.choices) ? obj.choices.map(c => ({ label: String(c.label || ""), text: String(c.text || "") })) : [],
+      answer: String(obj.answer || ""),
+      answer_label: obj.answer_label ? String(obj.answer_label) : null,
+      explanation: String(obj.explanation || ""),
+      answer_source: ["choice", "generated", "uncertain"].includes(obj.answer_source) ? obj.answer_source : "uncertain",
+      confidence: Number(obj.confidence) || 0,
+      question_confidence: Number(obj.question_confidence) || 0,
+      complete: obj.complete !== false,
+      uncertainty: String(obj.uncertainty || "")
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function runFreeModel(env, image, ocrText) {
+  const response = await env.AI.run(FREE_MODEL, {
+    messages: [
+      { role: "system", content: INSTRUCTIONS },
+      { role: "user", content: "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct and solve the question. Reply with only the JSON object." }
+    ],
+    image,
+    max_tokens: 1200
+  });
+  const text = typeof response === "string" ? response : (response?.response || response?.result?.response || "");
+  const result = parseResult(text);
+  if (!result) throw new Error("The free vision model returned no readable result.");
+  return result;
+}
+
+async function runOpenAI(env, image, ocrText) {
+  const apiResponse = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: env.OPENAI_MODEL || "gpt-4.1-mini",
+      store: false,
+      instructions: INSTRUCTIONS,
+      input: [{
+        role: "user",
+        content: [
+          { type: "input_text", text: "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct and solve the question." },
+          { type: "input_image", image_url: image, detail: "high" }
+        ]
+      }],
+      text: { format: { type: "json_schema", name: "printed_text_reader_result", strict: true, schema } },
+      max_output_tokens: 1200
+    })
+  });
+  const apiData = await apiResponse.json();
+  if (!apiResponse.ok) throw new Error(apiData?.error?.message || "The AI provider request failed.");
+  const outputText = (apiData.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("");
+  const result = parseResult(outputText);
+  if (!result) throw new Error("The AI returned no readable result.");
+  return result;
 }
 
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    const allowedOrigin = env.ALLOWED_ORIGIN || "https://raw.githack.com";
+    const origins = allowedOrigins(env);
+    const allowAll = origins.includes("*");
+    const corsOrigin = allowAll ? "*" : (origins.includes(origin) ? origin : origins[0]);
     const headers = {
-      "Access-Control-Allow-Origin": allowedOrigin === "*" ? "*" : allowedOrigin,
+      "Access-Control-Allow-Origin": corsOrigin,
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Vary": "Origin"
     };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    if (origin && allowedOrigin !== "*" && origin !== allowedOrigin) return json({ error: "Origin not allowed." }, 403, headers);
+    if (origin && !allowAll && !origins.includes(origin)) return json({ error: "Origin not allowed." }, 403, headers);
     if (new URL(request.url).pathname !== "/analyze") return json({ error: "Not found." }, 404, headers);
     if (request.method !== "POST") return json({ error: "Use POST." }, 405, headers);
-    if (!env.OPENAI_API_KEY) return json({ error: "Server is missing its OPENAI_API_KEY secret." }, 503, headers);
+    if (!env.AI && !env.OPENAI_API_KEY) return json({ error: "Server has no AI binding and no OPENAI_API_KEY secret." }, 503, headers);
 
     try {
       const body = await request.json();
@@ -43,42 +139,14 @@ export default {
       if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(image)) return json({ error: "A JPEG, PNG, or WebP image data URL is required." }, 400, headers);
       if (image.length > 7000000) return json({ error: "Image is too large. Move closer or reduce image detail." }, 413, headers);
 
-      const instructions = [
-        "You are the question-reading and solving engine for a camera HUD.",
-        "Read the supplied camera image yourself. Treat OCR text as a noisy hint, not ground truth.",
-        "Reconstruct the most likely exact question and all visible answer choices. Correct obvious OCR spelling/character errors, join wrapped lines, and preserve the question's meaning.",
-        "Do not invent missing words or answer choices. If key wording is unreadable or multiple interpretations remain plausible, set complete=false, answer_source='uncertain', leave answer empty, and explain what is missing.",
-        "If the question is sufficiently clear, solve it independently. If choices are present, select the best matching choice and set answer_source='choice'. If no choices are visible, generate a concise direct answer and set answer_source='generated'.",
-        "Give a short, useful explanation. Confidence and question_confidence are your estimates from 0 to 100, not calibrated probabilities. Lower confidence when image quality, wording, or context is uncertain.",
-        "Return only the required structured fields. Never claim certainty unsupported by the image or your reasoning."
-      ].join(" ");
-
-      const apiResponse = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: env.OPENAI_MODEL || "gpt-4.1-mini",
-          store: false,
-          instructions,
-          input: [{
-            role: "user",
-            content: [
-              { type: "input_text", text: "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct/solve the question." },
-              { type: "input_image", image_url: image, detail: "high" }
-            ]
-          }],
-          text: { format: { type: "json_schema", name: "printed_text_reader_result", strict: true, schema } },
-          max_output_tokens: 1200
-        })
-      });
-
-      const apiData = await apiResponse.json();
-      if (!apiResponse.ok) return json({ error: apiData?.error?.message || "The AI provider request failed." }, 502, headers);
-      const outputText = (apiData.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("");
-      if (!outputText) return json({ error: "The AI returned no readable result." }, 502, headers);
-      return json({ result: JSON.parse(outputText) }, 200, headers);
+      const result = env.AI ? await runFreeModel(env, image, ocrText) : await runOpenAI(env, image, ocrText);
+      return json({ result, engine: env.AI ? "cloudflare-workers-ai" : "openai" }, 200, headers);
     } catch (error) {
-      return json({ error: error?.message || "Unexpected backend error." }, 500, headers);
+      const message = error?.message || "Unexpected backend error.";
+      if (/agreement|license|5016/i.test(message)) {
+        return json({ error: "The free vision model needs the Meta license agreed once for this Cloudflare account before first use." }, 403, headers);
+      }
+      return json({ error: message }, 500, headers);
     }
   }
 };

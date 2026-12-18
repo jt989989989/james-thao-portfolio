@@ -30,7 +30,7 @@ async function startCamera(){
   if(!window.isSecureContext)throw Error('Camera requires a secure HTTPS page. Open this link directly in Safari.');
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera API unavailable. Use the Safari app rather than an in-app browser.');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  video.srcObject=stream;await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return}const timer=setTimeout(()=>reject(Error('Camera opened but no video frames arrived. Check Safari camera permission and reload the page.')),10000);video.onloadeddata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(Error('The camera stream could not be displayed by this browser.'))}});await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('live').disabled=false;$('start').textContent='Camera ready';status('Rear camera ready. Frame one question plus every choice.');$('hud').textContent='CAMERA ON · OCR READY';
+  video.srcObject=stream;await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return}const timer=setTimeout(()=>reject(Error('Camera opened but no video frames arrived. Check Safari camera permission and reload the page.')),10000);video.onloadeddata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(Error('The camera stream could not be displayed by this browser.'))}});await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('start').textContent='Camera ready';status('Rear camera ready. Frame one question plus every choice.');$('hud').textContent='CAMERA ON · OCR READY';
  }catch(e){$('start').disabled=false;status((e.name||'Camera error')+': '+e.message);$('placeholder').hidden=false;$('placeholder').textContent=e.message}
 }
 async function getWorker(){
@@ -114,9 +114,8 @@ function showAIResult(data){
  $('answerMeta').textContent=source+' · AI estimate '+Math.round(data.confidence||0)+'%'+(data.complete===false?' · Question may be incomplete':'');
 }
 async function analyzeWithAI(base,model){
- if(!model.prompt||model.prompt.text.trim().length<12)return;
  const ocrText=model.lines.map(l=>l.text).join('\n').slice(0,7000);
- const key=(model.prompt.text+'|'+model.choices.map(c=>c.label+':'+c.text).join('|')).toLowerCase().replace(/\s+/g,' ').trim();
+ const key=((model.prompt?model.prompt.text:ocrText.slice(0,300))+'|'+model.choices.map(c=>c.label+':'+c.text).join('|')).toLowerCase().replace(/\s+/g,' ').trim();
  if(aiBusy||key===lastAiKey)return;
  if(!AI_ENDPOINT||AI_ENDPOINT.includes('YOUR-WORKER')){
   status('Question detected. AI backend source is ready but not deployed yet.');
@@ -151,7 +150,7 @@ async function scan(){
   const labels=model.choices.map(c=>c.label),missing=['A','B','C','D'].filter(x=>!labels.includes(x));
   $('hud').textContent=model.prompt?'QUESTION FOUND · '+model.choices.length+'/4 CHOICES'+(missing.length?' · INCOMPLETE':''):'QUESTION NOT FOUND';
   status('Scan complete.');
-  if(model.prompt)await analyzeWithAI(base,model);else{$('answerCard').hidden=true;status('No complete question detected. Reframe and scan again.')}
+  await analyzeWithAI(base,model);
  }catch(e){status('Scan failed: '+e.message)}
  finally{busy=false;$('scan').disabled=false}
 }
