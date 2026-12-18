@@ -308,6 +308,55 @@ final class SolverTests: XCTestCase {
         XCTAssertTrue(read.hasQuestionStem)
     }
 
+    func testInlineChoiceLabelsAreCountedAndAccepted() {
+        let read = RecognizedText(lines: [
+            RecognizedLine(
+                text: "Which of the following is a secure protocol? A. FTP B. Telnet C. HTTPS D. HTTP",
+                box: TextBox(x0: 0.08, y0: 0.2, x1: 0.94, y1: 0.3),
+                confidence: 0.94
+            )
+        ])
+        XCTAssertEqual(read.detectedChoiceCount, 4)
+        XCTAssertTrue(read.choiceSequenceIsComplete)
+        XCTAssertFalse(read.hasIncompleteChoices)
+    }
+
+    func testMissingChoiceLetterBlocksMultipleChoiceRead() {
+        let read = RecognizedText(lines: [
+            RecognizedLine(text: "Which of the following is a secure protocol?",
+                           box: TextBox(x0: 0.1, y0: 0.2, x1: 0.8, y1: 0.27), confidence: 0.95),
+            RecognizedLine(text: "A. FTP", box: TextBox(x0: 0.1, y0: 0.4, x1: 0.3, y1: 0.45), confidence: 0.95),
+            RecognizedLine(text: "C. HTTPS", box: TextBox(x0: 0.1, y0: 0.5, x1: 0.35, y1: 0.55), confidence: 0.95)
+        ])
+        XCTAssertEqual(read.choiceLabels, ["A", "C"])
+        XCTAssertFalse(read.choiceSequenceIsComplete)
+        XCTAssertTrue(read.hasIncompleteChoices)
+    }
+
+    func testLikelyMultipleChoiceWithoutOptionsIsHeldForRescan() {
+        let read = RecognizedText(lines: [
+            RecognizedLine(text: "Which of the following protocols encrypts web traffic?",
+                           box: TextBox(x0: 0.1, y0: 0.2, x1: 0.8, y1: 0.27), confidence: 0.95)
+        ])
+        XCTAssertTrue(read.likelyMultipleChoice)
+        XCTAssertTrue(read.hasIncompleteChoices)
+    }
+
+    func testAnchorColumnExcludesSeparateSideColumn() {
+        let read = RecognizedText(lines: [
+            RecognizedLine(text: "Which protocol is secure?",
+                           box: TextBox(x0: 0.08, y0: 0.2, x1: 0.48, y1: 0.25), confidence: 0.95),
+            RecognizedLine(text: "A. FTP", box: TextBox(x0: 0.08, y0: 0.35, x1: 0.28, y1: 0.4), confidence: 0.95),
+            RecognizedLine(text: "B. HTTPS", box: TextBox(x0: 0.08, y0: 0.45, x1: 0.34, y1: 0.5), confidence: 0.95),
+            RecognizedLine(text: "Unrelated question?", box: TextBox(x0: 0.68, y0: 0.2, x1: 0.96, y1: 0.25), confidence: 0.99),
+            RecognizedLine(text: "A. unrelated", box: TextBox(x0: 0.68, y0: 0.35, x1: 0.96, y1: 0.4), confidence: 0.99)
+        ])
+        let selected = read.mainColumn()
+        XCTAssertFalse(selected.text.contains("Unrelated question"))
+        XCTAssertFalse(selected.text.contains("unrelated"))
+        XCTAssertTrue(selected.text.contains("Which protocol"))
+    }
+
     // MARK: - Segmentation
 
     func testSplitTwoQuestions() {
