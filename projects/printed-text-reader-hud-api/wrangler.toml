@@ -1,0 +1,7 @@
+name = "printed-text-reader-hud-api"
+main = "src/index.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+ALLOWED_ORIGIN = "https://raw.githack.com"
+# Optional: set OPENAI_MODEL in the Cloudflare dashboard. Default: gpt-4.1-mini.
