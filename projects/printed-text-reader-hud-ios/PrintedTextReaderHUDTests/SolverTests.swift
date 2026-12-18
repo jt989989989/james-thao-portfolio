@@ -287,8 +287,8 @@ final class SolverTests: XCTestCase {
 
     func testMainColumnFallsBackToDominantAlignedTextColumn() {
         let questionLines = [
-            RecognizedLine(text: "Which protocol is used", box: TextBox(x0: 0.10, y0: 0.20, x1: 0.55, y1: 0.25), confidence: 0.94),
-            RecognizedLine(text: "to securely browse websites?", box: TextBox(x0: 0.10, y0: 0.27, x1: 0.62, y1: 0.32), confidence: 0.91),
+            RecognizedLine(text: "Which protocol is commonly used", box: TextBox(x0: 0.10, y0: 0.20, x1: 0.55, y1: 0.25), confidence: 0.94),
+            RecognizedLine(text: "to securely browse websites", box: TextBox(x0: 0.10, y0: 0.27, x1: 0.62, y1: 0.32), confidence: 0.91),
             RecognizedLine(text: "443 is the default port", box: TextBox(x0: 0.10, y0: 0.36, x1: 0.54, y1: 0.41), confidence: 0.90),
             RecognizedLine(text: "Unrelated desk label", box: TextBox(x0: 0.76, y0: 0.18, x1: 0.98, y1: 0.23), confidence: 0.88),
             RecognizedLine(text: "Shipping reference 5821", box: TextBox(x0: 0.76, y0: 0.26, x1: 0.99, y1: 0.31), confidence: 0.89)
