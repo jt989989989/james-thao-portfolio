@@ -82,20 +82,52 @@ public struct RecognizedText: Sendable {
     /// scraps — is dropped. With no anchors, the read is returned as-is.
     public func mainColumn() -> RecognizedText {
         let anchors = lines.filter { isChoiceLine($0.text) || isQuestionLine($0.text) }
-        guard !anchors.isEmpty else { return self }
-        var lo = anchors.map { $0.box.x0 }.min() ?? 0
-        var hi = anchors.map { $0.box.x1 }.max() ?? 1
-        lo = max(0, lo - 0.05)
-        hi = min(1, hi + 0.05)
-        let kept = lines.filter { line in
-            guard line.box.centerX >= lo && line.box.centerX <= hi else { return false }
-            // Symbol scraps: a lone "%" or "¢" the reader invented out
-            // of screen texture.
-            let trimmed = line.text.trimmingCharacters(in: .whitespaces)
-            if trimmed.count < 2 && line.confidence < 0.6 { return false }
-            return true
+        if !anchors.isEmpty {
+            var lo = anchors.map { $0.box.x0 }.min() ?? 0
+            var hi = anchors.map { $0.box.x1 }.max() ?? 1
+            lo = max(0, lo - 0.05)
+            hi = min(1, hi + 0.05)
+            let kept = lines.filter { line in
+                guard line.box.centerX >= lo && line.box.centerX <= hi else { return false }
+                let trimmed = line.text.trimmingCharacters(in: .whitespaces)
+                if trimmed.count < 2 && line.confidence < 0.6 { return false }
+                return true
+            }
+            return RecognizedText(lines: kept)
         }
-        return RecognizedText(lines: kept)
+
+        // No question-mark or A/B/C/D anchors were recognized. Do not
+        // silently return the whole camera frame: select the strongest
+        // left-aligned text column as a conservative fallback.
+        guard lines.count > 1 else { return self }
+        var best: [RecognizedLine] = []
+        var bestScore = -Double.infinity
+        for edge in lines.map({ $0.box.x0 }) {
+            let cluster = lines.filter { abs($0.box.x0 - edge) <= 0.14 }
+            guard cluster.count >= 2 else { continue }
+            let words = cluster.reduce(0) { $0 + $1.text.split(separator: " ").count }
+            let confidence = cluster.reduce(0.0) { $0 + Double($1.confidence) } / Double(cluster.count)
+            let center = cluster.map { $0.box.centerX }.reduce(0, +) / Double(cluster.count)
+            let centrality = 1.0 - min(1.0, abs(center - 0.5) * 1.5)
+            let score = Double(words) * confidence + Double(cluster.count) * 0.35 + centrality * 0.5
+            if score > bestScore { bestScore = score; best = cluster }
+        }
+        return RecognizedText(lines: best.count >= 2 ? best : lines)
+    }
+
+    /// Mean Vision recognition confidence. This is text-recognition confidence,
+    /// not a calibrated probability that the extracted answer is correct.
+    public var ocrConfidencePercent: Int? {
+        guard !lines.isEmpty else { return nil }
+        let mean = lines.reduce(0.0) { $0 + Double($1.confidence) } / Double(lines.count)
+        return Int((mean * 100).rounded())
+    }
+
+    public var detectedChoiceCount: Int { choiceBoxes().count }
+
+    public var hasQuestionStem: Bool {
+        guard let box = stemBox() else { return false }
+        return box.width > 0.01 && box.height > 0.005
     }
 
     /// The box covering the question's lines — the stem lines before
