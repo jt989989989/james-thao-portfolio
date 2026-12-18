@@ -146,7 +146,7 @@ public struct RecognizedText: Sendable {
     /// on a single row (common in compact quiz interfaces).
     public var choiceLabels: [String] {
         var labels = Set(choiceBoxes().map { $0.letter })
-        let inlinePattern = #"(?:^|\\s)\\(?([A-Ea-e])\\s*[\\)\\.\\:\\-]\\s+\\S"#
+        let inlinePattern = #"(?:^|\s)\(?([A-Ea-e])\s*[\)\.\:\-]\s+\S"#
         for line in lines {
             for match in allMatchRanges(inlinePattern, in: line.text) {
                 if match.captures.indices.contains(1) {
@@ -171,7 +171,7 @@ public struct RecognizedText: Sendable {
     public var likelyMultipleChoice: Bool {
         let stem = lines.sorted { $0.box.centerY < $1.box.centerY }
             .prefix { !isChoiceLine($0.text) }
-            .map(\\.text).joined(separator: " ")
+            .map(\.text).joined(separator: " ")
         return regexContains(#"\\b(which of the following|select one|choose one|multiple[- ]choice|best answer|correct option)\\b"#,
                              in: stem, options: [.caseInsensitive])
     }
