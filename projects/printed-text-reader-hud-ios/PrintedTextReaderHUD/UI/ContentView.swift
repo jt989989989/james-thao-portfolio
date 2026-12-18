@@ -36,6 +36,9 @@ final class ScanModel: ObservableObject {
     @Published var overlayBoxes: [CameraOverlayBox] = []
     @Published var bannerLines: [(text: String, suggested: Bool)] = []
     @Published var choicesSeen: [String] = []
+    @Published var ocrConfidencePercent: Int? = nil
+    @Published var questionStructureDetected = false
+    @Published var detectedChoiceCount = 0
     @Published var tapStep: TapStep = .question
 
     var currentRead: RecognizedText?
@@ -147,6 +150,9 @@ final class ScanModel: ObservableObject {
     func process(read: RecognizedText) async {
         currentRead = read
         rawText = read.text
+        ocrConfidencePercent = read.ocrConfidencePercent
+        questionStructureDetected = read.hasQuestionStem
+        detectedChoiceCount = read.detectedChoiceCount
         results = await solver.solve(read.text)
         updateOverlay()
         let solved = results.filter { $0.result.status == .solved }.count
@@ -392,6 +398,17 @@ public struct ContentView: View {
                         .cornerRadius(8)
                     Spacer()
                 }
+                HStack(spacing: 6) {
+                    diagnosticPill(
+                        model.ocrConfidencePercent.map { "OCR \\($0)%" } ?? "OCR —",
+                        color: (model.ocrConfidencePercent ?? 0) >= 80 ? .green : ((model.ocrConfidencePercent ?? 0) >= 55 ? .orange : .red)
+                    )
+                    diagnosticPill(model.questionStructureDetected ? "QUESTION FOUND" : "QUESTION NOT CONFIRMED",
+                                   color: model.questionStructureDetected ? .green : .orange)
+                    diagnosticPill("CHOICES \\(model.detectedChoiceCount)",
+                                   color: model.detectedChoiceCount >= 2 ? .blue : .orange)
+                    Spacer(minLength: 0)
+                }
                 Spacer()
                 if !model.bannerLines.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
@@ -422,6 +439,18 @@ public struct ContentView: View {
             .background(Color.black.opacity(0.6))
             .foregroundColor(color)
             .cornerRadius(8)
+    }
+
+    private func diagnosticPill(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
+            .background(Color.black.opacity(0.72))
+            .foregroundColor(color)
+            .clipShape(Capsule())
     }
 
     // MARK: Controls
