@@ -1,5 +1,7 @@
 # Printed Text Reader HUD (prototype)
 
+**Try it live:** https://jt989989989.github.io/james-thao-portfolio/projects/printed-text-reader-hud/
+
 > "You know the saying — give a tough job to a lazy person and see how they solve it. Well, this tool is meant to do that."
 
 I built this to make problem-solving and reading texts faster and easier — point the camera at a page and it reads each question as a whole, then solves it from the actual printed options, right there on screen. No giant center label, no word-by-word scanning, no knowledge-base section to wade through: the camera reads the paragraph, the real multiple-choice options show up just below it, and the best answer is picked for me. I built it to be faster than typing a question into Google — solving quizzes should feel like a breeze.

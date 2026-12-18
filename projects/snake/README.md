@@ -1,5 +1,7 @@
 # Snake
 
+**Play it live:** https://jt989989989.github.io/james-thao-portfolio/projects/snake/
+
 I built this classic Snake game to practice game loops and grid logic in plain JavaScript — no libraries, no copied art, just a snake made of green squares chasing red food squares around a board.
 
 ## How to play
