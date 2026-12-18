@@ -108,3 +108,18 @@ James asked me to push this to the portfolio repository on Nov 20, 2026. That pu
 - **The camera shows nothing** — check the app has camera permission (Settings → Text Reader HUD → Camera). The first run asks; if you tapped "Don't Allow", turn it on there.
 - **A scan reads garbage** — use the Photo button with a screenshot instead of photographing the screen, or turn on Tap to focus and tap the question, then the choices. If a word is misread, fix it in the "TEXT IT READ" box and re-solve.
 - **The answer is wrong** — check the "FILLED IN AS" line and the text box: if a number or a word was misread, fix it and re-solve, or tap "Teach this answer" once you know the right one.
+
+
+## Camera recognition diagnostics and focus improvements
+
+The camera overlay now exposes three separate recognition diagnostics after each read:
+
+- **OCR confidence** is the mean confidence returned by Apple Vision for the recognized lines. It describes text recognition quality only; it is not a probability that the solved answer is correct.
+- **Question detection** indicates whether a question-like stem was recognized before the first answer choice.
+- **Choice count** reports the number of explicitly lettered choices detected.
+
+When no question-mark or answer-label anchors are recognized, the text reader no longer automatically treats the entire frame as the preferred column. It conservatively ranks left-aligned text clusters by word count, recognition confidence, and centrality, selecting the strongest cluster when at least two lines align. If no credible cluster exists, it preserves the full OCR read so potentially useful text is not silently discarded; the diagnostics remain visible to show that the structure was not confirmed.
+
+The camera starts with continuous autofocus and auto-exposure when supported. Taps on the preview are converted by AVCaptureVideoPreviewLayer into the camera device's focus coordinate space, while the separate metadata-coordinate conversion continues to drive OCR crop coordinates. This avoids mixing two coordinate systems in portrait orientation.
+
+Regression coverage was added for dominant-column fallback and OCR confidence aggregation. A full Xcode build and physical-device test are still required to validate camera behavior, layout, and supported-device differences.
