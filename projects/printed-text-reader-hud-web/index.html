@@ -1,260 +1,145 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d18">
-<title>Printed Text Reader HUD — Web Test</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d18">
+<title>Printed Text Reader HUD — Perception Test</title>
 <style>
-:root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--accent:#55d6c2;--gold:#f3c66b;--red:#ff7777}
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--teal:#55d6c2;--gold:#f3c66b;--green:#45f0a4;--red:#ff7777}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1a2b43 0,#080d18 58%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
-main{max-width:760px;margin:0 auto;padding:18px 0 34px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.brand{font-size:12px;letter-spacing:.16em;color:var(--accent);font-weight:800}.tag{font-size:11px;border:1px solid #42635f;color:#9ce9dc;padding:6px 9px;border-radius:30px}.intro h1{font-size:27px;line-height:1.12;margin:5px 0 8px}.intro p{color:var(--muted);font-size:14px;line-height:1.45;margin:0 0 18px}
-.camera{background:#02050a;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;aspect-ratio:4/3;display:grid;place-items:center}.camera video{width:100%;height:100%;object-fit:fill}.scan-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.camera-hud{position:absolute;top:9px;right:9px;z-index:3;background:#07131ddd;border:1px solid #55d6c2aa;border-radius:9px;padding:6px 9px;font-size:11px;color:#bdf8ee;pointer-events:none}.overlay-legend{font-size:11px;color:var(--muted);margin:7px 2px 0;line-height:1.4}.placeholder{position:absolute;text-align:center;color:#aebbd0;padding:20px;font-size:14px}.frame{position:absolute;inset:12% 6%;border:1px solid #55d6c2aa;border-radius:10px;pointer-events:none;box-shadow:0 0 0 999px #0002}.frame:after{content:"QUESTION + ANSWERS";position:absolute;top:-22px;left:0;font-size:10px;letter-spacing:.12em;color:#9ce9dc}
-.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.btn{border:1px solid var(--line);background:#172338;color:var(--text);padding:13px 12px;border-radius:12px;font-weight:700;font-size:14px;min-height:48px}.btn.primary{background:var(--accent);color:#061512;border-color:var(--accent)}.btn:disabled{opacity:.45}.btn.subtle{background:transparent}.wide{grid-column:1/-1}
-.statusline{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin:8px 2px 14px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#74849a;margin-right:6px}.dot.good{background:var(--accent)}.dot.warn{background:var(--gold)}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px}.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}.metric strong{display:block;font-size:20px;margin-top:4px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin-top:10px}.card h2{font-size:14px;letter-spacing:.04em;margin:0 0 10px}.hint{color:var(--muted);font-size:12px;line-height:1.45}.result{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.choice{padding:8px 10px;border:1px solid #2a3b53;border-radius:9px;margin:6px 0;font-size:14px;line-height:1.4}.empty{color:#8797ad;font-size:13px}.warnbox{border-left:3px solid var(--gold);padding:9px 11px;background:#2a2519;color:#f5dca4;font-size:12px;line-height:1.45;border-radius:5px;margin-top:10px}
-footer{font-size:11px;color:#7f8da2;line-height:1.5;margin:18px 3px}
-@media(min-width:620px){.intro h1{font-size:34px}.controls{grid-template-columns:repeat(3,1fr)}.wide{grid-column:auto}}
-</style>
-</head>
-<body>
-<main>
- <div class="top"><div class="brand">PRINTED TEXT READER</div><div class="tag">BROWSER TEST BUILD</div></div>
- <section class="intro"><h1>Point. Scan. Read.</h1><p>Live camera OCR test for printed questions and multiple-choice options. The scan runs on your device; the image is not uploaded.</p></section>
- <div class="camera">
-  <video id="video" autoplay muted playsinline></video>
-  <div class="placeholder" id="placeholder">Tap <b>Start camera</b> and allow Safari to use your camera.</div>
-  <canvas id="scanOverlay" class="scan-overlay"></canvas><div class="camera-hud" id="cameraHud">OCR — · ANSWER —</div>
-  <div class="frame" id="frame" hidden></div>
- </div>
- <div class="controls">
-  <button class="btn primary" id="start">Start camera</button>
-  <button class="btn" id="scan" disabled>Scan question</button>
-  <button class="btn subtle" id="switch">Use full frame</button>
- </div>
- <div class="overlay-legend">On-camera boxes: teal = detected question · amber = answer choices · green = selected answer. Box labels show OCR confidence, not answer correctness.</div>
- <div class="statusline"><span><i class="dot" id="dot"></i><span id="status">Camera not started</span></span><span id="engine">OCR engine: not loaded</span></div>
- <div class="grid">
-  <div class="metric"><small>OCR confidence</small><strong id="confidence">—</strong></div>
-  <div class="metric"><small>Choices found</small><strong id="choiceCount">0</strong></div>
-  <div class="metric"><small>Question found</small><strong id="questionFound">No</strong></div>
- </div>
- <section class="card"><h2>DETECTED QUESTION</h2><div class="result" id="question"><span class="empty">Your detected question will appear here.</span></div></section>
- <section class="card"><h2>MULTIPLE-CHOICE OPTIONS</h2><div id="choices" class="empty">No options detected yet.</div><div id="quality" class="warnbox" hidden></div></section>
- <section class="card"><h2>ANSWER</h2><div class="result" id="answer">Scan a complete question and its choices to check an answer.</div><div class="hint" id="answerDetail"></div><button class="btn primary wide" id="solve" disabled>Check answer</button></section>
- <section class="card"><h2>FULL OCR TRANSCRIPTION</h2><div class="result" id="transcript"><span class="empty">The recognized text will appear here.</span></div></section>
- <div class="controls"><button class="btn subtle wide" id="clear">Clear results</button></div>
- <footer>Prototype only. This build tests camera access, OCR, question grouping, choice extraction, and a limited reference-backed answer check. It may return no answer when evidence is insufficient. Use printed practice material you are allowed to scan. For best results, hold the phone steady, keep the full question and all choices inside the guide, and use bright even lighting.</footer>
+main{max-width:820px;margin:auto;padding:18px 0 34px}.brand{font-size:12px;letter-spacing:.16em;color:var(--teal);font-weight:800}.intro h1{font-size:27px;margin:8px 0}.intro p,.hint{color:var(--muted);font-size:13px;line-height:1.5}
+.camera{position:relative;background:#02050a;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:4/3}.camera video{width:100%;height:100%;object-fit:fill}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:10% 5%;border:1px dashed #55d6c299;border-radius:10px;pointer-events:none}.hud{position:absolute;top:8px;left:8px;background:#07131de8;border:1px solid #55d6c277;padding:7px 9px;border-radius:8px;font-size:11px;color:#c7fff4}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
+.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:12px 0}.btn{min-height:47px;border-radius:11px;border:1px solid var(--line);background:#172338;color:var(--text);font-weight:700;padding:11px}.primary{background:var(--teal);border-color:var(--teal);color:#061512}.btn:disabled{opacity:.45}.status{font-size:12px;color:var(--muted);margin:8px 2px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric,.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}.metric small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}.metric b{font-size:20px;display:block;margin-top:5px}.card{margin-top:10px}.card h2{font-size:12px;letter-spacing:.08em;margin:0 0 9px;color:#b9c7d9}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.choice{padding:8px 10px;border:1px solid #33435a;border-radius:8px;margin:6px 0;font-size:14px}.warn{color:#f5dca4;background:#2a2519;border-left:3px solid var(--gold);padding:9px;border-radius:5px;font-size:12px;margin-top:9px}.legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:11px;margin:8px 2px}.swatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}.teal{background:var(--teal)}.gold{background:var(--gold)}.green{background:var(--green)}
+@media(min-width:650px){.intro h1{font-size:34px}.controls{grid-template-columns:repeat(4,1fr)}}
+</style></head>
+<body><main>
+<div class="brand">PRINTED TEXT READER · PERCEPTION ENGINE TEST</div>
+<section class="intro"><h1>Read what the camera sees.</h1><p>This build tests text localization, question/choice grouping, and on-camera highlighting. It deliberately separates OCR confidence from answer correctness.</p></section>
+<div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="guide" id="guide"></div><div class="hud" id="hud">CAMERA OFF · OCR —</div><div class="placeholder" id="placeholder">Tap Start camera, allow Safari access, then frame one complete question and its choices.</div></div>
+<div class="legend"><span><i class="swatch teal"></i>Question / prompt</span><span><i class="swatch gold"></i>Answer choices</span><span><i class="swatch green"></i>Verified answer (not connected)</span></div>
+<div class="controls"><button class="btn primary" id="start">Start camera</button><button class="btn" id="scan" disabled>Scan frame</button><button class="btn" id="live" disabled>Start live scan</button><button class="btn" id="full">Use full frame</button></div>
+<div class="status" id="status">Camera is off. OCR engine has not loaded.</div>
+<div class="metrics"><div class="metric"><small>Mean OCR confidence</small><b id="confidence">—</b></div><div class="metric"><small>Choices grouped</small><b id="count">0 / 4</b></div><div class="metric"><small>Question found</small><b id="found">No</b></div></div>
+<section class="card"><h2>QUESTION UNDERSTANDING</h2><div class="text" id="question">No question captured yet.</div></section>
+<section class="card"><h2>ANSWER CHOICES</h2><div id="choices" class="hint">No choices captured yet.</div><div id="warning" class="warn" hidden></div></section>
+<section class="card"><h2>RAW OCR TEXT</h2><div class="text" id="raw">The full recognized text will appear here for debugging.</div></section>
+<section class="card"><h2>ANSWER ENGINE</h2><div class="text">Not connected in this browser build. This prototype will not invent a correct option. The next integration requires a real reasoning service and a calibrated answer-confidence measure.</div></section>
+<p class="hint">Processing runs in the browser. The page downloads Tesseract.js and English language data on first scan. OCR confidence measures text recognition only; it does not mean the question was understood or an answer is correct.</p>
 </main>
 <script type="module">
-let createWorker=null;
-const $ = id => document.getElementById(id);
-const video=$('video'), startBtn=$('start'), scanBtn=$('scan'), switchBtn=$('switch');
-let stream=null, worker=null, fullFrame=false, scanning=false, lastOverlay=null, selectedAnswer=null, selectedAnswerStatus=null;
-const overlay=$('scanOverlay'), overlayCtx=overlay.getContext('2d');
-function setStatus(message,kind=''){$('status').textContent=message;$('dot').className='dot '+kind}
-function setBusy(on){scanning=on;scanBtn.disabled=on||!stream;startBtn.disabled=on;scanBtn.textContent=on?'Scanning…':'Scan question'}
-async function loadOCR(){
- if(worker)return worker;
- $('engine').textContent='OCR engine: loading…';
- if(!createWorker){const module=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm');createWorker=module.createWorker;}
- worker=await createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')$('status').textContent='Reading text '+Math.round((m.progress||0)*100)+'%';}});
- $('engine').textContent='OCR engine: ready';return worker;
-}
-function drawOverlay(){
- const rect=overlay.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
- overlay.width=Math.round(rect.width*dpr);overlay.height=Math.round(rect.height*dpr);
- overlayCtx.setTransform(dpr,0,0,dpr,0,0);overlayCtx.clearRect(0,0,rect.width,rect.height);
- if(!lastOverlay)return;
- const {lines,sx,sy,scale,sourceW,sourceH}=lastOverlay;
- const xMap=x=>(sx+x/scale)/sourceW*rect.width,yMap=y=>(sy+y/scale)/sourceH*rect.height;
- for(const line of lines){
-  const b=line.bbox;if(!b)continue;
-  const raw=(line.text||'').trim(),clean=cleanOCRLine(raw),isQ=isQuestionLine(clean),ch=parseChoice(raw)||parseChoice(clean);
-  const isSelected=selectedAnswer&&ch&&ch.label===selectedAnswer;
-  const color=isSelected?(selectedAnswerStatus==='solved'?'#45f0a4':'#ffbd59'):isQ?'#55d6c2':ch?'#f3c66b':'#91a2b8';
-  const x=xMap(b.x0),y=yMap(b.y0),w=Math.max(8,xMap(b.x1)-x),hh=Math.max(8,yMap(b.y1)-y);
-  overlayCtx.strokeStyle=color;overlayCtx.lineWidth=isSelected?3:1.5;
-  overlayCtx.fillStyle=isSelected?'#20d98a22':isQ?'#55d6c21c':ch?'#f3c66b18':'#91a2b810';
-  overlayCtx.fillRect(x,y,w,hh);overlayCtx.strokeRect(x,y,w,hh);
-  overlayCtx.font='bold 10px -apple-system, sans-serif';
-  const tag=(isSelected?(selectedAnswerStatus==='solved'?'ANSWER · ':'SUGGESTED · '):'')+Math.round(line.confidence||0)+'% OCR';
-  const tw=overlayCtx.measureText(tag).width+8;
-  overlayCtx.fillStyle=color;overlayCtx.fillRect(x,Math.max(0,y-14),tw,13);
-  overlayCtx.fillStyle='#07111c';overlayCtx.fillText(tag,x+4,Math.max(10,y-4));
- }
- $('cameraHud').textContent='OCR '+(lastOverlay.mean||0)+'% · '+(selectedAnswer?(selectedAnswerStatus==='solved'?'ANSWER ':'SUGGESTED ')+selectedAnswer:'ANSWER —');
-}
-window.addEventListener('resize',drawOverlay);
+const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),ctx=overlay.getContext('2d');
+let stream=null,worker=null,full=false,live=false,liveTimer=null,busy=false,last=null;
+function status(s){$('status').textContent=s}
+function resizeOverlay(){const r=overlay.getBoundingClientRect(),d=window.devicePixelRatio||1;overlay.width=Math.round(r.width*d);overlay.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);paint()}
+window.addEventListener('resize',resizeOverlay);
 async function startCamera(){
- startBtn.disabled=true;setStatus('Checking camera support…');
+ $('start').disabled=true;status('Requesting camera permission…');
  try{
-  if(!window.isSecureContext)throw new Error('This page is not in a secure context. Open the HTTPS preview directly in Safari.');
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser does not expose camera access. Open the link in the Safari app, not the ChatGPT in-app browser.');
-  setStatus('Requesting camera permission…');
+  if(!window.isSecureContext)throw Error('Camera requires a secure HTTPS page. Open this link directly in Safari.');
+  if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera API unavailable. Use the Safari app rather than an in-app browser.');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  video.srcObject=stream;await video.play();
-  $('placeholder').hidden=true;$('frame').hidden=false;scanBtn.disabled=false;
-  startBtn.textContent='Camera ready';setStatus('Rear camera ready','good');
- }catch(e){
-  startBtn.disabled=false;setStatus((e.name||'Camera error')+': '+(e.message||'Could not start camera'),'warn');
-  $('placeholder').hidden=false;$('placeholder').textContent='Camera could not start: '+(e.message||e.name||'Unknown error');
+  video.srcObject=stream;await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('live').disabled=false;$('start').textContent='Camera ready';status('Rear camera ready. Frame one question plus every choice.');$('hud').textContent='CAMERA ON · OCR READY';
+ }catch(e){$('start').disabled=false;status((e.name||'Camera error')+': '+e.message);$('placeholder').hidden=false;$('placeholder').textContent=e.message}
+}
+async function getWorker(){
+ if(worker)return worker;status('Loading OCR engine and English language data…');
+ const mod=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm');
+ worker=await mod.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')status('Recognizing '+Math.round((m.progress||0)*100)+'%…')}});
+ await worker.setParameters({preserve_interword_spaces:'1'});return worker;
+}
+function preprocess(source,mode){
+ const c=document.createElement('canvas'),scale=mode==='detail'?2:1.35;c.width=Math.round(source.width*scale);c.height=Math.round(source.height*scale);
+ const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(source,0,0,c.width,c.height);
+ const im=g.getImageData(0,0,c.width,c.height),d=im.data;
+ let min=255,max=0;for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];if(y<min)min=y;if(y>max)max=y}
+ const span=Math.max(40,max-min);
+ for(let i=0;i<d.length;i+=4){let y=.299*d[i]+.587*d[i+1]+.114*d[i+2];y=Math.max(0,Math.min(255,(y-min)*255/span));if(mode==='contrast')y=y<145?Math.max(0,y*.72):Math.min(255,128+(y-128)*1.35);d[i]=d[i+1]=d[i+2]=y}
+ g.putImageData(im,0,0);return c;
+}
+function buildLines(words){
+ const valid=words.filter(w=>w.text&&w.text.trim()&&w.bbox);
+ const sorted=valid.slice().sort((a,b)=>((a.bbox.y0+a.bbox.y1)/2)-((b.bbox.y0+b.bbox.y1)/2)||a.bbox.x0-b.bbox.x0);
+ const lines=[];
+ for(const w of sorted){
+  const cy=(w.bbox.y0+w.bbox.y1)/2,h=w.bbox.y1-w.bbox.y0;
+  let line=lines.find(l=>Math.abs(l.cy-cy)<Math.max(9,Math.min(l.h,h)*.65));
+  if(!line){line={words:[],cy,h};lines.push(line)}
+  line.words.push(w);line.cy=line.words.reduce((s,x)=>s+(x.bbox.y0+x.bbox.y1)/2,0)/line.words.length;line.h=Math.max(line.h,h);
  }
+ return lines.map(l=>{
+  l.words.sort((a,b)=>a.bbox.x0-b.bbox.x0);const b={x0:Math.min(...l.words.map(w=>w.bbox.x0)),y0:Math.min(...l.words.map(w=>w.bbox.y0)),x1:Math.max(...l.words.map(w=>w.bbox.x1)),y1:Math.max(...l.words.map(w=>w.bbox.y1))};
+  return {text:l.words.map(w=>w.text).join(' ').replace(/\s+([,.;:?!])/g,'$1'),bbox:b,confidence:l.words.reduce((s,w)=>s+(w.confidence||0),0)/l.words.length,words:l.words};
+ }).sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0);
 }
-function cleanOCRLine(raw){
- return raw.replace(/^[\s*•·»~+|]+/,'').replace(/^\s*\d+[.)]\s*/,'').trim().replace(/^[*»~]+\s*/,'').replace(/\s+/g,' ');
+function isPrompt(s){return /^(?:\s*\d+[.)]?\s*)?(?:what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define|according to|based on|the passage|read the)\b/i.test(s)||/[?？]\s*$/.test(s)}
+function choiceStart(s){
+ const t=s.trim().replace(/^[•·*+\-–—]\s*/,'');
+ const m=t.match(/^(?:\(?\s*([A-D])\s*\)?\s*[.):\-]|\[\s*([A-D])\s*\]\s*)\s*(.*)$/i);
+ if(!m)return null;const label=(m[1]||m[2]||'').toUpperCase(),text=(m[3]||'').trim();
+ return text?{label,text}:null;
 }
-function parseChoice(raw){
- const s=raw.trim();
- const m=s.match(/^[\s*•·»~+|]*\(?([A-D])\)?\s*[.)\-:]\s*(.+)$/i);
- if(!m)return null;
- let text=m[2].replace(/^[*»~+|]+\s*/,'').trim();
- if(!text || /^[A-D]$/i.test(text))return null;
- return {label:m[1].toUpperCase(),text};
-}
-function isQuestionLine(s){
- return /^(?:\d+[.)]?\s*)?(?:what|which|who|where|when|why|how|find|calculate|determine|identify|select|choose|name|define|in what|according to)\b/i.test(s)||/\?\s*$/.test(s);
-}
-function parseQuestionGroups(lines){
- const records=lines.map((l,i)=>({raw:(l.text||'').trim(),text:cleanOCRLine(l.text||''),y:(l.bbox?.y0??i*20),conf:l.confidence??0})).filter(x=>x.text);
- const groups=[];let current=null;
- for(const rec of records){
-  const q=isQuestionLine(rec.text);
-  const choice=parseChoice(rec.raw)||parseChoice(rec.text);
-  if(q){
-   if(current)groups.push(current);
-   current={question:rec.text.replace(/^\d+[.)]?\s*/,''),choices:[],lines:[rec.text],y:rec.y,confidence:[rec.conf]};
-   continue;
-  }
-  if(!current){
-   current={question:'',choices:[],lines:[],y:rec.y,confidence:[]};
-  }
-  if(choice){
-   const prior=current.choices.find(c=>c.label===choice.label);
-   if(!prior)current.choices.push(choice);
-   else prior.text += ' '+choice.text;
-   current.confidence.push(rec.conf);
-  }else if(current.choices.length && rec.text.length>2 && !/^[*»~+|]+$/.test(rec.text)){
-   current.choices[current.choices.length-1].text+=' '+rec.text;
-   current.confidence.push(rec.conf);
-  }else{
-   current.lines.push(rec.text);
-   if(!current.question && rec.text.length>10)current.question=rec.text;
-   current.confidence.push(rec.conf);
-  }
+function understand(lines,canvasHeight){
+ const records=lines.map(l=>({...l,text:l.text.trim()})).filter(l=>l.text);
+ const prompts=records.filter(l=>isPrompt(l.text));
+ let prompt=prompts.sort((a,b)=>Math.abs((a.bbox.y0+a.bbox.y1)/2-canvasHeight*.43)-Math.abs((b.bbox.y0+b.bbox.y1)/2-canvasHeight*.43))[0]||null;
+ // If OCR omitted punctuation/interrogative lead-in, use the strongest sentence immediately above the first option.
+ const tagged=records.map(l=>({...l,choice:choiceStart(l.text)}));
+ const firstChoice=tagged.findIndex(l=>l.choice);
+ if(!prompt&&firstChoice>0){prompt=tagged.slice(0,firstChoice).filter(l=>l.text.length>12).slice(-1)[0]||null}
+ if(!prompt&&firstChoice<0){prompt=records.filter(l=>l.text.length>18).sort((a,b)=>(b.confidence||0)-(a.confidence||0))[0]||null}
+ let choices=[],lastChoice=null;
+ for(const l of tagged){
+  if(l.choice){const existing=choices.find(c=>c.label===l.choice.label);if(existing){lastChoice=existing;existing.text+=' '+l.choice.text;existing.lines.push(l)}else{lastChoice={label:l.choice.label,text:l.choice.text,lines:[l]};choices.push(lastChoice)}}
+  else if(lastChoice&&l.text.length>1&&l.bbox.y0-lastChoice.lines[lastChoice.lines.length-1].bbox.y1<l.bbox.y1-l.bbox.y0+22&&l.bbox.x0<lastChoice.lines[0].bbox.x0+90){lastChoice.text+=' '+l.text;lastChoice.lines.push(l)}
  }
- if(current)groups.push(current);
- return groups.filter(g=>g.question||g.choices.length);
+ choices=choices.filter(c=>c.text.trim());
+ // Restrict choices to the nearest coherent set after the selected prompt.
+ if(prompt&&choices.length){const py=prompt.bbox.y1;choices=choices.filter(c=>c.lines[0].bbox.y0>=py-3).slice(0,5)}
+ return {prompt,choices,lines:records};
 }
-async function lookupAnswer(question,choices){
- const q=question.trim();
- if(!q||!choices.length)return {status:'not-ready',message:'A question and its answer choices are required before solving.'};
- // A few reliable, explicit facts are solved locally; other fact questions
- // are checked against Wikipedia evidence, never guessed from OCR alone.
- const localFacts=[
-  {test:/first president of the united states/i,answer:/george washington/i},
-  {test:/which president.*one.cent coin|president.*penny/i,answer:/abraham lincoln/i},
-  {test:/second president of the united states/i,answer:/john adams/i},
-  {test:/president resigned.*1974|watergate/i,answer:/richard nixon/i},
-  {test:/president elected.*four times|elected to office four times/i,answer:/franklin d\.? roosevelt/i}
- ];
- for(const fact of localFacts){
-  if(fact.test.test(q)){
-   const hit=choices.find(c=>fact.answer.test(c.text));
-   if(hit)return {status:'solved',letter:hit.label,text:hit.text,detail:'Matched against a built-in verified fact.'};
-  }
+function paint(){
+ const r=overlay.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);if(!last)return;
+ const {lines,crop,source,scale}=last;
+ const mapX=x=>(crop.x+x/scale)/source.w*r.width,mapY=y=>(crop.y+y/scale)/source.h*r.height;
+ for(const l of lines){
+  const s=l.text.trim(),q=last.model.prompt&&l===last.model.prompt,c=last.model.choices.find(o=>o.lines.includes(l));
+  const color=q?'#55d6c2':c?'#f3c66b':'#93a5bd',x=mapX(l.bbox.x0),y=mapY(l.bbox.y0),w=mapX(l.bbox.x1)-x,h=mapY(l.bbox.y1)-y;
+  ctx.lineWidth=q?2.6:1.7;ctx.strokeStyle=color;ctx.fillStyle=q?'#55d6c222':c?'#f3c66b20':'#93a5bd0a';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+  const tag=(q?'QUESTION':c?'OPTION '+c.label:'TEXT')+' · '+Math.round(l.confidence)+'% OCR';ctx.font='bold 10px -apple-system,sans-serif';const tw=ctx.measureText(tag).width+10;ctx.fillStyle=color;ctx.fillRect(x,Math.max(0,y-15),tw,14);ctx.fillStyle='#06111a';ctx.fillText(tag,x+5,Math.max(10,y-5));
  }
- try{
-  const url='https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&format=json&origin=*';
-  const response=await fetch(url);
-  if(!response.ok)throw new Error('Reference lookup unavailable');
-  const data=await response.json();
-  const pages=Object.values(data.query?.pages||{});
-  const evidence=pages.map(p=>(p.title+' '+(p.extract||'')).toLowerCase()).join(' ');
-  const scores=choices.map(c=>{
-   const words=c.text.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
-   const hits=words.filter(w=>evidence.includes(w));
-   return {...c,score:words.length?hits.length/words.length:0,hits:hits.length};
-  }).sort((a,b)=>b.score-a.score||b.hits-a.hits);
-  if(scores.length&&scores[0].hits>=2&&(scores.length===1||scores[0].score>scores[1].score)){
-   return {status:'suggested',letter:scores[0].label,text:scores[0].text,detail:'Best match against a Wikipedia reference extract. Verify the wording and source before relying on it.'};
-  }
-  return {status:'uncertain',message:'The reference lookup did not clearly distinguish one option. No answer selected.'};
- }catch(e){
-  return {status:'unavailable',message:'Reference lookup unavailable. Check your connection; no answer was guessed.'};
- }
+ $('hud').textContent='OCR '+Math.round(last.mean)+'% · '+(last.model.prompt?'QUESTION FOUND':'FINDING QUESTION')+' · '+last.model.choices.length+' OPTIONS';
 }
 async function scan(){
- if(!stream||scanning)return;
- if(video.readyState<2){setStatus('Camera is still warming up','warn');return}
- setBusy(true);
+ if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;
  try{
-  setStatus('Preparing image…');
-  const w=video.videoWidth,h=video.videoHeight,canvas=document.createElement('canvas');
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  let sx=0,sy=0,sw=w,sh=h;
-  if(!fullFrame){sx=Math.round(w*.05);sy=Math.round(h*.12);sw=Math.round(w*.90);sh=Math.round(h*.76);}
-  const maxWidth=1800,scale=Math.min(1,maxWidth/sw);
-  canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
-  ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-  setStatus('Loading on-device OCR…');
-  const ocr=await loadOCR();
-  setStatus('Recognizing text…');
-  const result=await ocr.recognize(canvas);
-  const data=result.data, lines=(data.lines||[]).filter(l=>l.text&&l.text.trim());
-  selectedAnswer=null;selectedAnswerStatus=null;lastOverlay={lines,sx,sy,scale,sourceW:w,sourceH:h,mean:Math.round(lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0)};drawOverlay();
-  const groups=parseQuestionGroups(lines);
-  const allLines=lines.map(l=>l.text.trim());
-  const avg=lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0;
-  // Prefer the question nearest the vertical center of the guide; this
-  // reduces accidental mixing when several questions appear on a page.
-  const guideCenter=canvas.height*.50;
-  const selected=groups.filter(g=>g.question).sort((a,b)=>Math.abs((a.y||0)-guideCenter)-Math.abs((b.y||0)-guideCenter))[0]||groups[0];
-  const parsed=selected||{question:'',choices:[]};
-  $('confidence').textContent=Math.round(avg)+'%';
-  $('choiceCount').textContent=parsed.choices.length;
-  $('questionFound').textContent=parsed.question?'Yes':'No';
-  $('question').textContent=parsed.question||'No clear question stem detected. Center one question and all its choices, then scan again.';
+  const w=video.videoWidth,h=video.videoHeight;let crop=full?{x:0,y:0,w,h}:{x:Math.round(w*.04),y:Math.round(h*.08),w:Math.round(w*.92),h:Math.round(h*.84)};
+  const base=document.createElement('canvas');base.width=crop.w;base.height=crop.h;base.getContext('2d').drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
+  const ocr=await getWorker();let best=null;
+  for(const mode of ['normal','contrast']){
+   status(mode==='normal'?'Reading text — pass 1 of 2…':'Checking uncertain text — pass 2 of 2…');
+   const image=preprocess(base,mode),result=await ocr.recognize(image),lines=buildLines(result.data.words||[]);
+   const mean=lines.length?lines.reduce((s,l)=>s+l.confidence,0)/lines.length:0;
+   const candidate={lines,mean,imageScale:image.width/crop.w};
+   if(!best||lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best=candidate;
+  }
+  const model=understand(best.lines,base.height);
+  last={lines:best.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale};paint();
+  $('confidence').textContent=Math.round(best.mean)+'%';$('count').textContent=model.choices.length+' / 4';$('found').textContent=model.prompt?'Yes':'No';
+  $('question').textContent=model.prompt?model.prompt.text:'No reliable question stem found. Try moving closer, reducing glare, and including the whole prompt.';
   $('choices').innerHTML='';
-  if(parsed.choices.length){
-   parsed.choices.forEach(c=>{const el=document.createElement('div');el.className='choice';el.textContent=c.label+'. '+c.text;$('choices').appendChild(el);});
-   $('choices').className='';
-  }else{$('choices').textContent='No multiple-choice options detected.';$('choices').className='empty';}
-  $('transcript').textContent=allLines.join('\n')||'No text recognized. Try better lighting or move closer.';
-  const labels=parsed.choices.map(c=>c.label),unique=[...new Set(labels)];
-  const complete=['A','B','C','D'].every(x=>unique.includes(x))&&unique.length===4;
-  const warnings=[];
-  if(avg<55)warnings.push('OCR confidence is low. Hold steady, improve lighting, and scan again.');
-  if(!parsed.question)warnings.push('Question stem was not confidently identified.');
-  if(parsed.choices.length&&(!complete||unique.length!==parsed.choices.length))warnings.push('Choice labels are incomplete or duplicated. Reframe one full question and all four options.');
-  if(!parsed.choices.length)warnings.push('No choices were extracted. Make sure all four options are visible inside the guide.');
-  $('quality').hidden=!warnings.length;$('quality').textContent=warnings.join(' ');
-  $('solve').disabled=!(parsed.question&&complete);
-  $('answer').textContent=parsed.question&&complete?'Question and four options captured. Tap Check answer.':'Waiting for a complete question and A–D choices.';
-  $('answerDetail').textContent='';
-  window.currentQuestion=parsed.question;window.currentChoices=parsed.choices;
-  setStatus(warnings.length?'Scan complete — review capture':'Scan complete','good');
- }catch(e){setStatus('Scan failed: '+(e.message||e),'warn');$('quality').hidden=false;$('quality').textContent='OCR could not complete: '+(e.message||'Unknown error')+'. Check your connection and reload to retry the OCR engine download.';}
- finally{setBusy(false)}
+  if(model.choices.length){for(const c of model.choices){const el=document.createElement('div');el.className='choice';el.textContent=c.label+'. '+c.text;$('choices').appendChild(el)}}else $('choices').textContent='No A–D labels recognized. The raw OCR below will help diagnose whether the letters were read or the grouping failed.';
+  $('raw').textContent=best.lines.map(l=>l.text+' ['+Math.round(l.confidence)+'%]').join('\n')||'No text recognized.';
+  const labels=model.choices.map(c=>c.label),missing=['A','B','C','D'].filter(x=>!labels.includes(x)),warnings=[];
+  if(best.mean<55)warnings.push('Text recognition confidence is low ('+Math.round(best.mean)+'%).');
+  if(!model.prompt)warnings.push('Question classification is uncertain.');
+  if(missing.length)warnings.push('Missing choice labels: '+missing.join(', ')+'. Do not treat this as a complete question.');
+  $('warning').hidden=!warnings.length;$('warning').textContent=warnings.join(' ');
+  status('Scan complete · '+best.lines.length+' text lines localized · '+model.choices.length+' choices grouped.');
+ }catch(e){status('Scan failed: '+e.message)}
+ finally{busy=false;$('scan').disabled=false}
 }
-$('solve').addEventListener('click',async()=>{
- const btn=$('solve');btn.disabled=true;btn.textContent='Checking…';
- $('answer').textContent='Checking the question against available reference information…';
- const result=await lookupAnswer(window.currentQuestion||'',window.currentChoices||[]);
- if(result.status==='solved'||result.status==='suggested'){
-  $('answer').textContent=result.status==='solved'?'Correct option: '+result.letter+' — '+result.text:'Suggested option: '+result.letter+' — '+result.text;
-  $('answerDetail').textContent=result.detail;
-  selectedAnswer=result.letter;selectedAnswerStatus=result.status;drawOverlay();
-  const nodes=[...$('choices').children];nodes.forEach(n=>{if(n.textContent.startsWith(result.letter+'.'))n.style.borderColor='#55d6c2';});
- }else{$('answer').textContent=result.message;$('answerDetail').textContent='The prototype will not invent an answer when the evidence is insufficient.';selectedAnswer=null;selectedAnswerStatus=null;drawOverlay();}
- btn.textContent='Check answer';btn.disabled=!(window.currentQuestion&&window.currentChoices?.length===4);
-});
-startBtn.addEventListener('click',startCamera);
-scanBtn.addEventListener('click',scan);
-switchBtn.addEventListener('click',()=>{fullFrame=!fullFrame;$('frame').hidden=fullFrame;switchBtn.textContent=fullFrame?'Use question guide':'Use full frame';setStatus(fullFrame?'Full-frame scan selected':'Question guide selected');});
-$('clear').addEventListener('click',()=>{ $('confidence').textContent='—';$('choiceCount').textContent='0';$('questionFound').textContent='No';$('question').textContent='Your detected question will appear here.';$('choices').textContent='No options detected yet.';$('choices').className='empty';$('transcript').textContent='The recognized text will appear here.';$('quality').hidden=true;lastOverlay=null;selectedAnswer=null;selectedAnswerStatus=null;drawOverlay();$('cameraHud').textContent='OCR — · ANSWER —';$('answer').textContent='Scan a complete question and its choices to check an answer.';$('answerDetail').textContent='';$('solve').disabled=true;setStatus(stream?'Rear camera ready':'Camera not started',stream?'good':'');});
-window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate();});
-</script>
-</body>
-</html>
+$('start').addEventListener('click',startCamera);$('scan').addEventListener('click',scan);
+$('full').addEventListener('click',()=>{full=!full;$('guide').hidden=full;$('full').textContent=full?'Use question guide':'Use full frame';status(full?'Full-frame capture selected.':'Question guide selected.')});
+$('live').addEventListener('click',()=>{live=!live;$('live').textContent=live?'Stop live scan':'Start live scan';if(live){status('Live scan running. OCR updates approximately every 2.5 seconds.');liveTimer=setInterval(()=>{if(!busy)scan()},2500)}else{clearInterval(liveTimer);status('Live scan paused.')}});
+window.addEventListener('pagehide',()=>{clearInterval(liveTimer);if(stream)stream.getTracks().forEach(t=>t.stop());if(worker)worker.terminate()});
+resizeOverlay();
+</script></body></html>
