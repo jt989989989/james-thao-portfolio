@@ -151,8 +151,17 @@ public struct RecognizedText: Sendable {
         return labels == expected
     }
 
+    public var likelyMultipleChoice: Bool {
+        let stem = lines.sorted { $0.box.centerY < $1.box.centerY }
+            .prefix { !isChoiceLine($0.text) }
+            .map(\\.text).joined(separator: " ")
+        return regexContains(#"\\b(which of the following|select one|choose one|multiple[- ]choice|best answer|correct option)\\b"#,
+                             in: stem, options: [.caseInsensitive])
+    }
+
     public var hasIncompleteChoices: Bool {
-        !choiceLabels.isEmpty && (choiceLabels.count < 2 || !choiceSequenceIsComplete)
+        if likelyMultipleChoice && choiceLabels.count < 2 { return true }
+        return !choiceLabels.isEmpty && (choiceLabels.count < 2 || !choiceSequenceIsComplete)
     }
 
     public var hasQuestionStem: Bool {
