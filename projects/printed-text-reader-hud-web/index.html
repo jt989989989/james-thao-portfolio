@@ -122,7 +122,7 @@ async function scan(){
    if(!best||lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best=candidate;
   }
   const model=understand(best.lines,base.height);
-  last={lines:best.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale};paint();
+  last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale};paint();
   $('confidence').textContent=Math.round(best.mean)+'%';$('count').textContent=model.choices.length+' / 4';$('found').textContent=model.prompt?'Yes':'No';
   $('question').textContent=model.prompt?model.prompt.text:'No reliable question stem found. Try moving closer, reducing glare, and including the whole prompt.';
   $('choices').innerHTML='';
