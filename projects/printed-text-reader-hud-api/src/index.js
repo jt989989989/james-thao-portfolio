@@ -202,6 +202,12 @@ async function detectQuestionRegions(env, image, ocrText) {
     preview: String(r.preview || "Question region"),
     confidence: Math.max(0, Math.min(100, Number(r.confidence) || 0))
   })).filter(r => r.x + r.width <= 1005 && r.y + r.height <= 1005) : [];
+  regions.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < regions.length; i++) {
+    const nextY = i + 1 < regions.length ? regions[i + 1].y : 1000;
+    const wanted = Math.min(nextY, regions[i].y + Math.max(regions[i].height, 220));
+    regions[i].height = Math.max(regions[i].height, Math.min(1000 - regions[i].y, wanted - regions[i].y));
+  }
   return { regions };
 }
 
