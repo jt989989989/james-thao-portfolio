@@ -178,7 +178,7 @@ async function scan(){
   const model=understand(best.lines,base.height);
   last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale,base,regions:[]};paint();
   status('AI is locating separate question blocks. Mathematical expressions are included even if OCR cannot read them…');
-  const response=await fetch(AI_ENDPOINT.replace(/\\/analyze$/, '/detect'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:base.toDataURL('image/jpeg',0.9),ocrText:best.lines.map(l=>l.text).join('\n').slice(0,5000)}),signal:AbortSignal.timeout(60000)});
+  const response=await fetch(AI_ENDPOINT.slice(0,AI_ENDPOINT.lastIndexOf('/'))+'/detect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:base.toDataURL('image/jpeg',0.9),ocrText:best.lines.map(l=>l.text).join('\n').slice(0,5000)}),signal:AbortSignal.timeout(60000)});
   const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'Question detection returned '+response.status);
   last.regions=Array.isArray(payload.regions)?payload.regions:[];paint();
   if(last.regions.length===1){status('One question detected. Selecting and analyzing it…');selectRegion(0)}
