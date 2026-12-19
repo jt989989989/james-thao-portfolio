@@ -152,13 +152,21 @@ async function detectQuestionRegions(env, image, ocrText) {
     "Coordinates are normalized integers from 0 to 1000 relative to the supplied image, with origin at top-left. Boxes must tightly include the full question and its own choices. Return at most 6 regions in reading order. If no complete question is visible, return {\"regions\":[]}.",
     "OCR hint (may be wrong or incomplete): " + String(ocrText || "").slice(0, 5000)
   ].join(" ");
-  const response = await env.AI.run(FREE_MODEL, {
+  const input = {
     messages: [
       { role: "system", content: prompt },
       { role: "user", content: [{ type: "image_url", image_url: { url: image } }, { type: "text", text: "Find and box the question regions in this image." }] }
     ],
     max_tokens: 900
-  });
+  };
+  let response;
+  try {
+    response = await env.AI.run(FREE_MODEL, input);
+  } catch (error) {
+    if (!/agreement|license|5016/i.test(error?.message || String(error))) throw error;
+    await env.AI.run(FREE_MODEL, { prompt: "agree" });
+    response = await env.AI.run(FREE_MODEL, input);
+  }
   const raw = extractText(response);
   const cleaned = String(raw).replace(/```(?:json)?/gi, "").trim();
   const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
