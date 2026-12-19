@@ -169,12 +169,15 @@ async function scan(){
  try{
   const w=video.videoWidth,h=video.videoHeight,crop={x:Math.round(w*.04),y:Math.round(h*.12),w:Math.round(w*.92),h:Math.round(h*.70)};
   const base=document.createElement('canvas');base.width=crop.w;base.height=crop.h;base.getContext('2d').drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
-  const ocr=await getWorker();let best=null;
-  for(const mode of ['normal','contrast']){
-   status(mode==='normal'?'Reading visible text and equations…':'Improving text contrast…');
-   const image=preprocess(base,mode),result=await ocr.recognize(image),lines=buildLines(result.data.words||[]),mean=lines.length?lines.reduce((s,l)=>s+l.confidence,0)/lines.length:0;
-   if(!best||lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best={lines,mean,imageScale:image.width/crop.w};
-  }
+  let best={lines:[],mean:0,imageScale:1};
+  try{
+   const ocr=await getWorker();
+   for(const mode of ['normal','contrast']){
+    status(mode==='normal'?'Reading visible text and equations…':'Improving text contrast…');
+    const image=preprocess(base,mode),result=await ocr.recognize(image),lines=buildLines(result.data.words||[]),mean=lines.length?lines.reduce((s,l)=>s+(l.confidence||0),0)/lines.length:0;
+    if(lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best={lines,mean,imageScale:image.width/crop.w};
+   }
+  }catch(ocrError){status('Local OCR unavailable. Vision AI will inspect the camera image directly…')}
   const model=understand(best.lines,base.height);
   last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale,base,regions:[]};paint();
   status('AI is locating separate question blocks. Mathematical expressions are included even if OCR cannot read them…');
