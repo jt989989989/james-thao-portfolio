@@ -240,8 +240,8 @@ export default {
         const detection = await detectQuestionRegions(env, image, ocrText);
         return json({ ...detection, engine: "cloudflare-workers-ai-vision" }, 200, headers);
       }
-      const result = env.OPENAI_API_KEY ? await runOpenAI(env, image, ocrText) : await runFreeModel(env, image, ocrText);
-      return json({ result, engine: env.OPENAI_API_KEY ? "openai" : "cloudflare-workers-ai" }, 200, headers);
+      const result = env.AI ? await runFreeModel(env, image, ocrText) : await runOpenAI(env, image, ocrText);
+      return json({ result, engine: env.AI ? "cloudflare-workers-ai" : "openai" }, 200, headers);
     } catch (error) {
       const message = error?.message || "Unexpected backend error.";
       if (/agreement|license|5016/i.test(message)) {
