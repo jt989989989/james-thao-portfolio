@@ -12,6 +12,7 @@ from log_analyzer import (
     analyze,
     daily_summary,
     find_brute_force,
+    find_distributed_brute_force,
     find_new_ip_logins,
     find_password_spraying,
     find_unusual_hours,
@@ -117,6 +118,7 @@ class TestUnusualHours(unittest.TestCase):
         report = analyze(events)
         self.assertEqual(len(report["brute_force"]), 1)
         self.assertEqual(len(report["password_spraying"]), 1)
+        self.assertEqual(len(report["distributed_brute_force"]), 1)
         self.assertEqual(len(report["success_after_failures"]), 2)
         self.assertEqual(len(report["unusual_hours_logins"]), 3)
         self.assertEqual(skipped, 1)
@@ -374,8 +376,9 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
             "unusual_hours_login": 2,
             "new_ip_login": 2,
         })
-        self.assertEqual(summary["2026-11-08"]["total"], 2)
+        self.assertEqual(summary["2026-11-08"]["total"], 3)
         self.assertEqual(summary["2026-11-08"]["by_type"], {
+            "distributed_brute_force": 1,
             "unusual_hours_login": 1,
             "new_ip_login": 1,
         })
@@ -392,16 +395,17 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
             path = Path(tmp.name)
         try:
             rows_written = write_findings_csv(report, path)
-            self.assertEqual(rows_written, 10)
+            self.assertEqual(rows_written, 11)
             with path.open(encoding="utf-8", newline="") as handle:
                 reader = csv.DictReader(handle)
                 self.assertEqual(reader.fieldnames, CSV_COLUMNS)
                 rows = list(reader)
-            self.assertEqual(len(rows), 10)
+            self.assertEqual(len(rows), 11)
             self.assertEqual(rows[0]["date"], "2026-11-07")
             self.assertEqual(rows[-1]["date"], "2026-11-08")
             types = {r["type"] for r in rows}
             self.assertEqual(types, {"brute_force", "password_spraying",
+                                     "distributed_brute_force",
                                      "success_after_failures",
                                      "unusual_hours_login", "new_ip_login"})
         finally:
@@ -417,7 +421,7 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(csv_path.exists())
             lines = csv_path.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(lines), 11)  # header + 10 findings
+            self.assertEqual(len(lines), 12)  # header + 11 findings
 
     def test_cli_csv_bad_path_exits_2(self):
         import io
@@ -440,7 +444,7 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
         text = out.getvalue()
         self.assertIn("Daily summary:", text)
         self.assertIn("2026-11-07 — 8 finding(s)", text)
-        self.assertIn("2026-11-08 — 2 finding(s)", text)
+        self.assertIn("2026-11-08 — 3 finding(s)", text)
 
 
 class TestPasswordSpraying(unittest.TestCase):
@@ -587,6 +591,161 @@ class TestPasswordSpraying(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             code = main([str(project / "sample_auth.log"),
                          "--spray-users", "0"])
+        self.assertEqual(code, 2)
+
+
+class TestDistributedBruteForce(unittest.TestCase):
+    def _events(self, text):
+        events, _ = parse_log(text)
+        return events
+
+    def _distributed(self, ips, user="mlee", start_minute=0, step=5):
+        return "\n".join(
+            f"2026-11-08 18:{start_minute + i * step:02d}:00 "
+            f"FAILED LOGIN user={user} ip={ip}"
+            for i, ip in enumerate(ips)
+        )
+
+    def test_flags_many_ips_failing_against_one_user(self):
+        ips = [f"192.0.2.{101 + i}" for i in range(6)]
+        findings = find_distributed_brute_force(
+            self._events(self._distributed(ips)))
+        self.assertEqual(len(findings), 1)
+        finding = findings[0]
+        self.assertEqual(finding["type"], "distributed_brute_force")
+        self.assertEqual(finding["user"], "mlee")
+        self.assertEqual(finding["distinct_ips"], 6)
+        self.assertEqual(finding["ips"], ips)
+        self.assertEqual(finding["failed_in_window"], 6)
+        self.assertEqual(finding["window_start"], "2026-11-08 18:00:00")
+        self.assertEqual(finding["window_end"], "2026-11-08 18:25:00")
+        self.assertEqual(finding["severity"], "medium")
+
+    def test_below_ip_threshold_is_not_flagged(self):
+        ips = [f"192.0.2.{101 + i}" for i in range(4)]
+        self.assertEqual(
+            find_distributed_brute_force(self._events(self._distributed(ips))),
+            [])
+
+    def test_same_ip_repeatedly_is_brute_force_not_distributed(self):
+        events = self._events("\n".join(
+            f"2026-11-08 18:{i:02d}:00 FAILED LOGIN user=mlee ip=192.0.2.101"
+            for i in range(0, 10)
+        ))
+        self.assertEqual(find_distributed_brute_force(events), [])
+        self.assertEqual(len(find_brute_force(events)), 1)
+
+    def test_per_ip_cap_excludes_hammering_from_many_ips(self):
+        # 5 IPs, but 3 failures each: brute-force territory, not distributed.
+        lines = []
+        minute = 0
+        for i in range(5):
+            for _ in range(3):
+                lines.append(
+                    f"2026-11-08 18:{minute:02d}:00 "
+                    f"FAILED LOGIN user=mlee ip=192.0.2.{101 + i}")
+                minute += 1
+        self.assertEqual(
+            find_distributed_brute_force(self._events("\n".join(lines))), [])
+
+    def test_two_failures_per_ip_still_counts_as_distributed(self):
+        lines = []
+        minute = 0
+        for i in range(5):
+            for _ in range(2):
+                lines.append(
+                    f"2026-11-08 18:{minute:02d}:00 "
+                    f"FAILED LOGIN user=mlee ip=192.0.2.{101 + i}")
+                minute += 2
+        findings = find_distributed_brute_force(self._events("\n".join(lines)))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["distinct_ips"], 5)
+        self.assertEqual(findings[0]["failed_in_window"], 10)
+
+    def test_spread_beyond_window_is_not_flagged(self):
+        # 6 IPs, one failure every 20 minutes: no 60-minute window
+        # holds 5 distinct IPs.
+        lines = [
+            f"2026-11-08 {18 + (i * 20) // 60:02d}:{(i * 20) % 60:02d}:00 "
+            f"FAILED LOGIN user=mlee ip=192.0.2.{101 + i}"
+            for i in range(6)
+        ]
+        self.assertEqual(
+            find_distributed_brute_force(self._events("\n".join(lines))), [])
+
+    def test_successful_logins_do_not_count(self):
+        events = self._events("\n".join(
+            f"2026-11-08 18:{i * 5:02d}:00 "
+            f"SUCCESS LOGIN user=mlee ip=192.0.2.{101 + i}"
+            for i in range(6)
+        ))
+        self.assertEqual(find_distributed_brute_force(events), [])
+
+    def test_high_severity_at_twice_the_ip_threshold(self):
+        ips = [f"192.0.2.{101 + i}" for i in range(10)]
+        findings = find_distributed_brute_force(
+            self._events(self._distributed(ips, step=2)))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "high")
+
+    def test_best_window_wins_one_finding_per_user(self):
+        # A weak early cluster (5 IPs) and a stronger later one (7).
+        early = self._distributed([f"192.0.2.{101 + i}" for i in range(5)])
+        late = "\n".join(
+            f"2026-11-08 21:{i * 2:02d}:00 "
+            f"FAILED LOGIN user=mlee ip=198.51.100.{i + 1}"
+            for i in range(7)
+        )
+        findings = find_distributed_brute_force(
+            self._events(early + "\n" + late))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["distinct_ips"], 7)
+        self.assertEqual(findings[0]["window_start"], "2026-11-08 21:00:00")
+        self.assertEqual(findings[0]["total_failed"], 12)
+
+    def test_csv_row_distributed_brute_force(self):
+        ips = [f"192.0.2.{101 + i}" for i in range(6)]
+        row = finding_to_csv_row(find_distributed_brute_force(
+            self._events(self._distributed(ips)))[0])
+        self.assertEqual(row["date"], "2026-11-08")
+        self.assertEqual(row["type"], "distributed_brute_force")
+        self.assertEqual(row["user"], "mlee")
+        self.assertEqual(row["ip"], "")
+        self.assertEqual(row["count"], 6)
+        self.assertEqual(row["first_seen"], "2026-11-08 18:00:00")
+        self.assertEqual(row["last_seen"], "2026-11-08 18:25:00")
+        self.assertIn("6 failures from 6 IPs in 60 min", row["detail"])
+        self.assertIn("192.0.2.101", row["detail"])
+
+    def test_analyze_includes_distributed_and_raises_new_ip_severity(self):
+        # Five IPs fail against alice, then she succeeds from one of
+        # them: that new-IP login is high severity, like a
+        # brute-forcing IP.
+        text = self._distributed(
+            [f"192.0.2.{101 + i}" for i in range(5)], user="alice")
+        text += ("\n2026-11-08 18:40:00 SUCCESS LOGIN "
+                 "user=alice ip=192.0.2.101")
+        report = analyze(self._events(text),
+                         known_ips={"alice": {"203.0.113.10"}})
+        self.assertEqual(len(report["distributed_brute_force"]), 1)
+        self.assertEqual(report["new_ip_logins"][0]["severity"], "high")
+        self.assertEqual(
+            report["daily_summary"]["2026-11-08"]["by_type"]
+            ["distributed_brute_force"], 1)
+
+    def test_cli_distributed_flags_and_bad_values(self):
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        project = Path(__file__).resolve().parents[1]
+        with redirect_stdout(io.StringIO()) as out:
+            code = main([str(project / "sample_auth.log"),
+                         "--distributed-ips", "7"])
+        self.assertEqual(code, 0)
+        self.assertIn("Distributed brute-force findings: 0", out.getvalue())
+        with redirect_stderr(io.StringIO()):
+            code = main([str(project / "sample_auth.log"),
+                         "--distributed-ips", "0"])
         self.assertEqual(code, 2)
 
 

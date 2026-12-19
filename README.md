@@ -17,7 +17,7 @@ This repository is my project index for programming and IT roles. Each project i
 | [Life of a Man](projects/life-of-a-man/) | My satire board game life sim. Roll two dice around a 20 square Monopoly style board, and every lap back to Start is another year of your life, ages 18 to death: debt, marriage, kids, midlife crises, and a tombstone ending. Happiness is the main score. v5 board edition, 2 player pass and play duels on one device (happier corpse wins), branching life paths, and a 14 ending collection | JavaScript, HTML5, no dependencies | Game dev / front-end |
 | [Flappy Bird Clone](projects/flappy-bird/) | My playable Flappy Bird style game: tap to flap through the pipes, chase the high score; plain shapes and flat colours, no copied art | JavaScript, HTML5 Canvas | Game dev / front-end |
 | [Snake](projects/snake/) | My playable Snake game: swipe or arrow keys to steer, eat the red squares to grow and speed up, best score saved; plain shapes and flat colours, no copied art | JavaScript, HTML5 Canvas | Game dev / front-end |
-| [SOC Log Analyzer](projects/soc-log-analyzer/) | My CLI that parses auth logs and flags brute-force attempts, password spraying (one IP failing once or twice each against many users), success-after-failure logins, logins outside normal hours, and logins from IPs new to that user (checked against a known-IP list; v5 adds CSV export + daily summary) | Python (stdlib only) | SOC / security / IT |
+| [SOC Log Analyzer](projects/soc-log-analyzer/) | My CLI that parses auth logs and flags brute-force attempts, password spraying (one IP failing once or twice each against many users), distributed brute force (many IPs each failing once or twice against one user), success-after-failure logins, logins outside normal hours, and logins from IPs new to that user (checked against a known-IP list; v5 adds CSV export + daily summary) | Python (stdlib only) | SOC / security / IT |
 | [Missed-Call Follow-Up](projects/missed-call-followup/) | My CLI that turns a missed call CSV into a prioritized follow-up queue with message drafts | Python (stdlib only) | Automation / IT |
 | [Scientific Calculator](projects/scientific-calculator/) | My scientific calculator in the browser: full expressions, trig, logs, factorial, permutations and combinations, history, memory | JavaScript, no dependencies, no `eval()` | Front-end / algorithms |
 | [Lead Generator](projects/lead-generator/) | My CLI that finds small business leads from Google Maps data via the official Places API — scores and dedupes them into a CSV, filters by rating range and open-now status, and prints a top-10 summary | Python (stdlib only) | Automation / data / sales ops |
@@ -83,7 +83,7 @@ npm run build
 Python tools — Python 3.10+ only, no extra packages to install.
 
 ```bash
-# SOC Log Analyzer — 52 unit tests, 1 brute-force + 1 password-spraying finding + 3 unusual-hours logins + 3 new-IP logins on the sample log (v6: --spray-users 5 --spray-window-minutes 60; v5: --csv findings.csv --daily-summary)
+# SOC Log Analyzer — 64 unit tests, 1 brute-force + 1 password-spraying + 1 distributed brute-force finding + 3 unusual-hours logins + 3 new-IP logins on the sample log (v7: --distributed-ips 5 --distributed-window-minutes 60; v6: --spray-users 5 --spray-window-minutes 60; v5: --csv findings.csv --daily-summary)
 cd projects/soc-log-analyzer
 python -m unittest discover -s tests -v
 python log_analyzer.py sample_auth.log --csv findings.csv --daily-summary
