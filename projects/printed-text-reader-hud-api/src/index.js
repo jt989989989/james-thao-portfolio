@@ -38,7 +38,7 @@ const INSTRUCTIONS = [
   "If the image contains several questions, analyze only the question crop sent to you; never combine text or answer choices from neighboring questions. Solve it yourself first, checking arithmetic carefully, before looking at the choices. For math, show the key calculation or transformation in the explanation and independently verify the result. Then match your solved answer to the choice with exactly that text and use its label. Never pick a label whose text differs from your solved answer. If the question is sufficiently clear, solve it independently. If choices are present, select the best matching choice and set answer_source to choice. If no choices are visible, generate a concise direct answer and set answer_source to generated.",
   "Give a short useful explanation. Confidence and question_confidence are estimates from 0 to 100. Lower them when image quality, wording, or context is uncertain.",
   "Reply with ONLY one JSON object, no markdown fences, with exactly these fields:",
-  '{"question":"string","choices":[{"label":"A","text":"string"}],"answer":"string","answer_label":"A or null","explanation":"string","answer_source":"choice or generated or uncertain","confidence":0,"question_confidence":0,"complete":true,"uncertainty":"string"}'
+  '{"question":"string","question_type":"text|math|mixed|unknown","math_expression":"string","choices":[{"label":"A","text":"string"}],"answer":"string","answer_label":"A or null","explanation":"string","answer_source":"choice or generated or uncertain","confidence":0,"question_confidence":0,"complete":true,"uncertainty":"string"}'
 ].join(" ");
 
 function json(data, status, headers) {
@@ -232,8 +232,8 @@ export default {
         const detection = await detectQuestionRegions(env, image, ocrText);
         return json({ ...detection, engine: "cloudflare-workers-ai-vision" }, 200, headers);
       }
-      const result = env.AI ? await runFreeModel(env, image, ocrText) : await runOpenAI(env, image, ocrText);
-      return json({ result, engine: env.AI ? "cloudflare-workers-ai" : "openai" }, 200, headers);
+      const result = env.OPENAI_API_KEY ? await runOpenAI(env, image, ocrText) : await runFreeModel(env, image, ocrText);
+      return json({ result, engine: env.OPENAI_API_KEY ? "openai" : "cloudflare-workers-ai" }, 200, headers);
     } catch (error) {
       const message = error?.message || "Unexpected backend error.";
       if (/agreement|license|5016/i.test(message)) {
