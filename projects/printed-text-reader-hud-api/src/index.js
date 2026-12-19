@@ -169,8 +169,20 @@ async function detectQuestionRegions(env, image, ocrText) {
   }
   const raw = extractText(response);
   const cleaned = String(raw).replace(/```(?:json)?/gi, "").trim();
-  const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The vision model could not return question regions.");
+  const start = cleaned.indexOf("{");
+  if (start < 0) throw new Error("The vision model could not return question regions.");
+  let depth = 0, end = -1, inString = false, escaped = false;
+  for (let i = start; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) { end = i; break; }
+  }
+  if (end <= start) throw new Error("The vision model could not return question regions.");
   const parsed = JSON.parse(cleaned.slice(start, end + 1));
   const regions = Array.isArray(parsed.regions) ? parsed.regions.slice(0, 6).map(r => ({
     x: Math.max(0, Math.min(1000, Number(r.x) || 0)),
