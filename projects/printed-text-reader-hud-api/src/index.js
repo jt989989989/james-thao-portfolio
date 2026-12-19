@@ -183,7 +183,16 @@ async function detectQuestionRegions(env, image, ocrText) {
     else if (ch === "}" && --depth === 0) { end = i; break; }
   }
   if (end <= start) throw new Error("The vision model could not return question regions.");
-  const parsed = JSON.parse(cleaned.slice(start, end + 1));
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    try {
+      parsed = JSON.parse(cleaned.slice(start, end + 1).replace(/,\s*([}\]])/g, "$1"));
+    } catch {
+      throw new Error("The vision model returned unreadable regions. Raw reply: " + cleaned.slice(0, 600));
+    }
+  }
   const regions = Array.isArray(parsed.regions) ? parsed.regions.slice(0, 6).map(r => ({
     x: Math.max(0, Math.min(1000, Number(r.x) || 0)),
     y: Math.max(0, Math.min(1000, Number(r.y) || 0)),
