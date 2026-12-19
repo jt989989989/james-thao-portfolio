@@ -148,7 +148,7 @@ async function detectQuestionRegions(env, image, ocrText) {
     "Inspect the entire image and locate each distinct question block. A block includes the complete question stem and only its own answer choices, equations, diagrams, and labels.",
     "Do not merge neighboring questions. Exclude unrelated paragraphs, page headers, page numbers, and answer choices belonging to another question.",
     "Mathematics counts as a question even when OCR cannot read its symbols. Include the full equation and all necessary context.",
-    "Return only valid JSON in this exact shape: {\"regions\":[{\"x\":0,\"y\":0,\"width\":1000,\"height\":500,\"preview\":\"short question identifier\",\"confidence\":85}]}",
+    "Reply with only valid JSON, no reasoning, no steps, no markdown. Your first character must be { and your last character must be }. Exact shape: {\"regions\":[{\"x\":0,\"y\":0,\"width\":1000,\"height\":500,\"preview\":\"short question identifier\",\"confidence\":85}]}",
     "Coordinates are normalized integers from 0 to 1000 relative to the supplied image, with origin at top-left. Boxes must include the full question AND all of its answer choices below it, so height must extend past the last choice line, never stop at the question stem. Estimate y and height from the actual vertical position in the image: a question halfway down the image has y near 500. Return at most 6 regions in reading order. If no complete question is visible, return {\"regions\":[]}.",
     "OCR hint (may be wrong or incomplete): " + String(ocrText || "").slice(0, 5000)
   ].join(" ");
@@ -157,7 +157,8 @@ async function detectQuestionRegions(env, image, ocrText) {
       { role: "system", content: prompt },
       { role: "user", content: [{ type: "image_url", image_url: { url: image } }, { type: "text", text: "Find and box the question regions in this image." }] }
     ],
-    max_tokens: 900
+    max_tokens: 900,
+    temperature: 0
   };
   let response;
   try {
