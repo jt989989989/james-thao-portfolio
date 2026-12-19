@@ -72,6 +72,14 @@ function parseResult(text) {
   }
 }
 
+function imageBytes(dataUrl) {
+  const base64 = String(dataUrl).split(",")[1] || "";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return [...bytes];
+}
+
 async function runFreeModel(env, image, ocrText) {
   try {
     return await runFreeModelOnce(env, image, ocrText);
@@ -90,12 +98,12 @@ async function runFreeModelOnce(env, image, ocrText) {
       { role: "system", content: INSTRUCTIONS },
       { role: "user", content: "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct and solve the question. Reply with only the JSON object." }
     ],
-    image,
+    image: imageBytes(image),
     max_tokens: 1200
   });
   const text = typeof response === "string" ? response : (response?.response || response?.result?.response || "");
   const result = parseResult(text);
-  if (!result) throw new Error("The free vision model returned no readable result.");
+  if (!result) throw new Error("The free vision model returned no readable result. Raw reply: " + String(text || JSON.stringify(response)).slice(0, 400));
   return result;
 }
 
