@@ -2,7 +2,8 @@
 // Free path first: Cloudflare Workers AI vision model through the AI binding.
 // The OpenAI key secret stays in place as a fallback if the binding is absent.
 
-const FREE_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+const FREE_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const FALLBACK_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 const DEFAULT_ORIGINS = [
   "https://raw.githack.com",
   "https://rawcdn.githack.com",
@@ -32,7 +33,7 @@ const INSTRUCTIONS = [
   "Read the supplied camera image yourself. Treat OCR text as a noisy hint, not ground truth.",
   "Reconstruct the most likely exact question and all visible answer choices. Correct obvious OCR spelling and character errors, join wrapped lines, and preserve the question meaning.",
   "Do not invent missing words or answer choices. If key wording is unreadable or multiple interpretations remain plausible, set complete to false, answer_source to uncertain, leave answer empty, and explain what is missing in uncertainty.",
-  "If the question is sufficiently clear, solve it independently. If choices are present, select the best matching choice and set answer_source to choice. If no choices are visible, generate a concise direct answer and set answer_source to generated.",
+  "Solve it yourself first, checking arithmetic carefully, before looking at the choices. Then match your solved answer to the choice with exactly that text and use its label. Never pick a label whose text differs from your solved answer. If the question is sufficiently clear, solve it independently. If choices are present, select the best matching choice and set answer_source to choice. If no choices are visible, generate a concise direct answer and set answer_source to generated.",
   "Give a short useful explanation. Confidence and question_confidence are estimates from 0 to 100. Lower them when image quality, wording, or context is uncertain.",
   "Reply with ONLY one JSON object, no markdown fences, with exactly these fields:",
   '{"question":"string","choices":[{"label":"A","text":"string"}],"answer":"string","answer_label":"A or null","explanation":"string","answer_source":"choice or generated or uncertain","confidence":0,"question_confidence":0,"complete":true,"uncertainty":"string"}'
@@ -59,7 +60,7 @@ function parseResult(text) {
       question: String(obj.question || ""),
       choices: Array.isArray(obj.choices) ? obj.choices.map(c => ({ label: String(c.label || ""), text: String(c.text || "") })) : [],
       answer: String(obj.answer || ""),
-      answer_label: obj.answer_label ? String(obj.answer_label) : null,
+      answer_label: obj.answer_label && String(obj.answer_label) !== "null" ? String(obj.answer_label) : null,
       explanation: String(obj.explanation || ""),
       answer_source: ["choice", "generated", "uncertain"].includes(obj.answer_source) ? obj.answer_source : "uncertain",
       confidence: Number(obj.confidence) || 0,
@@ -102,17 +103,36 @@ async function runFreeModel(env, image, ocrText) {
 }
 
 async function runFreeModelOnce(env, image, ocrText) {
-  const response = await env.AI.run(FREE_MODEL, {
-    messages: [
-      { role: "system", content: INSTRUCTIONS },
-      { role: "user", content: "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct and solve the question. Reply with only the JSON object." }
-    ],
-    image: imageBytes(image),
-    max_tokens: 1200
-  });
+  const userText = "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct and solve the question. Reply with only the JSON object.";
+  let response;
+  try {
+    response = await env.AI.run(FREE_MODEL, {
+      messages: [
+        { role: "system", content: INSTRUCTIONS },
+        { role: "user", content: [
+          { type: "text", text: userText },
+          { type: "image_url", image_url: { url: image } }
+        ] }
+      ],
+      max_tokens: 1200
+    });
+  } catch (error) {
+    const message = error?.message || String(error || "");
+    if (/agreement|license|5016/i.test(message)) throw error;
+    response = await env.AI.run(FALLBACK_MODEL, {
+      messages: [
+        { role: "system", content: INSTRUCTIONS },
+        { role: "user", content: userText }
+      ],
+      image: imageBytes(image),
+      max_tokens: 1200
+    });
+  }
   const text = extractText(response);
   const result = parseResult(text);
   if (!result) throw new Error("The free vision model returned no readable result. Raw reply: " + String(text).slice(0, 600));
+  const match = result.choices.find(c => c.text.trim().toLowerCase() === result.answer.trim().toLowerCase());
+  if (match) { result.answer_label = match.label; result.answer_source = "choice"; }
   return result;
 }
 
