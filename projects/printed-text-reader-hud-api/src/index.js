@@ -149,7 +149,7 @@ async function detectQuestionRegions(env, image, ocrText) {
     "Do not merge neighboring questions. Exclude unrelated paragraphs, page headers, page numbers, and answer choices belonging to another question.",
     "Mathematics counts as a question even when OCR cannot read its symbols. Include the full equation and all necessary context.",
     "Return only valid JSON in this exact shape: {\"regions\":[{\"x\":0,\"y\":0,\"width\":1000,\"height\":500,\"preview\":\"short question identifier\",\"confidence\":85}]}",
-    "Coordinates are normalized integers from 0 to 1000 relative to the supplied image, with origin at top-left. Boxes must tightly include the full question and its own choices. Return at most 6 regions in reading order. If no complete question is visible, return {\"regions\":[]}.",
+    "Coordinates are normalized integers from 0 to 1000 relative to the supplied image, with origin at top-left. Boxes must include the full question AND all of its answer choices below it, so height must extend past the last choice line, never stop at the question stem. Estimate y and height from the actual vertical position in the image: a question halfway down the image has y near 500. Return at most 6 regions in reading order. If no complete question is visible, return {\"regions\":[]}.",
     "OCR hint (may be wrong or incomplete): " + String(ocrText || "").slice(0, 5000)
   ].join(" ");
   const input = {
@@ -258,7 +258,8 @@ export default {
       if (image.length > 7000000) return json({ error: "Image is too large. Move closer or reduce image detail." }, 413, headers);
 
       if (pathname === "/detect") {
-        const detection = await detectQuestionRegions(env, image, ocrText);
+        let detection = await detectQuestionRegions(env, image, ocrText);
+        if (!detection.regions.length) detection = await detectQuestionRegions(env, image, ocrText);
         return json({ ...detection, engine: "cloudflare-workers-ai-vision" }, 200, headers);
       }
       const result = env.AI ? await runFreeModel(env, image, ocrText) : await runOpenAI(env, image, ocrText);
