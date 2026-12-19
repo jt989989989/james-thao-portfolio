@@ -156,7 +156,7 @@ function selectRegion(index){
  const ex=Math.min(base.width,Math.ceil((r.x+r.width)/1000*base.width)+padX),ey=Math.min(base.height,Math.ceil((r.y+r.height)/1000*base.height)+padY);
  const cropCanvas=document.createElement('canvas');cropCanvas.width=Math.max(1,ex-sx);cropCanvas.height=Math.max(1,ey-sy);
  cropCanvas.getContext('2d').drawImage(base,sx,sy,cropCanvas.width,cropCanvas.height,0,0,cropCanvas.width,cropCanvas.height);
- const regionOcr=(last.lines||[]).filter(l=>{const cy=(l.bbox.y0+l.bbox.y1)/2;return cy>=sy&&cy<=ey}).map(l=>l.text).join('\n');
+ const regionOcr=(last.lines||[]).filter(l=>{const cy=((l.bbox.y0+l.bbox.y1)/2)/(last.scale||1);return cy>=sy&&cy<=ey}).map(l=>l.text).join('\n');
  callAnalyze(cropCanvas,regionOcr);
 }
 overlay.addEventListener('click',event=>{
