@@ -1,29 +1,31 @@
-# Printed Text Reader HUD — Browser Test Build
+# Printed Text Reader HUD, Browser Build
 
-This is a temporary Safari/browser test harness for the native iOS project. It is intended to let the developer test the iPhone rear camera, printed-text OCR, question-stem detection, multiple-choice extraction, and OCR confidence before building the native app in Xcode.
+**[Open the Printed Text Reader HUD](https://raw.githack.com/jt989989989/james-thao-portfolio/printed-text-reader-web-preview/projects/printed-text-reader-hud-web/index.html)**
 
-## Open on iPhone
+I built this browser version so I can test my reading glasses HUD idea on a phone or computer camera without Xcode. I point the camera at a printed question, tap Scan, and the page reads the question and choices, solves it, and shows the answer with a short explanation.
 
-Once this branch is hosted over HTTPS, open the deployed `index.html` in Safari and tap **Start camera**. Allow camera access, point the rear camera at a printed practice question, then tap **Scan question**.
+## How I use it
 
-## What it tests
+1. I open the link above over HTTPS.
+2. I tap Start camera and allow camera access.
+3. I point the camera at a printed practice question.
+4. I tap Scan question and read the result.
 
-- Rear-camera access through `getUserMedia`
-- A centered question-region crop, with a full-frame option
-- On-device OCR using Tesseract.js
-- Basic question-stem and A–E choice extraction
-- OCR confidence and incomplete-capture warnings
-- Full OCR transcription for diagnosing missed text
+## How it works
+
+- The page captures a centered crop from the camera, with a full frame option.
+- On device OCR with Tesseract.js reads the text first.
+- My Cloudflare Worker backend then sends the camera crop to a free Workers AI vision model, which reads the image itself, treats the OCR as a noisy hint, reconstructs the question and choices, and solves it.
+- The result shows the question, choices, answer, explanation, and confidence, and flags uncertainty instead of guessing silently.
 
 ## Privacy and limitations
 
-- Camera frames are processed locally in the browser and are not uploaded by this page.
+- A scan sends the camera crop to my Worker for AI reading. Nothing is scanned until I tap Scan.
 - The browser downloads the Tesseract.js library and English OCR language data from jsDelivr when first used.
-- This is an OCR/perception test only. It does not yet connect to the native app's solver or generate answers.
-- Browser OCR is not equivalent to Apple's Vision framework. Results and speed may differ from the native iOS build.
-- iOS Safari requires HTTPS and camera permission. If camera access fails, check Safari's website camera permission and reload.
+- Browser OCR is not equivalent to Apple's Vision framework, so results and speed may differ from my native iOS build.
+- iOS Safari requires HTTPS and camera permission. If camera access fails, I check Safari's website camera permission and reload.
 - The first scan can take longer while the OCR engine initializes.
 
 ## Native app
 
-The production direction remains the Swift/iOS app in `projects/printed-text-reader-hud-ios`. This browser build is separate so it can be tested without Xcode.
+My production direction remains the Swift and iOS app in `projects/printed-text-reader-hud-ios`. This browser build lets me test the idea anywhere without Xcode.
