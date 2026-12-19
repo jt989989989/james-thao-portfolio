@@ -7,7 +7,7 @@
 :root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--line:#26364e;--muted:#9eacc0;--text:#f4f7fb;--teal:#55d6c2;--gold:#f3c66b;--green:#45f0a4;--red:#ff7777}
 *{box-sizing:border-box}body{margin:0;background:#02050a;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;overflow:hidden;padding:0}
 main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding:0}.brand{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:14px;font-size:10px;letter-spacing:.13em;color:#d9e8f4;font-weight:800;text-shadow:0 1px 5px #000}.intro{display:none}
-.camera{position:fixed;inset:0;background:#02050a;overflow:hidden;aspect-ratio:auto;border:0;border-radius:0}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.guide{position:absolute;inset:12% 4% 18%;border:1px solid #ffffff22;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px #00000008}.hud{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:12px;right:12px;background:#07131dcc;border:1px solid #ffffff30;padding:7px 10px;border-radius:8px;font-size:11px;color:#f4f7fb;z-index:3;max-height:48px;overflow:hidden}.scan-summary{display:none}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
+.camera{position:fixed;inset:0;background:#02050a;overflow:hidden;aspect-ratio:auto;border:0;border-radius:0}.camera video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02050a}.placeholder[hidden]{display:none!important}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:manipulation}.guide{position:absolute;inset:12% 4% 18%;border:1px solid #ffffff22;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px #00000008}.hud{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:12px;right:12px;background:#07131dcc;border:1px solid #ffffff30;padding:7px 10px;border-radius:8px;font-size:11px;color:#f4f7fb;z-index:3;max-height:48px;overflow:hidden}.scan-summary{display:none}.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#b9c7d9;background:#02050a}
 .controls{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.btn{min-height:44px;border-radius:12px;border:1px solid #ffffff44;background:#101b2cdd;color:var(--text);font-weight:700;padding:10px 8px;font-size:13px;backdrop-filter:blur(10px)}.primary{background:#facc15;border-color:#facc15;color:#17130a}.btn:disabled{opacity:.45}.status{position:fixed;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 66px);font-size:11px;color:#fff;text-shadow:0 1px 4px #000;margin:0;pointer-events:none}.answer-card{position:fixed;z-index:7;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 68px);max-height:34svh;overflow:auto;background:#07131ded;border:1px solid #ffffff55;border-radius:14px;padding:12px;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0008}.answer-card[hidden]{display:none!important}.answer-question{font-size:12px;color:#facc15;line-height:1.4;margin:0 0 7px}.answer-main{font-size:17px;font-weight:800;color:#45f0a4;line-height:1.25;margin:0 0 6px}.answer-explanation{font-size:12px;line-height:1.45;color:#f4f7fb;margin:0}.answer-meta{font-size:10px;color:#9eacc0;margin-top:7px}.text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head>
 <body><main>
@@ -20,7 +20,7 @@ main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding
 <script type="module">
 const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),ctx=overlay.getContext('2d');
 const AI_ENDPOINT='https://printed-text-reader-hud-api.jt989989989.workers.dev/analyze'; // Replace after deploying the Cloudflare Worker.
-let stream=null,worker=null,busy=false,last=null,aiBusy=false,lastAiKey='';
+let stream=null,worker=null,busy=false,last=null,aiBusy=false,lastAiKey='',selectedRegion=-1;
 function status(s){$('status').textContent=s}
 function resizeOverlay(){const r=overlay.getBoundingClientRect(),d=window.devicePixelRatio||1;overlay.width=Math.round(r.width*d);overlay.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);paint()}
 window.addEventListener('resize',resizeOverlay);
@@ -102,16 +102,24 @@ function paint(){
   ctx.lineWidth=q?2.8:1.8;ctx.strokeStyle=color;ctx.fillStyle=q?'#facc1522':'#f3c66b18';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
   const tag=(q?'QUESTION':'OPTION '+c.label)+' · '+Math.round(l.confidence)+'%';ctx.font='bold 10px -apple-system,sans-serif';const tw=ctx.measureText(tag).width+10;ctx.fillStyle=color;ctx.fillRect(x,Math.max(0,y-15),tw,14);ctx.fillStyle='#06111a';ctx.fillText(tag,x+5,Math.max(10,y-5));
  }
- $('hud').textContent='OCR '+Math.round(last.mean)+'% · '+(last.model.prompt?'QUESTION FOUND':'FINDING QUESTION')+' · '+last.model.choices.length+' OPTIONS';
+ if(last.regions){
+  last.regions.forEach((region,i)=>{
+   const vx=crop.x+(region.x/1000)*crop.w,vy=crop.y+(region.y/1000)*crop.h,vw=(region.width/1000)*crop.w,vh=(region.height/1000)*crop.h;
+   const x=vx*coverScale+offsetX,y=vy*coverScale+offsetY,w=vw*coverScale,h=vh*coverScale;
+   ctx.lineWidth=i===selectedRegion?4:2.5;ctx.strokeStyle=i===selectedRegion?'#45f0a4':'#facc15';ctx.fillStyle=i===selectedRegion?'#45f0a422':'#facc1514';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+   const tag=(i+1)+'. '+(region.preview||'QUESTION');ctx.font='bold 11px -apple-system,sans-serif';const tw=Math.min(r.width-x,ctx.measureText(tag).width+14);ctx.fillStyle=i===selectedRegion?'#45f0a4':'#facc15';ctx.fillRect(x,Math.max(0,y-20),tw,18);ctx.fillStyle='#06111a';ctx.fillText(tag,x+6,Math.max(12,y-7));
+  });
+ }
+ $('hud').textContent=last.regions?'FOUND '+last.regions.length+' QUESTION REGIONS · TAP ONE':('OCR '+Math.round(last.mean)+'% · '+(last.model.prompt?'QUESTION FOUND':'FINDING QUESTION'));
 }
 
 function showAIResult(data){
  $('answerCard').hidden=false;
  $('answerQuestion').textContent=data.question||'Question reconstructed from camera image';
  $('answerMain').textContent=data.answer_label?(data.answer_label+'. '+(data.answer||'')):(data.answer||'No reliable answer recovered');
- $('answerExplanation').textContent=data.explanation||data.uncertainty||'No explanation available.';
+ $('answerExplanation').textContent=(data.math_expression?'Expression: '+data.math_expression+' · ':'')+(data.explanation||data.uncertainty||'No explanation available.');
  const source=data.answer_source==='generated'?'AI-generated answer':data.answer_source==='choice'?'Matched to detected choice':'Needs another scan';
- $('answerMeta').textContent=source+' · AI estimate '+Math.round(data.confidence||0)+'%'+(data.complete===false?' · Question may be incomplete':'');
+ $('answerMeta').textContent=(data.question_type==='math'?'MATH · ':data.question_type==='mixed'?'TEXT + MATH · ':'')+source+' · Answer '+Math.round(data.confidence||0)+'% · Question '+Math.round(data.question_confidence||0)+'%'+(data.complete===false?' · Question may be incomplete':'');
 }
 async function analyzeWithAI(base,model){
  const ocrText=model.lines.map(l=>l.text).join('\n').slice(0,7000);
@@ -132,25 +140,50 @@ async function analyzeWithAI(base,model){
  finally{aiBusy=false}
 }
 
-async function scan(){
- if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;
+async function callAnalyze(imageCanvas,ocrText){
+ if(aiBusy)return;aiBusy=true;$('answerCard').hidden=true;status('AI is reading the selected question, including any mathematical notation…');
  try{
-  const w=video.videoWidth,h=video.videoHeight;const crop={x:Math.round(w*.04),y:Math.round(h*.12),w:Math.round(w*.92),h:Math.round(h*.70)};
+  const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:imageCanvas.toDataURL('image/jpeg',0.9),ocrText}),signal:AbortSignal.timeout(60000)});
+  const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'AI service returned '+response.status);
+  if(!payload.result)throw new Error('AI response was missing its result.');showAIResult(payload.result);status('Question analysis complete.');
+ }catch(e){status('AI analysis failed: '+e.message)}finally{aiBusy=false}
+}
+function selectRegion(index){
+ if(!last||!last.regions||!last.regions[index]||aiBusy)return;
+ selectedRegion=index;paint();
+ const r=last.regions[index],base=last.base,padX=Math.round(base.width*.025),padY=Math.round(base.height*.025);
+ const sx=Math.max(0,Math.floor(r.x/1000*base.width)-padX),sy=Math.max(0,Math.floor(r.y/1000*base.height)-padY);
+ const ex=Math.min(base.width,Math.ceil((r.x+r.width)/1000*base.width)+padX),ey=Math.min(base.height,Math.ceil((r.y+r.height)/1000*base.height)+padY);
+ const cropCanvas=document.createElement('canvas');cropCanvas.width=Math.max(1,ex-sx);cropCanvas.height=Math.max(1,ey-sy);
+ cropCanvas.getContext('2d').drawImage(base,sx,sy,cropCanvas.width,cropCanvas.height,0,0,cropCanvas.width,cropCanvas.height);
+ const regionOcr=(last.lines||[]).filter(l=>{const cy=(l.bbox.y0+l.bbox.y1)/2;return cy>=sy&&cy<=ey}).map(l=>l.text).join('\n');
+ callAnalyze(cropCanvas,regionOcr);
+}
+overlay.addEventListener('click',event=>{
+ if(!last?.regions?.length)return;const rect=overlay.getBoundingClientRect(),px=event.clientX-rect.left,py=event.clientY-rect.top;
+ const coverScale=Math.max(rect.width/last.source.w,rect.height/last.source.h),offsetX=(rect.width-last.source.w*coverScale)/2,offsetY=(rect.height-last.source.h*coverScale)/2;
+ for(let i=last.regions.length-1;i>=0;i--){const r=last.regions[i],x=(last.crop.x+r.x/1000*last.crop.w)*coverScale+offsetX,y=(last.crop.y+r.y/1000*last.crop.h)*coverScale+offsetY,w=r.width/1000*last.crop.w*coverScale,h=r.height/1000*last.crop.h*coverScale;if(px>=x&&px<=x+w&&py>=y&&py<=y+h){selectRegion(i);return}}
+});
+async function scan(){
+ if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;$('answerCard').hidden=true;selectedRegion=-1;
+ try{
+  const w=video.videoWidth,h=video.videoHeight,crop={x:Math.round(w*.04),y:Math.round(h*.12),w:Math.round(w*.92),h:Math.round(h*.70)};
   const base=document.createElement('canvas');base.width=crop.w;base.height=crop.h;base.getContext('2d').drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
   const ocr=await getWorker();let best=null;
   for(const mode of ['normal','contrast']){
-   status(mode==='normal'?'Reading text — pass 1 of 2…':'Checking uncertain text — pass 2 of 2…');
-   const image=preprocess(base,mode),result=await ocr.recognize(image),lines=buildLines(result.data.words||[]);
-   const mean=lines.length?lines.reduce((s,l)=>s+l.confidence,0)/lines.length:0;
-   const candidate={lines,mean,imageScale:image.width/crop.w};
-   if(!best||lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best=candidate;
+   status(mode==='normal'?'Reading visible text and equations…':'Improving text contrast…');
+   const image=preprocess(base,mode),result=await ocr.recognize(image),lines=buildLines(result.data.words||[]),mean=lines.length?lines.reduce((s,l)=>s+l.confidence,0)/lines.length:0;
+   if(!best||lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best={lines,mean,imageScale:image.width/crop.w};
   }
   const model=understand(best.lines,base.height);
-  last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale};paint();
-  const labels=model.choices.map(c=>c.label),missing=['A','B','C','D'].filter(x=>!labels.includes(x));
-  $('hud').textContent=model.prompt?'QUESTION FOUND · '+model.choices.length+'/4 CHOICES'+(missing.length?' · INCOMPLETE':''):'QUESTION NOT FOUND';
-  status('Scan complete.');
-  await analyzeWithAI(base,model);
+  last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale,base,regions:[]};paint();
+  status('AI is locating separate question blocks. Mathematical expressions are included even if OCR cannot read them…');
+  const response=await fetch(AI_ENDPOINT.replace(/\\/analyze$/, '/detect'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:base.toDataURL('image/jpeg',0.9),ocrText:best.lines.map(l=>l.text).join('\n').slice(0,5000)}),signal:AbortSignal.timeout(60000)});
+  const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'Question detection returned '+response.status);
+  last.regions=Array.isArray(payload.regions)?payload.regions:[];paint();
+  if(last.regions.length===1){status('One question detected. Selecting and analyzing it…');selectRegion(0)}
+  else if(last.regions.length>1){status(last.regions.length+' questions detected. Tap the yellow box for the question you want.')}
+  else{status('No distinct question region found. Move closer, improve focus, and scan again.');}
  }catch(e){status('Scan failed: '+e.message)}
  finally{busy=false;$('scan').disabled=false}
 }
