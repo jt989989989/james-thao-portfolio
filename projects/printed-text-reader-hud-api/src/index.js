@@ -228,6 +228,10 @@ export default {
       if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(image)) return json({ error: "A JPEG, PNG, or WebP image data URL is required." }, 400, headers);
       if (image.length > 7000000) return json({ error: "Image is too large. Move closer or reduce image detail." }, 413, headers);
 
+      if (pathname === "/detect") {
+        const detection = await detectQuestionRegions(env, image, ocrText);
+        return json({ ...detection, engine: "cloudflare-workers-ai-vision" }, 200, headers);
+      }
       const result = env.AI ? await runFreeModel(env, image, ocrText) : await runOpenAI(env, image, ocrText);
       return json({ result, engine: env.AI ? "cloudflare-workers-ai" : "openai" }, 200, headers);
     } catch (error) {
