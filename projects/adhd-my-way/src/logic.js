@@ -58,6 +58,9 @@ export const OPPOSITE_ROUNDS = 10; // rounds in one Opposite Day game
 export const ANIMAL_COINS = 2; // coins per correct Animal Babies tap
 export const ANIMAL_BONUS_COINS = 10; // bonus for finishing all Animal Babies rounds
 export const ANIMAL_ROUNDS = 10; // rounds in one Animal Babies game
+export const FEELING_COINS = 2; // coins per correct Feelings Faces tap
+export const FEELING_BONUS_COINS = 10; // bonus for finishing all Feelings Faces rounds
+export const FEELING_ROUNDS = 10; // rounds in one Feelings Faces game
 
 // What's Next? (v12): the steps a sequence can count by. Step 1 is
 // counting on, step 2 is counting in twos, step 5 is counting in fives,
@@ -236,6 +239,23 @@ export const ANIMAL_PAIRS = [
   { id: 'pig', adult: { id: 'pig', label: 'Pig', icon: '🐖' }, baby: { id: 'piglet', label: 'Piglet', icon: '🐷' } },
 ];
 
+// Feelings Faces (v16): eight feelings a child under 12 meets every
+// day, each with a short scene that goes with it. Each round shows one
+// scene and four pictured feeling options; exactly one option is the
+// feeling that fits the scene. Scenes are picked so no distractor is
+// also a fair answer. Emoji are the pictures (the Animal Babies
+// choice), with a word label under each one.
+export const FEELING_SCENES = [
+  { id: 'happy', label: 'Happy', icon: '😊', scene: 'Your friend shares a toy with you.' },
+  { id: 'sad', label: 'Sad', icon: '😢', scene: 'Your ice cream falls on the ground.' },
+  { id: 'angry', label: 'Angry', icon: '😠', scene: 'Someone knocks down the tower you built.' },
+  { id: 'scared', label: 'Scared', icon: '😨', scene: 'Thunder bangs loudly in the dark.' },
+  { id: 'surprised', label: 'Surprised', icon: '😲', scene: 'Your friends jump out and shout surprise at your party.' },
+  { id: 'sleepy', label: 'Sleepy', icon: '😴', scene: 'It is way past bedtime and your eyes feel heavy.' },
+  { id: 'silly', label: 'Silly', icon: '🤪', scene: 'You wear socks on your hands to make everyone laugh.' },
+  { id: 'calm', label: 'Calm', icon: '😌', scene: 'You take slow deep breaths and your body feels quiet.' },
+];
+
 // Shape Sorter (v10): the shapes the child already knows from Memory
 // Match, now by name. The game names one shape and the child taps it out
 // of four big shape buttons.
@@ -399,6 +419,12 @@ export const SHOP = [
   { id: 'hat-cat-ears', slot: 'hat', name: 'Cat Ears', value: 'cat-ears', price: 40 },
   { id: 'outfit-safari-suit', slot: 'outfit', name: 'Safari Suit', value: 'safari-suit', price: 50 },
   { id: 'acc-paw-badge', slot: 'accessory', name: 'Paw Badge', value: 'paw-badge', price: 30 },
+  // v16: a snowy skin, snow puffs, reindeer antlers, a snowman suit and a snowflake.
+  { id: 'skin-snowy', slot: 'skin', name: 'Snowy', value: '#eaf6ff', price: 15 },
+  { id: 'hair-snow-puffs', slot: 'hairStyle', name: 'Snow Puffs', value: 'snow-puffs', price: 30 },
+  { id: 'hat-reindeer-antlers', slot: 'hat', name: 'Reindeer Antlers', value: 'reindeer-antlers', price: 40 },
+  { id: 'outfit-snowman-suit', slot: 'outfit', name: 'Snowman Suit', value: 'snowman-suit', price: 50 },
+  { id: 'acc-snowflake', slot: 'accessory', name: 'Snowflake', value: 'snowflake', price: 30 },
 ];
 
 export const MEMORY_SHAPES = [
@@ -426,7 +452,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 15,
+    version: 16,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -448,7 +474,7 @@ export function createDefaultState(date = new Date()) {
     // v4 weekly record: quests / games / focus sessions this week, and
     // whether this week's star reward has been claimed yet.
     weekly: { weekStart: weekStartString(date), quests: 0, games: 0, focus: 0, claimed: false },
-    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0, animalPlayed: 0, animalCorrect: 0 },
+    stats: { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0, animalPlayed: 0, animalCorrect: 0, feelingPlayed: 0, feelingCorrect: 0 },
   };
 }
 
@@ -458,26 +484,27 @@ export function createDefaultState(date = new Date()) {
 // v8 saves have no counting stats; v9 saves have no shape stats;
 // v10 saves have no odd-one-out stats; v11 saves have no sequence stats;
 // v12 saves have no rhyme stats; v13 saves have no opposite stats;
-// v14 saves have no animal stats);
+// v14 saves have no animal stats; v15 saves have no feeling stats);
 // never wipes a count that is already there.
 function ensureStats(state) {
   if (!state.stats || typeof state.stats !== 'object') {
     state.stats = { tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0 };
   }
-  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0, animalPlayed: 0, animalCorrect: 0 })) {
+  for (const [key, fallback] of Object.entries({ tasksDone: 0, gamesWon: 0, memoryWins: 0, starsTapped: 0, timersFinished: 0, colourPlayed: 0, colourCorrect: 0, mathPlayed: 0, mathCorrect: 0, wordPlayed: 0, wordCorrect: 0, patternPlayed: 0, patternCorrect: 0, countPlayed: 0, countCorrect: 0, shapePlayed: 0, shapeCorrect: 0, oddPlayed: 0, oddCorrect: 0, seqPlayed: 0, seqCorrect: 0, rhymePlayed: 0, rhymeCorrect: 0, oppositePlayed: 0, oppositeCorrect: 0, animalPlayed: 0, animalCorrect: 0, feelingPlayed: 0, feelingCorrect: 0 })) {
     if (typeof state.stats[key] !== 'number') state.stats[key] = fallback;
   }
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12/v13/v14 state up to v15 without losing coins,
+// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12/v13/v14/v15 state up to v16 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
 // accessory and get the free everyday outfit), the v6 maths stats, the v7
 // word stats, the v8 pattern stats, the v9 counting stats, the v10
 // shape stats, the v11 odd-one-out stats, the v12 sequence stats, the
-// v13 rhyme stats, the v14 opposite stats, and the v15 animal stats.
+// v13 rhyme stats, the v14 opposite stats, the v15 animal stats, and
+// the v16 feeling stats.
 export function migrateState(state) {
   if (!state || typeof state !== 'object') return createDefaultState();
   if (!state.avatar || typeof state.avatar !== 'object') {
@@ -506,7 +533,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 15;
+  state.version = 16;
   return state;
 }
 
@@ -613,6 +640,7 @@ export const ACHIEVEMENTS = [
   { id: 'rhyme-star', title: 'Rhyme Star', icon: '🎵', text: 'Get 10 Rhyme Time answers right!', check: (s) => s.stats.rhymeCorrect >= 10 },
   { id: 'opposite-star', title: 'Opposite Star', icon: '🔀', text: 'Get 10 Opposite Day answers right!', check: (s) => s.stats.oppositeCorrect >= 10 },
   { id: 'animal-star', title: 'Animal Star', icon: '🐣', text: 'Get 10 Animal Babies answers right!', check: (s) => s.stats.animalCorrect >= 10 },
+  { id: 'feelings-star', title: 'Feelings Star', icon: '💛', text: 'Get 10 Feelings Faces answers right!', check: (s) => s.stats.feelingCorrect >= 10 },
   { id: 'star-tapper', title: 'Star Tapper', icon: '⭐', text: 'Tap 50 stars in Tap the Star!', check: (s) => s.stats.starsTapped >= 50 },
   { id: 'focused', title: 'Focused', icon: '⏱️', text: 'Finish 5 focus timer sessions!', check: (s) => s.stats.timersFinished >= 5 },
   { id: 'big-spender', title: 'Big Spender', icon: '🛍️', text: 'Buy your first avatar item from the shop!', check: (s) => s.owned.length > FREE_ITEM_COUNT },
@@ -669,6 +697,8 @@ export function weeklySummary(state, date = new Date()) {
     oppositePlayed: state.stats.oppositePlayed,
     animalCorrect: state.stats.animalCorrect,
     animalPlayed: state.stats.animalPlayed,
+    feelingCorrect: state.stats.feelingCorrect,
+    feelingPlayed: state.stats.feelingPlayed,
     weeklyQuests: weekly.quests,
     weeklyGames: weekly.games,
     weeklyFocus: weekly.focus,
@@ -1376,4 +1406,52 @@ export function awardAnimalGameWin(state, date = new Date()) {
   state.stats.gamesWon += 1;
   recordWeekly(state, 'games', date);
   return ANIMAL_BONUS_COINS;
+}
+
+// ---------- v16: Feelings Faces ----------
+// One round: a short everyday scene plus four pictured feeling options.
+// Exactly one option is the feeling that fits the scene; the other
+// three are different feelings, so none of them is also a fair answer.
+// The skill being practised is emotional vocabulary: naming how a
+// moment would make you feel.
+export function createFeelingRound(random = Math.random) {
+  const entry = FEELING_SCENES[Math.floor(random() * FEELING_SCENES.length)];
+  const answer = { id: entry.id, label: entry.label, icon: entry.icon };
+  // Three distractor feelings from the other scenes, shuffled.
+  const others = FEELING_SCENES.filter((f) => f.id !== entry.id);
+  for (let i = others.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [others[i], others[j]] = [others[j], others[i]];
+  }
+  const distractors = others.slice(0, 3).map((f) => ({ id: f.id, label: f.label, icon: f.icon }));
+  const options = [answer, ...distractors];
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { prompt: entry.scene, options, answerId: answer.id };
+}
+
+export function isFeelingPickCorrect(round, itemId) {
+  return !!round && typeof round.answerId === 'string' && itemId === round.answerId;
+}
+
+// A correct tap earns FEELING_COINS; a wrong tap earns nothing.
+// Every tap is counted, so the stats line can show how a child is doing.
+export function awardFeelingPick(state, correct) {
+  ensureStats(state);
+  state.stats.feelingPlayed += 1;
+  if (!correct) return 0;
+  state.stats.feelingCorrect += 1;
+  state.coins += FEELING_COINS;
+  return FEELING_COINS;
+}
+
+// Finishing all FEELING_ROUNDS rounds pays a bonus and counts as a game won.
+export function awardFeelingGameWin(state, date = new Date()) {
+  ensureStats(state);
+  state.coins += FEELING_BONUS_COINS;
+  state.stats.gamesWon += 1;
+  recordWeekly(state, 'games', date);
+  return FEELING_BONUS_COINS;
 }

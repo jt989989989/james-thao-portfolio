@@ -668,6 +668,58 @@ ion-tab-bar {
   text-align: center;
 }
 
+/* v16: feelings faces */
+.feeling-question {
+  font-size: 1.4rem;
+  font-weight: bold;
+  text-align: center;
+}
+
+.feeling-prompt {
+  font-size: 1.3rem;
+  font-weight: bold;
+  text-align: center;
+  color: #b7791f;
+  margin: 8px 0;
+}
+
+.feeling-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.feeling-btn {
+  height: 92px;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  background: #fff7e0;
+  border: 3px solid #f2c94c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.feeling-icon {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.feeling-label {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #333333;
+}
+
+.feeling-status {
+  font-weight: bold;
+  text-align: center;
+}
+
 /* v4: weekly reward + achievements + summary */
 .weekly-line {
   font-weight: bold;

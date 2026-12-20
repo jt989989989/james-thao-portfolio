@@ -12,6 +12,8 @@ import {
   COLOUR_ROUNDS,
   COUNTING_BONUS_COINS,
   COUNTING_ROUNDS,
+  FEELING_BONUS_COINS,
+  FEELING_ROUNDS,
   MEMORY_WIN_COINS,
   ODD_BONUS_COINS,
   ODD_ROUNDS,
@@ -42,6 +44,8 @@ import {
   awardColourPick,
   awardCountingGameWin,
   awardCountingPick,
+  awardFeelingGameWin,
+  awardFeelingPick,
   awardMemoryWin,
   awardOddGameWin,
   awardOddPick,
@@ -65,6 +69,7 @@ import {
   createAnimalRound,
   createColourRound,
   createCountingRound,
+  createFeelingRound,
   createDefaultState,
   createMemoryDeck,
   createOddRound,
@@ -79,6 +84,7 @@ import {
   isAnimalPickCorrect,
   isColourPickCorrect,
   isCountingPickCorrect,
+  isFeelingPickCorrect,
   isMemoryMatch,
   isOddPickCorrect,
   isOppositePickCorrect,
@@ -108,13 +114,14 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15 && parsed.version !== 16) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
     // pattern stats, counting stats, shape stats, odd-one-out stats,
-    // sequence stats, rhyme stats, opposite stats, animal stats) are filled
+    // sequence stats, rhyme stats, opposite stats, animal stats, feeling
+    // stats) are filled
     // in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
@@ -236,6 +243,10 @@ function hairSvg(style, color) {
       // v15: the same cap, with a big round lion mane around the face.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="46" cy="52" r="16" fill="${color}"/><circle cx="40" cy="84" r="15" fill="${color}"/><circle cx="48" cy="114" r="14" fill="${color}"/><circle cx="154" cy="52" r="16" fill="${color}"/><circle cx="160" cy="84" r="15" fill="${color}"/><circle cx="152" cy="114" r="14" fill="${color}"/><circle cx="70" cy="24" r="15" fill="${color}"/><circle cx="100" cy="16" r="16" fill="${color}"/><circle cx="130" cy="24" r="15" fill="${color}"/>`;
       break;
+    case 'snow-puffs':
+      // v16: the same cap, with round white snow puffs down both sides.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="44" cy="84" r="14" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="40" cy="112" r="12" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="156" cy="84" r="14" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="160" cy="112" r="12" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="44" cy="84" r="4" fill="#4dabff"/><circle cx="156" cy="84" r="4" fill="#4dabff"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -284,6 +295,9 @@ function hatSvg(hat) {
     case 'cat-ears':
       // v15: cat ears on a headband, with pink inner ears.
       return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#222222" stroke-width="7" stroke-linecap="round"/><path d="M56 34 L62 6 L84 24 Z" fill="#222222"/><path d="M144 34 L138 6 L116 24 Z" fill="#222222"/><path d="M62 28 L66 14 L78 24 Z" fill="#ff8fab"/><path d="M138 28 L134 14 L122 24 Z" fill="#ff8fab"/>`;
+    case 'reindeer-antlers':
+      // v16: reindeer antlers on a headband, with little branches.
+      return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#8d5524" stroke-width="7" stroke-linecap="round"/><path d="M62 26 Q48 14 46 2 M56 18 Q44 16 38 8 M60 22 Q52 8 56 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/><path d="M138 26 Q152 14 154 2 M144 18 Q156 16 162 8 M140 22 Q148 8 144 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/>`;
     default:
       return '';
   }
@@ -324,6 +338,9 @@ function accessorySvg(acc) {
     case 'paw-badge':
       // v15: a paw print badge on the chest, one big pad and four toes.
       return `<ellipse cx="122" cy="172" rx="9" ry="7" fill="#8d5524"/><circle cx="110" cy="160" r="4" fill="#8d5524"/><circle cx="118" cy="155" r="4" fill="#8d5524"/><circle cx="127" cy="155" r="4" fill="#8d5524"/><circle cx="134" cy="160" r="4" fill="#8d5524"/>`;
+    case 'snowflake':
+      // v16: a six armed snowflake badge on the chest.
+      return `<g stroke="#4dabff" stroke-width="3" stroke-linecap="round"><line x1="122" y1="150" x2="122" y2="178"/><line x1="110" y1="157" x2="134" y2="171"/><line x1="134" y1="157" x2="110" y2="171"/><path d="M117 154 L122 159 L127 154" fill="none"/><path d="M117 174 L122 169 L127 174" fill="none"/></g><circle cx="122" cy="164" r="3" fill="#4dabff"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -374,6 +391,9 @@ function outfitSvg(outfit) {
     case 'safari-suit':
       // v15: a khaki safari suit with big pockets and a brown belt.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#c9b458"/><line x1="100" y1="134" x2="100" y2="196" stroke="#a08c3a" stroke-width="3"/><rect x="76" y="146" width="16" height="14" rx="3" fill="#a08c3a"/><rect x="108" y="146" width="16" height="14" rx="3" fill="#a08c3a"/><rect x="68" y="178" width="64" height="9" fill="#8d5524"/><rect x="93" y="176" width="14" height="13" rx="3" fill="none" stroke="#f2c94c" stroke-width="3"/>`;
+    case 'snowman-suit':
+      // v16: a snowman suit, white with coal buttons and a red scarf stripe.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><rect x="68" y="132" width="64" height="12" fill="#e63946"/><rect x="112" y="144" width="12" height="26" rx="5" fill="#e63946"/><circle cx="100" cy="158" r="4" fill="#222222"/><circle cx="100" cy="174" r="4" fill="#222222"/><circle cx="100" cy="190" r="4" fill="#222222"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -652,7 +672,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0} · Animal Babies right: ${state.stats.animalCorrect || 0} of ${state.stats.animalPlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0} · Animal Babies right: ${state.stats.animalCorrect || 0} of ${state.stats.animalPlayed || 0} · Feelings Faces right: ${state.stats.feelingCorrect || 0} of ${state.stats.feelingPlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -697,7 +717,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Animal Babies right: <b>${summary.animalCorrect}</b> of <b>${summary.animalPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Animal Babies right: <b>${summary.animalCorrect}</b> of <b>${summary.animalPlayed}</b> · Feelings Faces right: <b>${summary.feelingCorrect}</b> of <b>${summary.feelingPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -1537,6 +1557,67 @@ function pickAnimal(itemId) {
 
 
 
+// ---------- feelings faces ----------
+// v16: a short everyday scene plus four pictured feeling options, exactly
+// one of which fits the scene. 10 rounds; +2 coins per right tap, +10 bonus
+// for finishing the game.
+const feelingGame = { playing: false, round: 0, correct: 0, current: null };
+
+function renderFeeling() {
+  const question = $('#feeling-question');
+  const promptEl = $('#feeling-prompt');
+  const options = $('#feeling-options');
+  const status = $('#feeling-status');
+  if (!feelingGame.playing) {
+    question.textContent = 'Press Start and name the feeling!';
+    promptEl.textContent = '';
+    options.innerHTML = '';
+    status.textContent = `${FEELING_ROUNDS} rounds · +2 coins for every feeling named · finish all ${FEELING_ROUNDS} for a +${FEELING_BONUS_COINS} bonus!`;
+    $('#feeling-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = 'How would you feel?';
+  promptEl.textContent = feelingGame.current.prompt;
+  options.innerHTML = '';
+  for (const item of feelingGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'feeling-btn';
+    btn.innerHTML = `<span class="feeling-icon">${item.icon}</span><span class="feeling-label">${item.label}</span>`;
+    btn.setAttribute('aria-label', item.label);
+    btn.addEventListener('click', () => pickFeeling(item.id));
+    options.append(btn);
+  }
+  status.textContent = `Round ${feelingGame.round} of ${FEELING_ROUNDS} · ${feelingGame.correct} right so far`;
+  $('#feeling-start').textContent = 'Playing…';
+}
+
+function pickFeeling(itemId) {
+  if (!feelingGame.playing || !feelingGame.current) return;
+  const right = isFeelingPickCorrect(feelingGame.current, itemId);
+  awardFeelingPick(state, right);
+  if (right) feelingGame.correct += 1;
+  save();
+  renderCoins();
+  if (feelingGame.round >= FEELING_ROUNDS) {
+    feelingGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardFeelingGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderFeeling();
+    toast(`Feelings Faces done! ${feelingGame.correct} of ${FEELING_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  feelingGame.round += 1;
+  feelingGame.current = createFeelingRound();
+  renderFeeling();
+}
+
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1797,6 +1878,17 @@ function init() {
     renderAnimal();
   });
   renderAnimal();
+
+  // Feelings Faces.
+  $('#feeling-start').addEventListener('click', () => {
+    if (feelingGame.playing) return;
+    feelingGame.playing = true;
+    feelingGame.round = 1;
+    feelingGame.correct = 0;
+    feelingGame.current = createFeelingRound();
+    renderFeeling();
+  });
+  renderFeeling();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;
