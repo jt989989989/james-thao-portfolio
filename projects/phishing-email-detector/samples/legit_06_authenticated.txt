@@ -1,0 +1,15 @@
+From: ShopSphere Orders <orders@shopsphere.example>
+Return-Path: <orders@shopsphere.example>
+Message-ID: <order-481516@shopsphere.example>
+Authentication-Results: mx.example; spf=pass smtp.mailfrom=shopsphere.example;
+ dkim=pass header.d=shopsphere.example; dmarc=pass header.from=shopsphere.example
+Subject: Your ShopSphere receipt
+Date: Mon, 21 Dec 2026 09:02:00 +0000
+Content-Type: text/html
+
+<html><body>
+<p>Hi Alex,</p>
+<p>Thanks for your order. Your receipt is ready in your account:</p>
+<p><a href="https://shopsphere.example/orders/481516">View your order</a></p>
+<p>No action is needed. Thanks for shopping with us.</p>
+</body></html>

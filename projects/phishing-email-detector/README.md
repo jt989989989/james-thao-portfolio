@@ -24,8 +24,7 @@ key, no data leaves the device:
    - URL shorteners and links to raw IP addresses
    - risky attachments (.exe, .zip, .scr, …)
 
-3. **v2 — lookalike domains, deeper URLs, riskier attachments** (new in
-   this version):
+3. **v2 — lookalike domains, deeper URLs, riskier attachments**:
    - **Typosquat detection**: I compare the sender domain and every link
      host against well-known brands (my fictional sample brands plus
      PayPal, Amazon, Apple, Microsoft, Google, Chase, Netflix, Facebook,
@@ -43,8 +42,7 @@ key, no data leaves the device:
      (`.docm`, `.xlsm`, `.pptm`), and password-protected attachments
      where the email hands over the password itself.
 
-4. **v3 — train it on your own mail and measure it** (new in this
-   version):
+4. **v3 — train it on your own mail and measure it**:
    - **Trainable model**: put your own labeled emails in a folder —
      `phishing/` and `legit/` subfolders of plain-text files — and
      `--train` adds them to the built-in corpus. The model is saved as
@@ -65,6 +63,26 @@ key, no data leaves the device:
      precision and recall, no false alarms**. That is a tiny test set,
      so read it as "the model works on mail like this", not as a
      guarantee.
+
+5. **v4 — header analysis and real HTML parsing** (new in this version):
+   - **Authentication verdicts**: I read the SPF / DKIM / DMARC results
+     the receiving server already stamped into `Authentication-Results`
+     (folded header lines included). A present fail scores — DMARC fail
+     most, at 20, because it means the From domain itself did not align —
+     while a missing header scores nothing: a pasted sample without one
+     proves nothing, and I never invent a verdict.
+   - **Weak header hints**: a `Return-Path` domain that differs from the
+     sender scores 10 and a `Message-ID` domain that differs scores 5.
+     Mailing lists legitimately differ on both, so these stay small
+     next to the Reply-To mismatch at 20.
+   - **HTML parsed properly** with the standard library parser instead
+     of regex: links with their visible text, forms (a password field
+     inside an email scores 20 — real services do not collect passwords
+     in mail — and a form posting to another domain scores 15), hidden
+     text (`display:none`, white on white, zero-size font: invisible to
+     readers, stuffed in to fool filters), script/iframe tags, and meta
+     refresh redirects. Visible HTML text joins the body for scoring;
+     hidden text stays out of the word model and is its own signal.
 
 The final score blends the model and the rules 50/50. Verdict bands:
 **0–39 LEGITIMATE, 40–69 SUSPICIOUS, 70–100 PHISHING.**
@@ -104,7 +122,9 @@ Exit code is `0` for LEGITIMATE and `1` for SUSPICIOUS / PHISHING (demo
 mode always exits `0`).
 
 Email files are plain text with simple headers (`From` / `Reply-To` /
-`Subject` / `Date`), a blank line, then the body. Attachment lines look
+`Subject` / `Date`, plus optional `Return-Path` / `Message-ID` /
+`Authentication-Results`), a blank line, then the body — plain text or
+HTML. Attachment lines look
 like `Attachment: invoice.zip (184 KB)`.
 
 ## Demo results
@@ -115,12 +135,14 @@ legit_02_team_meeting                   0/100  LEGITIMATE
 legit_03_newsletter                     0/100  LEGITIMATE
 legit_04_bank_statement                 0/100  LEGITIMATE
 legit_05_ticket_resolved                7/100  LEGITIMATE
+legit_06_authenticated                 14/100  LEGITIMATE
 phishing_01_account_locked            100/100  PHISHING
 phishing_02_prize_winner               78/100  PHISHING
 phishing_03_invoice_attachment         92/100  PHISHING
 phishing_04_password_reset            100/100  PHISHING
 phishing_05_typosquat_domain           90/100  PHISHING
 phishing_06_macro_attachment          100/100  PHISHING
+phishing_07_auth_fail_html            100/100  PHISHING
 ```
 
 New in v2: `phishing_05` is a typosquat sender (`northbnak.example`) with
@@ -147,6 +169,13 @@ $ python phishing_detector.py --evaluate testset
   F1 score:  100.0%  — precision and recall combined
 ```
 
+New in v4: `phishing_07` fails SPF, DKIM and DMARC, sends its bounces
+to another domain, hides stuffed text in the HTML, and collects a
+password in a form posting off-domain — 100/100. `legit_06` passes all
+three authentication checks with matching Return-Path and Message-ID
+and a plain HTML link, and stays LEGITIMATE with zero rule points, so
+the new checks do not cry wolf on authenticated mail.
+
 Two things to keep in mind: the test set is small (8 emails), so 100%
 means "works on mail like this", not "never misses". And always evaluate
 on emails the model has never seen — scoring the same folder you trained
@@ -158,17 +187,21 @@ on flatters the result, which is why the tool prints that warning.
 python -m unittest discover -s tests -v
 ```
 
-64 unit tests: parsing, every rule signal, the word model, verdict bands,
+82 unit tests: parsing, every rule signal, the word model, verdict bands,
 lookalike-domain detection (edit distance, hyphen tricks, brand smuggled
 into an unrelated domain), suspicious-URL checks (punycode, @ trick,
 percent-encoded host, subdomains, per-link coverage), attachment-risk
-checks (double extension, macro files, password hint), all 11
+checks (double extension, macro files, password hint), all 13
 built-in samples classified as expected, plus v3: labeled-folder loading
 (valid / missing / empty / non-txt files), model save/load round trip
 (JSON format marker, bad JSON, wrong shape), training on new phrasing,
 accuracy metrics on a hand-built confusion case, the held-out testset
 (8/8), and the `--train` / `--save-model` / `--load-model` / `--evaluate`
-CLI (bad paths, conflicting flags, exit codes).
+CLI (bad paths, conflicting flags, exit codes), plus v4: authentication
+verdict parsing (pass / fail / softfail / missing / folded headers),
+Return-Path and Message-ID mismatches (subdomains excused), and HTML
+parsing (link text, password and off-domain forms, hidden text in all
+its styles, script and meta refresh) with the two new samples.
 
 ## Safety note
 
@@ -189,6 +222,9 @@ site address yourself, or call the number on the back of your card).
   accuracy report (`--evaluate`: confusion matrix + precision / recall /
   F1, plain-word explanations), and a held-out `testset/` (4 phishing +
   4 legit) scoring 8/8 with the built-in model. 64 tests.
-- **v4**: header analysis (SPF / DKIM-style checks on sample headers) +
-  HTML email parsing
+- **v4** (Mon Dec 21, 2026) — DONE: header analysis (SPF / DKIM / DMARC
+  verdicts from Authentication-Results, Return-Path and Message-ID
+  mismatches) + HTML email parsing (password forms, hidden text,
+  script/iframe, meta refresh). 82 tests, 13 samples (7 phishing,
+  6 legit).
 - **v5+**: batch scanning a folder of emails + report export

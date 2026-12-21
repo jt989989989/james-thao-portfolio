@@ -33,6 +33,11 @@ Usage
     python phishing_detector.py email.txt --json
     python phishing_detector.py --model-info
 
+    # v4 — header analysis + HTML parsing happen automatically: SPF /
+    # DKIM / DMARC verdicts in Authentication-Results, Return-Path and
+    # Message-ID domain mismatches, and HTML tricks (hidden text,
+    # password forms, scripts, meta refresh) all score as signals.
+
     # v3 — train on your own labeled examples and measure accuracy:
     python phishing_detector.py --train my_emails --evaluate testset
     python phishing_detector.py --train my_emails --save-model my_model.json
@@ -63,10 +68,11 @@ import math
 import re
 import sys
 from collections import Counter
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 
 # ---------------------------------------------------------------------------
 # Built-in training corpus (fictional emails only — no real mail, no personal data)
@@ -238,27 +244,140 @@ EMAIL_RE = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 # Email parsing
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# v4 — header analysis + HTML parsing
+# ---------------------------------------------------------------------------
+
+AUTH_RE = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
+
+# Inline styles that make text invisible to a reader but visible to a
+# filter: the classic word-stuffing trick.
+HIDDEN_STYLE_RE = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*hidden|"
+    r"font-size\s*:\s*0(?:px|pt)?\b|color\s*:\s*(?:#fff(?:fff)?|white)\b",
+    re.IGNORECASE,
+)
+
+
+def parse_authentication(headers: dict) -> dict:
+    """SPF / DKIM / DMARC verdicts from Authentication-Results.
+
+    Returns e.g. {"spf": "fail", "dkim": "pass", "dmarc": "fail"}; a check
+    the header does not mention is simply absent. I never invent a verdict
+    for a missing header: a pasted sample without one proves nothing.
+    """
+    raw = headers.get("authentication-results", "")
+    return {m.group(1).lower(): m.group(2).lower() for m in AUTH_RE.finditer(raw)}
+
+
+class _EmailHTMLParser(HTMLParser):
+    """Pull links, forms and hidden text out of an HTML email body.
+
+    A real parser instead of regex: attributes in any order, nested tags
+    inside link text, and entity decoding all come for free.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.links: list[dict] = []
+        self.forms: list[dict] = []
+        self.hidden_text: list[str] = []
+        self.visible_text: list[str] = []
+        self.has_script_or_iframe = False
+        self.meta_refresh = ""
+        self._link: dict | None = None
+        self._form: dict | None = None
+        self._hidden_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attr = {k.lower(): (v or "") for k, v in attrs}
+        if HIDDEN_STYLE_RE.search(attr.get("style", "")):
+            self._hidden_depth += 1
+            attr["_hidden"] = "1"
+        if tag in ("script", "iframe"):
+            self.has_script_or_iframe = True
+        elif tag == "meta" and attr.get("http-equiv", "").lower() == "refresh":
+            self.meta_refresh = attr.get("content", "")
+        elif tag == "a" and attr.get("href", "").lower().startswith(("http://", "https://")):
+            self._link = {"url": attr["href"], "text_parts": []}
+        elif tag == "form":
+            self._form = {"action": attr.get("action", ""), "has_password": False}
+        elif tag == "input" and self._form is not None:
+            if attr.get("type", "").lower() == "password":
+                self._form["has_password"] = True
+        self._last_attr = attr
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._link is not None:
+            text = " ".join("".join(self._link["text_parts"]).split())
+            self.links.append({"text": text or self._link["url"], "url": self._link["url"]})
+            self._link = None
+        elif tag == "form" and self._form is not None:
+            self.forms.append(self._form)
+            self._form = None
+        # Hidden depth is approximate (void elements aside); a closing tag
+        # for a block that opened hidden brings us back. Clamp at zero.
+        if self._hidden_depth and tag in ("div", "span", "p", "font", "td"):
+            self._hidden_depth -= 1
+
+    def handle_data(self, data):
+        text = data.strip()
+        if not text:
+            return
+        if self._link is not None:
+            self._link["text_parts"].append(data)
+        if self._hidden_depth:
+            self.hidden_text.append(text)
+        else:
+            self.visible_text.append(text)
+
+
+def parse_html(body: str) -> dict:
+    """HTML facts about a body; is_html False for plain text."""
+    if not re.search(r"<(html|body|div|p|a|form|table|span)\b", body, re.IGNORECASE):
+        return {"is_html": False, "forms": [], "hidden_text": [],
+                "has_script_or_iframe": False, "meta_refresh": "",
+                "links": [], "visible_text": ""}
+    parser = _EmailHTMLParser()
+    parser.feed(body)
+    parser.close()
+    if parser._form is not None:  # unclosed form still counts
+        parser.forms.append(parser._form)
+    return {
+        "is_html": True,
+        "forms": parser.forms,
+        "hidden_text": parser.hidden_text,
+        "has_script_or_iframe": parser.has_script_or_iframe,
+        "meta_refresh": parser.meta_refresh,
+        "links": parser.links,
+        "visible_text": " ".join(parser.visible_text),
+    }
+
+
 def parse_email(text: str) -> dict:
     """Split a plain-text email into headers, body, links and attachments."""
     header_block, _, body = text.partition("\n\n")
     headers: dict[str, str] = {}
+    last_key = ""
     for line in header_block.splitlines():
-        if ":" in line:
+        if line[:1] in (" ", "\t") and last_key:
+            # Folded header: a continuation line belongs to the last header.
+            headers[last_key] += " " + line.strip()
+        elif ":" in line:
             key, _, value = line.partition(":")
-            headers[key.strip().lower()] = value.strip()
+            last_key = key.strip().lower()
+            headers[last_key] = value.strip()
 
-    links = []
+    html = parse_html(body)
+    links = list(html["links"])
     for match in MD_LINK_RE.finditer(body):
         links.append({"text": match.group(1).strip(), "url": match.group(2)})
-    for match in HTML_LINK_RE.finditer(body):
-        clean_text = re.sub(r"<[^>]+>", "", match.group(2)).strip()
-        links.append({"text": clean_text, "url": match.group(1)})
     seen_urls = {link["url"] for link in links}
     for match in URL_RE.finditer(body):
-        url = match.group(1) if match.groups() else match.group(0)
-        url = url.rstrip(".,;!")
+        url = match.group(0).rstrip(".,;!")
         if url not in seen_urls:
             links.append({"text": url, "url": url})
+            seen_urls.add(url)
 
     attachments = ATTACHMENT_RE.findall(body)
 
@@ -269,6 +388,15 @@ def parse_email(text: str) -> dict:
         match = EMAIL_RE.search(address)
         return match.group(1).lower() if match else ""
 
+    message_id = headers.get("message-id", "")
+    message_id_match = re.search(r"@([\w-]+(?:\.[\w-]+)+)", message_id)
+
+    # Visible HTML text joins the body so words split by tags still score;
+    # hidden text stays out of the model and is its own signal.
+    scored_body = body.strip()
+    if html["is_html"] and html["visible_text"]:
+        scored_body = f"{scored_body}\n{html['visible_text']}"
+
     return {
         "from": sender,
         "from_domain": domain_of(sender),
@@ -276,9 +404,16 @@ def parse_email(text: str) -> dict:
         "reply_to_domain": domain_of(reply_to),
         "subject": headers.get("subject", ""),
         "date": headers.get("date", ""),
-        "body": body.strip(),
+        "body": scored_body,
         "links": links,
         "attachments": attachments,
+        "headers": headers,
+        "authentication": parse_authentication(headers),
+        "return_path_domain": domain_of(headers.get("return-path", "")),
+        "message_id_domain": (
+            message_id_match.group(1).lower() if message_id_match else ""
+        ),
+        "html": html,
     }
 
 
@@ -836,6 +971,107 @@ def rule_signals(email: dict) -> list[dict]:
             "detail": "attachment password is handed over in the message body",
         })
 
+    # v4: authentication verdicts the receiving server already computed.
+    # Only a present fail scores; a missing header proves nothing.
+    auth = email.get("authentication", {})
+    auth_points = {
+        ("spf", "fail"): 15, ("spf", "softfail"): 8,
+        ("dkim", "fail"): 15,
+        ("dmarc", "fail"): 20,
+    }
+    auth_names = {
+        "spf": "SPF check failed (sender not authorised for this domain)",
+        "dkim": "DKIM check failed (signature does not match the domain)",
+        "dmarc": "DMARC check failed (From domain did not align)",
+    }
+    for check in ("spf", "dkim", "dmarc"):
+        result = auth.get(check, "")
+        points = auth_points.get((check, result), 0)
+        if points:
+            signals.append({
+                "name": auth_names[check],
+                "points": points,
+                "detail": f"Authentication-Results says {check}={result}",
+            })
+
+    # v4: weak header hints. Mailing lists legitimately differ on both,
+    # so these score far less than a Reply-To mismatch.
+    if (
+        email.get("return_path_domain")
+        and email["from_domain"]
+        and _registrable_domain(email["return_path_domain"])
+        != _registrable_domain(email["from_domain"])
+    ):
+        signals.append({
+            "name": "Return-Path domain differs from sender domain",
+            "points": 10,
+            "detail": (
+                f"From: {email['from_domain']}, "
+                f"Return-Path: {email['return_path_domain']}"
+            ),
+        })
+    if (
+        email.get("message_id_domain")
+        and email["from_domain"]
+        and _registrable_domain(email["message_id_domain"])
+        != _registrable_domain(email["from_domain"])
+    ):
+        signals.append({
+            "name": "Message-ID domain differs from sender domain",
+            "points": 5,
+            "detail": (
+                f"From: {email['from_domain']}, "
+                f"Message-ID: {email['message_id_domain']}"
+            ),
+        })
+
+    # v4: HTML tricks a word model never sees.
+    html = email.get("html", {})
+    if html.get("is_html"):
+        forms = html.get("forms", [])
+        if any(form["has_password"] for form in forms):
+            signals.append({
+                "name": "HTML form in the email asks for a password",
+                "points": 20,
+                "detail": "real services do not collect passwords inside mail",
+            })
+        for form in forms:
+            action_host = _domain_of_url(form["action"]) if form["action"] else ""
+            if action_host and email["from_domain"] and (
+                _registrable_domain(action_host)
+                != _registrable_domain(email["from_domain"])
+            ):
+                signals.append({
+                    "name": "HTML form posts to a different domain than the sender",
+                    "points": 15,
+                    "detail": (
+                        f"form sends to {action_host}, "
+                        f"sender is {email['from_domain']}"
+                    ),
+                })
+                break
+        if html.get("hidden_text"):
+            signals.append({
+                "name": "Hidden text in the HTML (invisible to readers)",
+                "points": 10,
+                "detail": (
+                    f"{len(html['hidden_text'])} hidden block(s), e.g. "
+                    f"{html['hidden_text'][0][:60]!r}"
+                ),
+            })
+        if html.get("has_script_or_iframe"):
+            signals.append({
+                "name": "Script or iframe tag in the email HTML",
+                "points": 15,
+                "detail": "mail clients block these for a reason",
+            })
+        if html.get("meta_refresh"):
+            signals.append({
+                "name": "Meta refresh redirects away from the email",
+                "points": 10,
+                "detail": f"refresh: {html['meta_refresh'][:80]!r}",
+            })
+
     return signals
 
 
@@ -878,6 +1114,7 @@ def analyze(text: str, model: WordModel | None = None) -> dict:
         "verdict": verdict_for(score),
         "links": email["links"],
         "attachments": email["attachments"],
+        "authentication": email["authentication"],
     }
 
 
@@ -896,6 +1133,12 @@ def format_report(report: dict, source: str) -> str:
         f"{len(report['signals'])} signal(s)",
         "Why:",
     ]
+    if report.get("authentication"):
+        verdicts = ", ".join(
+            f"{check.upper()} {result}"
+            for check, result in sorted(report["authentication"].items())
+        )
+        lines.insert(2, f"Auth:    {verdicts} (from Authentication-Results)")
     if report["signals"]:
         for signal in report["signals"]:
             lines.append(
