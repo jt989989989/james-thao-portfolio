@@ -1,5 +1,7 @@
 # Printed Text Reader HUD — iPhone app
 
+**How to open it in Xcode:** [jump to the steps](#how-i-open-it-in-xcode-and-run-it-on-my-iphone)
+
 I read printed questions with your camera and work out the answer — right on your phone. Point the camera at a quiz question, and I read the question whole plus its printed A–D choices, pick the answer, and highlight it green on the camera with a one-line reason. No scrolling, no typing.
 
 This is the native iPhone version of my web prototype. The web version reads with Tesseract in a browser, and that is the part that kept failing on photographed screens — garbled words, shifted boxes, missing choices. This app uses Apple's Vision framework instead, which reads photographed screens far better and gives me the exact position of every word, so the boxes land where the text actually is.

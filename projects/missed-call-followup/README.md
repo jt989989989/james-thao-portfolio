@@ -1,5 +1,7 @@
 # Missed-Call Follow-Up
 
+**How to run it:** [jump to the steps](#run-it)
+
 I built this small Python CLI to turn a CSV of missed calls into a prioritized follow up queue with ready to send message drafts.
 
 I built it as a portfolio project. It is a demo only: it writes text files, it does not send SMS, make calls, or connect to any CRM or phone system, and the sample data is fictional. No API keys or real customer data are included.

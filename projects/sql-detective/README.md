@@ -1,5 +1,7 @@
 # SQL Detective
 
+**How to play:** [jump to the steps](#how-to-play)
+
 I built this fun SQL practice game: solve the case of the missing mascot by
 writing real SQL queries against a small fictional SQLite database.
 Five suspects, three tables, six clues — and the culprit gives

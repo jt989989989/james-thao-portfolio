@@ -1,5 +1,7 @@
 # Recon Scanner
 
+**How to run it:** [jump to the steps](#how-to-run-it)
+
 I built this passive recon CLI for my bug bounty and security work, as the
 first step of a hunt before any active probing. Given a domain, it:
 

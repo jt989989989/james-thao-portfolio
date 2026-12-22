@@ -1,5 +1,7 @@
 # Excel Report Automator
 
+**How to run it:** [jump to the steps](#install)
+
 I built this to turn messy spreadsheet exports into clean, presentation-ready
 workbooks — the cleanup I used to do by hand in Excel, now in one command.
 I drop in a rough export, and I get back a tidy workbook with a pivot

@@ -1,5 +1,7 @@
 # Financial Modeling Lab
 
+**How to run it:** [jump to the steps](#install)
+
 I built this to learn financial modeling by actually building a model — the
 kind of three-statement model, DCF valuation, and forecasting the Mercor
 Excel Expert – Finance role asks for. I don't have professional finance

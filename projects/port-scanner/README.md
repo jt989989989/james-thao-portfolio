@@ -1,5 +1,7 @@
 # Port Scanner — v6.0.0
 
+**How to run it:** [jump to the steps](#how-to-run-it)
+
 My threaded TCP/UDP port scanner for **lab targets only** — the
 first tool in my Wednesday cybersecurity track, built to help
 beginners learn penetration testing. I use it to sweep my own lab

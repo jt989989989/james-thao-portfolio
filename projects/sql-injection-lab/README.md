@@ -1,5 +1,7 @@
 # SQL Injection Lab
 
+**How to run it:** [jump to the steps](#how-to-run-it)
+
 I built this educational demo of SQL injection, and the fix, on a local
 database with four fake users. Try classic payloads against a
 deliberately vulnerable login, watch the bypass happen, then run

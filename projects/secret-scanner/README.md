@@ -1,5 +1,7 @@
 # Secret Scanner
 
+**How to run it:** [jump to the steps](#how-to-run-it)
+
 I built this defensive Python CLI to scan my own codebase for leaked
 secrets — AWS keys, GitHub and Slack tokens, JWTs, private keys, Stripe
 live keys, passwords stored in plain text, secrets sitting in .env files,

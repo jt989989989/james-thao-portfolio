@@ -1,5 +1,7 @@
 # ADHD My Way
 
+**Play it live:** https://jt989989989.github.io/james-thao-portfolio/projects/adhd-my-way/www/
+
 ![ADHD My Way logo](public/logo.svg)
 
 My first project during my internship as a software engineer touched up with modern skills. Originally built on Ionic 4 framework. Now updated with Ionic 8 framework.

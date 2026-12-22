@@ -1,5 +1,7 @@
 # SOC Log Analyzer
 
+**How to run it:** [jump to the steps](#run-it)
+
 I built a small Python CLI that reads authentication log lines and flags suspicious login activity: brute-force attempts, password spraying, distributed brute force, successful logins that follow repeated failures, successful logins outside normal hours, and successful logins from an IP the user has never used before.
 
 I use only the Python standard library, run it on synthetic sample data, and it contains no real logs, credentials, or employer systems.
