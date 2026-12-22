@@ -8,6 +8,8 @@ import {
   ANIMAL_BONUS_COINS,
   ANIMAL_ROUNDS,
   CATEGORIES,
+  CLOCK_BONUS_COINS,
+  CLOCK_ROUNDS,
   COLOUR_GAME_BONUS_COINS,
   COLOUR_ROUNDS,
   COUNTING_BONUS_COINS,
@@ -40,6 +42,8 @@ import {
   applyDailyReset,
   awardAnimalGameWin,
   awardAnimalPick,
+  awardClockGameWin,
+  awardClockPick,
   awardColourGameWin,
   awardColourPick,
   awardCountingGameWin,
@@ -65,8 +69,10 @@ import {
   awardWordBuilderPick,
   buyOrEquip,
   categoryById,
+  clockHandAngles,
   claimWeeklyReward,
   createAnimalRound,
+  createClockRound,
   createColourRound,
   createCountingRound,
   createFeelingRound,
@@ -82,6 +88,7 @@ import {
   createWordBuilderRound,
   finishFocusSession,
   isAnimalPickCorrect,
+  isClockPickCorrect,
   isColourPickCorrect,
   isCountingPickCorrect,
   isFeelingPickCorrect,
@@ -114,14 +121,14 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15 && parsed.version !== 16) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15 && parsed.version !== 16 && parsed.version !== 17) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
     // colour stats, weekly record, memory wins, maths stats, word stats,
     // pattern stats, counting stats, shape stats, odd-one-out stats,
     // sequence stats, rhyme stats, opposite stats, animal stats, feeling
-    // stats) are filled
+    // stats, clock stats) are filled
     // in by migrateState.
     const state = migrateState(parsed);
     if (needsDailyReset(state)) applyDailyReset(state);
@@ -247,6 +254,10 @@ function hairSvg(style, color) {
       // v16: the same cap, with round white snow puffs down both sides.
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="44" cy="84" r="14" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="40" cy="112" r="12" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="156" cy="84" r="14" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="160" cy="112" r="12" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><circle cx="44" cy="84" r="4" fill="#4dabff"/><circle cx="156" cy="84" r="4" fill="#4dabff"/>`;
       break;
+    case 'clockwork-curls':
+      // v17: the same cap, with springy curls and little gold gear dots.
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="44" cy="84" r="13" fill="${color}"/><circle cx="40" cy="112" r="12" fill="${color}"/><circle cx="156" cy="84" r="13" fill="${color}"/><circle cx="160" cy="112" r="12" fill="${color}"/><circle cx="44" cy="84" r="5" fill="#f2c94c" stroke="#b8860b" stroke-width="1.5"/><circle cx="156" cy="84" r="5" fill="#f2c94c" stroke="#b8860b" stroke-width="1.5"/><circle cx="40" cy="112" r="3.5" fill="#f2c94c"/><circle cx="160" cy="112" r="3.5" fill="#f2c94c"/>`;
+      break;
     default: // short
       base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/>`;
   }
@@ -298,6 +309,9 @@ function hatSvg(hat) {
     case 'reindeer-antlers':
       // v16: reindeer antlers on a headband, with little branches.
       return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#8d5524" stroke-width="7" stroke-linecap="round"/><path d="M62 26 Q48 14 46 2 M56 18 Q44 16 38 8 M60 22 Q52 8 56 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/><path d="M138 26 Q152 14 154 2 M144 18 Q156 16 162 8 M140 22 Q148 8 144 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/>`;
+    case 'new-year-tiara':
+      // v17: a gold tiara with three points and a star in the middle.
+      return `<path d="M62 46 Q100 30 138 46 L134 34 L118 44 L100 24 L82 44 L66 34 Z" fill="#f2c94c" stroke="#b8860b" stroke-width="2"/><circle cx="100" cy="20" r="5" fill="#ff8fab"/><circle cx="72" cy="32" r="3.5" fill="#4dabff"/><circle cx="128" cy="32" r="3.5" fill="#51cf66"/>`;
     default:
       return '';
   }
@@ -341,6 +355,9 @@ function accessorySvg(acc) {
     case 'snowflake':
       // v16: a six armed snowflake badge on the chest.
       return `<g stroke="#4dabff" stroke-width="3" stroke-linecap="round"><line x1="122" y1="150" x2="122" y2="178"/><line x1="110" y1="157" x2="134" y2="171"/><line x1="134" y1="157" x2="110" y2="171"/><path d="M117 154 L122 159 L127 154" fill="none"/><path d="M117 174 L122 169 L127 174" fill="none"/></g><circle cx="122" cy="164" r="3" fill="#4dabff"/>`;
+    case 'pocket-watch':
+      // v17: a gold pocket watch on a chain, hanging on the chest.
+      return `<path d="M104 132 Q122 146 122 154" fill="none" stroke="#b8860b" stroke-width="2.5" stroke-dasharray="3 3"/><circle cx="122" cy="168" r="13" fill="#ffffff" stroke="#b8860b" stroke-width="3"/><line x1="122" y1="168" x2="122" y2="159" stroke="#222222" stroke-width="2.5" stroke-linecap="round"/><line x1="122" y1="168" x2="129" y2="168" stroke="#222222" stroke-width="2.5" stroke-linecap="round"/><circle cx="122" cy="168" r="2" fill="#222222"/><rect x="118" y="150" width="8" height="6" rx="2" fill="#f2c94c" stroke="#b8860b" stroke-width="1"/>`;
     default: // 'cape' is drawn behind the body, not here; 'none' draws nothing
       return '';
   }
@@ -394,6 +411,9 @@ function outfitSvg(outfit) {
     case 'snowman-suit':
       // v16: a snowman suit, white with coal buttons and a red scarf stripe.
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#ffffff" stroke="#bcd9f2" stroke-width="2"/><rect x="68" y="132" width="64" height="12" fill="#e63946"/><rect x="112" y="144" width="12" height="26" rx="5" fill="#e63946"/><circle cx="100" cy="158" r="4" fill="#222222"/><circle cx="100" cy="174" r="4" fill="#222222"/><circle cx="100" cy="190" r="4" fill="#222222"/>`;
+    case 'clock-keeper-suit':
+      // v17: a teal clock keeper suit with a clock face on the chest.
+      return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#0f766e"/><circle cx="100" cy="164" r="18" fill="#ffffff" stroke="#f2c94c" stroke-width="3"/><line x1="100" y1="164" x2="100" y2="153" stroke="#222222" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="164" x2="109" y2="164" stroke="#222222" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="164" r="2.5" fill="#222222"/><rect x="68" y="188" width="64" height="6" fill="#f2c94c"/>`;
     default: // casual — an everyday tee
       return `<rect x="68" y="130" width="64" height="66" rx="18" fill="#4dabff"/><path d="M88 130 Q100 140 112 130" fill="none" stroke="#2f6fb2" stroke-width="3"/>`;
   }
@@ -672,7 +692,7 @@ function renderProgress() {
       ? `🔥 ${streak.count}-day streak!${streak.best > streak.count ? ` Best: ${streak.best} days.` : ' Keep it going tomorrow!'}`
       : 'Finish a quest today to start your streak! 🔥';
   $('#stats-line').textContent =
-    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0} · Animal Babies right: ${state.stats.animalCorrect || 0} of ${state.stats.animalPlayed || 0} · Feelings Faces right: ${state.stats.feelingCorrect || 0} of ${state.stats.feelingPlayed || 0}`;
+    `Quests finished: ${state.stats.tasksDone} · Games won: ${state.stats.gamesWon} · Stars tapped: ${state.stats.starsTapped} · Focus sessions: ${state.stats.timersFinished} · Colour Match right: ${state.stats.colourCorrect || 0} of ${state.stats.colourPlayed || 0} · Quick Math right: ${state.stats.mathCorrect || 0} of ${state.stats.mathPlayed || 0} · Word Builder right: ${state.stats.wordCorrect || 0} of ${state.stats.wordPlayed || 0} · Pattern Power right: ${state.stats.patternCorrect || 0} of ${state.stats.patternPlayed || 0} · Counting Stars right: ${state.stats.countCorrect || 0} of ${state.stats.countPlayed || 0} · Shape Sorter right: ${state.stats.shapeCorrect || 0} of ${state.stats.shapePlayed || 0} · Odd One Out right: ${state.stats.oddCorrect || 0} of ${state.stats.oddPlayed || 0} · What's Next? right: ${state.stats.seqCorrect || 0} of ${state.stats.seqPlayed || 0} · Rhyme Time right: ${state.stats.rhymeCorrect || 0} of ${state.stats.rhymePlayed || 0} · Opposite Day right: ${state.stats.oppositeCorrect || 0} of ${state.stats.oppositePlayed || 0} · Animal Babies right: ${state.stats.animalCorrect || 0} of ${state.stats.animalPlayed || 0} · Feelings Faces right: ${state.stats.feelingCorrect || 0} of ${state.stats.feelingPlayed || 0} · Time Teller right: ${state.stats.clockCorrect || 0} of ${state.stats.clockPlayed || 0}`;
 }
 
 // ---------- v4: weekly rewards, achievements, summary ----------
@@ -717,7 +737,7 @@ function renderStars() {
   $('#summary-line').innerHTML =
     `Quests finished: <b>${summary.tasksDone}</b> · Games won: <b>${summary.gamesWon}</b> (Memory Match: <b>${summary.memoryWins}</b>)<br>` +
     `Stars tapped: <b>${summary.starsTapped}</b> · Focus sessions: <b>${summary.timersFinished}</b><br>` +
-    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Animal Babies right: <b>${summary.animalCorrect}</b> of <b>${summary.animalPlayed}</b> · Feelings Faces right: <b>${summary.feelingCorrect}</b> of <b>${summary.feelingPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
+    `Colour Match right: <b>${summary.colourCorrect}</b> of <b>${summary.colourPlayed}</b> · Quick Math right: <b>${summary.mathCorrect}</b> of <b>${summary.mathPlayed}</b> · Word Builder right: <b>${summary.wordCorrect}</b> of <b>${summary.wordPlayed}</b> · Pattern Power right: <b>${summary.patternCorrect}</b> of <b>${summary.patternPlayed}</b> · Counting Stars right: <b>${summary.countCorrect}</b> of <b>${summary.countPlayed}</b> · Shape Sorter right: <b>${summary.shapeCorrect}</b> of <b>${summary.shapePlayed}</b> · Odd One Out right: <b>${summary.oddCorrect}</b> of <b>${summary.oddPlayed}</b> · What's Next? right: <b>${summary.seqCorrect}</b> of <b>${summary.seqPlayed}</b> · Rhyme Time right: <b>${summary.rhymeCorrect}</b> of <b>${summary.rhymePlayed}</b> · Opposite Day right: <b>${summary.oppositeCorrect}</b> of <b>${summary.oppositePlayed}</b> · Animal Babies right: <b>${summary.animalCorrect}</b> of <b>${summary.animalPlayed}</b> · Feelings Faces right: <b>${summary.feelingCorrect}</b> of <b>${summary.feelingPlayed}</b> · Time Teller right: <b>${summary.clockCorrect}</b> of <b>${summary.clockPlayed}</b> · Best streak: <b>${summary.bestStreak} days</b><br>` +
     `This week: <b>${summary.weeklyQuests}</b> quests · <b>${summary.weeklyGames}</b> games won · <b>${summary.weeklyFocus}</b> focus sessions`;
 }
 
@@ -1618,6 +1638,89 @@ function pickFeeling(itemId) {
 }
 
 
+// ---------- time teller ----------
+// v17: an analog clock showing o'clock or half past, plus four digital
+// time options, exactly one of which matches the hands. 10 rounds; +2
+// coins per right tap, +10 bonus for finishing the game.
+const clockGame = { playing: false, round: 0, correct: 0, current: null };
+
+// The clock face: 12, 3, 6 and 9 as numbers, ticks for the rest, a short
+// thick hour hand and a long minute hand. Angles come from logic.js, so
+// the hour hand creeps halfway at half past just like a real clock.
+function clockFaceSvg(hour, minute) {
+  const { hourAngle, minuteAngle } = clockHandAngles(hour, minute);
+  let ticks = '';
+  for (let i = 0; i < 12; i += 1) {
+    if (i % 3 === 0) continue;
+    ticks += `<line x1="60" y1="10" x2="60" y2="17" stroke="#90a4ae" stroke-width="3" stroke-linecap="round" transform="rotate(${i * 30} 60 60)"/>`;
+  }
+  return `<svg viewBox="0 0 120 120" class="clock-face" role="img" aria-label="A clock">`
+    + `<circle cx="60" cy="60" r="56" fill="#ffffff" stroke="#0f766e" stroke-width="5"/>`
+    + ticks
+    + `<text x="60" y="26" text-anchor="middle" font-size="15" font-weight="bold" fill="#333333">12</text>`
+    + `<text x="98" y="65" text-anchor="middle" font-size="15" font-weight="bold" fill="#333333">3</text>`
+    + `<text x="60" y="105" text-anchor="middle" font-size="15" font-weight="bold" fill="#333333">6</text>`
+    + `<text x="22" y="65" text-anchor="middle" font-size="15" font-weight="bold" fill="#333333">9</text>`
+    + `<line x1="60" y1="60" x2="60" y2="34" stroke="#e63946" stroke-width="7" stroke-linecap="round" transform="rotate(${hourAngle} 60 60)"/>`
+    + `<line x1="60" y1="60" x2="60" y2="18" stroke="#1e88e5" stroke-width="4" stroke-linecap="round" transform="rotate(${minuteAngle} 60 60)"/>`
+    + `<circle cx="60" cy="60" r="5" fill="#333333"/></svg>`;
+}
+
+function renderClock() {
+  const question = $('#clock-question');
+  const promptEl = $('#clock-prompt');
+  const options = $('#clock-options');
+  const status = $('#clock-status');
+  if (!clockGame.playing) {
+    question.textContent = 'Press Start and tell the time!';
+    promptEl.innerHTML = '';
+    options.innerHTML = '';
+    status.textContent = `${CLOCK_ROUNDS} rounds · +2 coins for every time told · finish all ${CLOCK_ROUNDS} for a +${CLOCK_BONUS_COINS} bonus!`;
+    $('#clock-start').textContent = 'Start game';
+    return;
+  }
+  question.textContent = 'What time is it?';
+  promptEl.innerHTML = clockFaceSvg(clockGame.current.hour, clockGame.current.minute);
+  options.innerHTML = '';
+  for (const item of clockGame.current.options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'clock-btn';
+    btn.innerHTML = `<span class="clock-label">${item.label}</span>`;
+    btn.setAttribute('aria-label', item.label);
+    btn.addEventListener('click', () => pickClock(item.id));
+    options.append(btn);
+  }
+  status.textContent = `Round ${clockGame.round} of ${CLOCK_ROUNDS} · ${clockGame.correct} right so far`;
+  $('#clock-start').textContent = 'Playing…';
+}
+
+function pickClock(itemId) {
+  if (!clockGame.playing || !clockGame.current) return;
+  const right = isClockPickCorrect(clockGame.current, itemId);
+  awardClockPick(state, right);
+  if (right) clockGame.correct += 1;
+  save();
+  renderCoins();
+  if (clockGame.round >= CLOCK_ROUNDS) {
+    clockGame.playing = false;
+    const before = unlockedAchievements(state);
+    const bonus = awardClockGameWin(state);
+    save();
+    renderCoins();
+    renderProgress();
+    renderStars();
+    announceNewBadges(before);
+    renderClock();
+    toast(`Time Teller done! ${clockGame.correct} of ${CLOCK_ROUNDS} right — +${bonus} bonus coins!`, 'success');
+    return;
+  }
+  clockGame.round += 1;
+  clockGame.current = createClockRound();
+  renderClock();
+}
+
+
 // ---------- wire up ----------
 function init() {
   renderCoins();
@@ -1889,6 +1992,17 @@ function init() {
     renderFeeling();
   });
   renderFeeling();
+
+  // Time Teller.
+  $('#clock-start').addEventListener('click', () => {
+    if (clockGame.playing) return;
+    clockGame.playing = true;
+    clockGame.round = 1;
+    clockGame.correct = 0;
+    clockGame.current = createClockRound();
+    renderClock();
+  });
+  renderClock();
 
   // Reset everything (two taps to confirm, so little fingers can't do it by accident).
   let resetArmed = false;

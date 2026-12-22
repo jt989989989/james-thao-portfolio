@@ -28,7 +28,8 @@ coins, a customisable avatar, and mini games to keep it fun.
 > mini game + 5 more avatar items + Opposite Star badge (done, 15 Dec 2026) · v15 Animal Babies
 > mini game + 5 more avatar items + Animal Star badge (done, 17 Dec 2026) ·
 > v16 Feelings Faces mini game + 5 more avatar items + Feelings Star badge
-> (done, 20 Dec 2026).
+> (done, 20 Dec 2026) · v17 Time Teller mini game + 5 more avatar items +
+> Time Star badge (done, 22 Dec 2026).
 >
 > **Update (8 Nov 2026)** — phone-friendly layout (the app now sits in a
 > centred phone-width column on wide screens, with bigger tap targets) and
@@ -218,6 +219,21 @@ coins, a customisable avatar, and mini games to keep it fun.
 > Snowy skin. The shop now has 104 items. Saved v1 to v15 data carries
 > over, coins, quests, avatar choices and streaks are kept, and the
 > feeling stats start at zero.
+>
+> **Update v17 (22 Dec 2026, Day 33 of the restarted challenge)** — a
+> fifteenth mini game, **Time Teller**: look at my analog clock, then tap
+> the digital time that matches the hands out of 4. Only o'clock and half
+> past for now, the two readings a child learns first, and the short hour
+> hand creeps halfway toward the next number at half past just like a real
+> clock. The wrong options are the mistakes children actually make: the
+> minutes flipped, the next hour, and the hour before. 10 rounds, **+2
+> coins** per right tap and a **+10 coin** bonus for finishing. A new
+> **Time Star** badge joins the wall (get 10 Time Teller answers right),
+> so there are now 22 badges, and the summary screen shows the Time
+> Teller score too. Five more shop items: Clockwork Curls, a New Year
+> Tiara, a Clock Keeper Suit, a Pocket Watch and a Sparkle skin. The shop
+> now has 109 items. Saved v1 to v16 data carries over, coins, quests,
+> avatar choices and streaks are kept, and the clock stats start at zero.
 
 ## What it does
 
@@ -233,15 +249,15 @@ coins, a customisable avatar, and mini games to keep it fun.
   5 / 10 / 15 minutes, and press start. Finishing the timer ticks that quest off
   (+10 coins) and adds a **+5 coin** focus bonus. It also works with no quest picked.
 - **Avatar shop** — coins buy avatar customisations for my anime-style
-  chibi: skin colours (including an Ocean skin, a Mint skin, a Lavender skin, a Frost skin, a Gingerbread skin, a Midnight skin, a Safari skin and a Snowy skin), hair styles and colours (including Twin Tails, a Bob
-  Cut and Messy Anime hair, plus Braids, Pigtails, Space Buns, an Afro, a Mohawk, Wavy Hair, Candy Curls, Fireworks Hair, a Lion Mane and Snow Puffs), hats (cap, beanie, party hat, wizard hat, gold
-  crown, a Sun Hat, a Flower Crown, a Top Hat, a Pirate Hat, a Viking Helmet, a Santa Hat, Earmuffs, an Elf Hat, a Confetti Cap, Cat Ears and Reindeer Antlers), outfits (Hero Suit, Star Dress, Explorer Jacket, Cosy Pajamas,
-  a Rainbow Hoodie, a Sports Jersey, a Pirate Shirt, an Astronaut Suit, a Tuxedo, a Raincoat, a Winter Coat, an Elf Suit, a Party Suit, a Safari Suit and a Snowman Suit),
+  chibi: skin colours (including an Ocean skin, a Mint skin, a Lavender skin, a Frost skin, a Gingerbread skin, a Midnight skin, a Safari skin and a Snowy skin and a Sparkle skin), hair styles and colours (including Twin Tails, a Bob
+  Cut and Messy Anime hair, plus Braids, Pigtails, Space Buns, an Afro, a Mohawk, Wavy Hair, Candy Curls, Fireworks Hair, a Lion Mane, Snow Puffs and Clockwork Curls), hats (cap, beanie, party hat, wizard hat, gold
+  crown, a Sun Hat, a Flower Crown, a Top Hat, a Pirate Hat, a Viking Helmet, a Santa Hat, Earmuffs, an Elf Hat, a Confetti Cap, Cat Ears, Reindeer Antlers and a New Year Tiara), outfits (Hero Suit, Star Dress, Explorer Jacket, Cosy Pajamas,
+  a Rainbow Hoodie, a Sports Jersey, a Pirate Shirt, an Astronaut Suit, a Tuxedo, a Raincoat, a Winter Coat, an Elf Suit, a Party Suit, a Safari Suit, a Snowman Suit and a Clock Keeper Suit),
   pants (Jeans, Shorts, Twirl Skirt, Star Leggings), shoes (Sneakers,
   Adventure Boots, Sunny Sandals, Hero Boots, Moon Boots, Rain Boots and Snow Boots), armor worn over the outfit
   (Knight, Star and Dragon Armor) and accessories (star badge, heart badge,
   glasses, sunglasses, headphones, a cute bow, a hero cape, a star wand, a
-  cosy scarf, a bow tie, a lucky clover, a jingle bell, a party horn, a paw badge and a snowflake). The chibi
+  cosy scarf, a bow tie, a lucky clover, a jingle bell, a party horn, a paw badge, a snowflake and a pocket watch). The chibi
   is drawn from plain shapes and colours.
 - **Mini games** (all earn coins):
   - **Memory Match** — flip cards, find all 6 shape pairs, win **20 coins**.
@@ -281,16 +297,19 @@ coins, a customisable avatar, and mini games to keep it fun.
   - **Feelings Faces** — read a short everyday scene, then tap how you
     would feel out of 4. 10 rounds, **+2 coins** per right tap and a
     **+10 coin** bonus for finishing.
+  - **Time Teller** — look at the analog clock (o'clock and half past),
+    then tap the digital time that matches the hands out of 4. 10 rounds,
+    **+2 coins** per right tap and a **+10 coin** bonus for finishing.
 - **Weekly star reward** — finish 10 quests in one week (Monday to Sunday)
   and claim **50 bonus coins** from the My Stars tab. The reward can only be
   claimed once per week, and a new week starts fresh.
-- **Achievements** — 21 badges to earn by playing: finishing quests, keeping
+- **Achievements** — 22 badges to earn by playing: finishing quests, keeping
   streaks, winning games, tapping stars, focusing, solving sums, spelling words,
-  remembering patterns, counting stars, sorting shapes, spotting the odd one out, spotting number patterns, finding rhymes, finding opposites, naming animal babies, naming feelings, and buying a shop item.
+  remembering patterns, counting stars, sorting shapes, spotting the odd one out, spotting number patterns, finding rhymes, finding opposites, naming animal babies, naming feelings, telling the time, and buying a shop item.
   A toast celebrates each new badge the moment it is earned.
 - **Summary screen** — the My Stars tab shows everything done so far: quests
   finished, games won, stars tapped, focus sessions, Colour Match score, Quick Math
-  score, Word Builder score, Pattern Power score, Counting Stars score, Shape Sorter score, Odd One Out score, What's Next? score, Rhyme Time score, Opposite Day score, Animal Babies score, Feelings Faces score, best
+  score, Word Builder score, Pattern Power score, Counting Stars score, Shape Sorter score, Odd One Out score, What's Next? score, Rhyme Time score, Opposite Day score, Animal Babies score, Feelings Faces score, Time Teller score, best
   streak, and this week's totals.
 - **Everything persists on the device** via `localStorage` — coins, quests,
   avatar and shop purchases survive closing the app.
@@ -335,7 +354,7 @@ open www/index.html
 
 ```bash
 npm test
-# 135 tests: task coins, daily reset, shop purchases, memory deck, rewards,
+# 145 tests: task coins, daily reset, shop purchases, memory deck, rewards,
 # quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 save
 # migration, colour-match rounds and rewards, v3 shop items, weekly reward
 # (goal, claim-once, week rollover), achievements, summary screen, v5 chibi
@@ -353,7 +372,8 @@ npm test
 # rewards, v14 shop items, v13 save migration, opposite star badge,
 # v15 animal babies rounds and rewards, v15 shop items, v14 save migration,
 # animal star badge, v16 feelings faces rounds and rewards, v16 shop items,
-# v15 save migration, feelings star badge
+# v15 save migration, feelings star badge, v17 time teller rounds, clock
+# hand angles and rewards, v17 shop items, v16 save migration, time star badge
 ```
 
 ## Project structure
@@ -371,7 +391,7 @@ adhd-my-way/
 │   ├── logic.js          # pure rules (coins, tasks, shop, decks) — tested
 │   └── style.css         # bright, simple, kid-friendly styling
 ├── tests/
-│   └── logic.test.js     # 135 Node tests for src/logic.js
+│   └── logic.test.js     # 145 Node tests for src/logic.js
 └── www/                  # production build output (built by running npm run build)
 ```
 
