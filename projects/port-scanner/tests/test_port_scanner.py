@@ -1,10 +1,10 @@
-"""Tests for the Port Scanner v6 (lab targets only).
+"""Tests for the Port Scanner v7 (lab targets only).
 
 Run from the project folder:
     python -m unittest discover -s tests -v
 
 All network activity is against localhost only: tests spin up their own
-throwaway TCP and UDP servers on 127.0.0.1 and scan those.
+throwaway TCP and UDP servers on 127.0.0.1 and ::1 and scan those.
 """
 
 import json
@@ -944,6 +944,149 @@ class TestUdpScanning(unittest.TestCase):
     def test_cli_public_udp_target_without_flag_exits_2(self):
         self.assertEqual(
             port_scanner.main(["8.8.8.8", "--udp", "--ports", "53"]), 2
+        )
+
+
+
+class TestIpv6LabTargets(unittest.TestCase):
+    def test_ipv6_lab_addresses_are_allowed(self):
+        for target in ("::1", "fd00::10", "fc00::1", "fe80::1", "fe80::1%lo"):
+            allowed, _msg, pinned = port_scanner.authorize_and_resolve(
+                target, False
+            )
+            self.assertTrue(allowed, target)
+            self.assertEqual(pinned, target)
+
+    def test_public_ipv6_is_refused_without_flag(self):
+        allowed, message, pinned = port_scanner.authorize_and_resolve(
+            "2606:4700:4700::1111", False
+        )
+        self.assertFalse(allowed)
+        self.assertIsNone(pinned)
+        self.assertIn("not a lab target", message)
+
+    def test_public_ipv6_with_flag_warns_and_pins(self):
+        allowed, message, pinned = port_scanner.authorize_and_resolve(
+            "2606:4700:4700::1111", True
+        )
+        self.assertTrue(allowed)
+        self.assertIn("WARNING", message)
+        self.assertEqual(pinned, "2606:4700:4700::1111")
+
+    def test_resolve_returns_every_address_deduplicated(self):
+        fake = [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::1", 0, 0, 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0)),
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::1", 0, 0, 0)),
+        ]
+        with unittest.mock.patch("socket.getaddrinfo", return_value=fake):
+            addresses = port_scanner.resolve_target_addresses("labbox")
+        self.assertEqual([str(a) for a in addresses], ["::1", "127.0.0.1"])
+
+    def test_mixed_lab_and_public_hostname_is_refused(self):
+        # The v7 hole: first answer lab, second public. Checking only
+        # the first would pass, then the socket layer could try both.
+        fake = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.10", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0)),
+        ]
+        with unittest.mock.patch("socket.getaddrinfo", return_value=fake):
+            allowed, message, pinned = port_scanner.authorize_and_resolve(
+                "sneaky.example", False
+            )
+        self.assertFalse(allowed)
+        self.assertIsNone(pinned)
+        self.assertIn("8.8.8.8", message)
+
+    def test_all_lab_hostname_pins_first_address(self):
+        fake = [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("fd00::5", 0, 0, 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.5", 0)),
+        ]
+        with unittest.mock.patch("socket.getaddrinfo", return_value=fake):
+            allowed, _msg, pinned = port_scanner.authorize_and_resolve(
+                "labbox", False
+            )
+        self.assertTrue(allowed)
+        self.assertEqual(pinned, "fd00::5")
+
+    def test_scan_finds_open_ipv6_tcp_port(self):
+        server = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        server.bind(("::1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        try:
+            self.assertTrue(port_scanner.scan_port("::1", port, timeout=1))
+        finally:
+            server.close()
+
+    def test_banner_grab_over_ipv6(self):
+        server = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        server.bind(("::1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+
+        def _serve():
+            conn, _ = server.accept()
+            conn.sendall(b"SSH-2.0-Ipv6Lab_1.0\r\n")
+            conn.close()
+
+        threading.Thread(target=_serve, daemon=True).start()
+        try:
+            banner = port_scanner.grab_banner("::1", port, timeout=2)
+        finally:
+            server.close()
+        self.assertEqual(banner, "SSH-2.0-Ipv6Lab_1.0")
+        self.assertEqual(port_scanner.guess_service(port, banner), "SSH")
+
+    def test_udp_states_over_ipv6(self):
+        server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        server.bind(("::1", 0))
+        port = server.getsockname()[1]
+
+        def _echo():
+            data, addr = server.recvfrom(1024)
+            server.connect(addr)
+            server.send(b"echo:" + data)
+
+        threading.Thread(target=_echo, daemon=True).start()
+        try:
+            state = port_scanner.scan_udp_port("::1", port, timeout=1, retries=0)
+        finally:
+            server.close()
+        self.assertEqual(state, "open")
+
+    def test_report_carries_address_family(self):
+        results = [port_scanner.PortResult(22, True)]
+        v6 = port_scanner.build_report("::1", "::1", results, 0.1, "normal", 50)
+        v4 = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", results, 0.1, "normal", 50
+        )
+        self.assertEqual(v6["address_family"], "ipv6")
+        self.assertEqual(v4["address_family"], "ipv4")
+
+    def test_cli_demo_ipv6_exits_zero(self):
+        self.assertEqual(port_scanner.main(["--demo", "--ipv6"]), 0)
+
+    def test_cli_demo_ipv6_udp_json_reports_family(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "scan.json")
+            self.assertEqual(
+                port_scanner.main(
+                    ["--demo", "--ipv6", "--udp", "--json", path]
+                ),
+                0,
+            )
+            with open(path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["version"], "7.0.0")
+        self.assertEqual(report["resolved_address"], "::1")
+        self.assertEqual(report["address_family"], "ipv6")
+        self.assertEqual(len(report["open_ports"]), 1)
+
+    def test_cli_public_ipv6_without_flag_exits_2(self):
+        self.assertEqual(
+            port_scanner.main(["2606:4700:4700::1111", "--ports", "53"]), 2
         )
 
 

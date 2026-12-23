@@ -1,4 +1,4 @@
-# Port Scanner — v6.0.0
+# Port Scanner — v7.0.0
 
 **How to run it:** [jump to the steps](#how-to-run-it)
 
@@ -18,7 +18,11 @@ HTTP, FTP, MySQL, and friends — so a sweep says what is actually
 listening, not just that something is. With `--udp` (v6) it scans
 UDP instead — DNS, NTP, SNMP and friends never show up in a TCP
 sweep — and reports silent ports honestly as `open|filtered`,
-because UDP has no handshake and silence is ambiguous.
+because UDP has no handshake and silence is ambiguous. Since v7,
+**IPv6 lab targets work end to end** (`::1`, `fd00::/8` unique
+local, `fe80::/10` link local) across TCP, UDP and banner grabbing,
+and every scan is pinned to the one address my authorisation check
+approved.
 
 ## The authorisation rule (read this first)
 
@@ -27,7 +31,9 @@ test:
 
 - `localhost` / `127.0.0.1` / `::1`
 - Private lab addresses — `10.x.x.x`, `172.16.x.x`–`172.31.x.x`,
-  `192.168.x.x`, link-local `169.254.x.x` (my own VMs and lab machines)
+  `192.168.x.x`, link-local `169.254.x.x`, and the IPv6 equivalents
+  `fc00::/7` unique local and `fe80::/10` link local (my own VMs and
+  lab machines)
 - Intentionally vulnerable lab apps (DVWA, Metasploitable) and
   HackTheBox / TryHackMe machines I am assigned
 
@@ -94,6 +100,14 @@ python port_scanner.py --demo --udp
 # Demo with banner grabbing and a JSON report
 python port_scanner.py --demo --banner --json demo.json
 
+# IPv6 lab targets scan as given — loopback, unique local, link local
+python port_scanner.py ::1 --banner
+python port_scanner.py fd00::10 --ports 22,80
+python port_scanner.py fe80::1%eth0 --ports 22
+
+# The demo on IPv6 loopback instead of 127.0.0.1
+python port_scanner.py --demo --ipv6
+
 # A target outside the lab list (only with written permission!)
 python port_scanner.py scanme.example.com --ports 80,443 --i-have-permission
 ```
@@ -106,6 +120,29 @@ a 1-second wait per port.
 
 Exit codes: `0` = scan completed, `2` = usage, authorisation, or
 report-write error.
+
+## How IPv6 and address pinning work
+
+Two words worth knowing:
+
+- **Unique local** — IPv6's version of a private address
+  (`fc00::/7`, usually written `fd00::/8`). My lab VMs get these the
+  same way IPv4 lab boxes get `192.168.x.x`, so the scanner treats
+  them as lab targets, along with `::1` loopback and `fe80::/10`
+  link local (zone id and all, as in `fe80::1%eth0`).
+- **Address pinning** — resolving a hostname once, checking the
+  answer, and scanning that exact address instead of handing the
+  name back to the socket layer to resolve again.
+
+Pinning closes a real hole. A hostname can answer with several
+addresses, IPv4 and IPv6 mixed. Checking only the first answer and
+then scanning by name would let a name with one lab address and one
+public address pass my check while the socket layer happily tried
+the public one too. Since v7 the scanner resolves once, requires
+**every** answer to be a lab address (one public answer refuses the
+whole target), and scans only the pinned, checked address. The JSON
+report records that address plus an `address_family` field
+(`ipv4` or `ipv6`), so a report shows exactly what was touched.
 
 ## How UDP scanning works
 
@@ -199,9 +236,10 @@ Open ports: 8080
 ```json
 {
   "tool": "port-scanner",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "target": "192.168.1.10",
   "resolved_address": "192.168.1.10",
+  "address_family": "ipv4",
   "scanned_at": "2026-12-16T15:40:00+00:00",
   "protocol": "tcp",
   "ports_scanned": 100,
@@ -237,7 +275,7 @@ runs but the tool exits `2` with an error instead of `0`.
 python -m unittest discover -s tests -v
 ```
 
-88 tests: port-spec parsing (including `top100` and `topudp`, their
+101 tests: port-spec parsing (including `top100` and `topudp`, their
 spelling variants, and mixing them with other ports), the top-100
 and top-UDP lists themselves, timing presets (values, overrides,
 rejections), target authorisation (lab allowed, public refused
@@ -250,10 +288,13 @@ unknown staying unknown), banner grabbing (real banners, silent
 servers, first-line-only, truncation, TLS ports never probed, the
 HTTP probe), UDP states against a local echo server, a refused port
 and a silent socket (open / closed / open|filtered), UDP probe
-payloads, and CLI exit codes (including `--json` with a bad path,
-`--banner-timeout` and `--udp-retries` rejections, and `--udp
---banner` refused). All network activity in the tests is against
-`127.0.0.1` only.
+payloads, IPv6 lab targets (loopback, unique local and link local
+allowed, public IPv6 refused, a hostname answering with one lab and
+one public address refused whole, address pinning, TCP/UDP/banner
+over `::1`, the `address_family` report field), and CLI exit codes
+(including `--json` with a bad path, `--banner-timeout` and
+`--udp-retries` rejections, and `--udp --banner` refused). All
+network activity in the tests is against `127.0.0.1` and `::1` only.
 
 ## Roadmap
 
@@ -272,10 +313,17 @@ payloads, and CLI exit codes (including `--json` with a bad path,
   port number as fallback); TLS ports are never probed, HTTP ports
   get a tiny `HEAD` probe; the JSON report carries `service` and
   `banner` per result.
-- **v6 (this release)** — UDP scanning: `--udp` probes the 20 common
+- **v6** — UDP scanning: `--udp` probes the 20 common
   UDP ports by default (`topudp`), with real DNS/NTP probes on 53
   and 123, `--udp-retries` for lost probes, honest open / closed /
   open|filtered states, UDP service guesses, and `protocol` +
   `open_filtered_ports` in the JSON report.
-- **v7+** — e.g. a second offensive lab tool (directory fuzzer
-  against a local test server), or IPv6 lab targets end to end.
+- **v7 (this release)** — IPv6 lab targets end to end: `::1`,
+  `fc00::/7` unique local and `fe80::/10` link local (zone ids kept)
+  across TCP, UDP and banner grabbing; hostnames resolve once,
+  every answer must be a lab address, and the scan is pinned to the
+  checked address; `--demo --ipv6`; `address_family` in the JSON
+  report.
+- **v8+** — e.g. a second offensive lab tool (directory fuzzer
+  against a local test server), or a scan diff against a previous
+  JSON report (new and vanished ports since the last sweep).

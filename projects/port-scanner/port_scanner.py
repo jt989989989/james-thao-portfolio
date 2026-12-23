@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Port Scanner v6 — my threaded TCP/UDP port scanner for lab targets only.
+"""Port Scanner v7 — my threaded TCP/UDP port scanner for lab targets only.
 
 Scans a target host over a port range (or a list of ports) and prints
-which ports are OPEN and which are CLOSED, with a short summary. v6
+which ports are OPEN and which are CLOSED, with a short summary. v7
+makes IPv6 lab targets work end to end (::1, fd00::/8 unique local,
+fe80:: link local, zone ids included) and pins every scan to the one
+address the authorisation check approved: a hostname is resolved once,
+EVERY address it answers with must be a lab address, and the socket
+layer never re-resolves the name, so a name answering with one lab
+address and one public address cannot slip past the check. v6
 adds UDP scanning with --udp: DNS, NTP, SNMP and friends never show
 up in a TCP sweep, and UDP has no handshake, so a silent port is
 reported honestly as open|filtered (open and quiet, or a firewall ate
@@ -25,7 +31,8 @@ explicit permission to test:
 
   - localhost / 127.0.0.1 / ::1
   - private lab addresses (10.x.x.x, 172.16.x.x–172.31.x.x, 192.168.x.x,
-    link-local 169.254.x.x) — my own VMs and lab machines
+    link-local 169.254.x.x, and the IPv6 equivalents fc00::/7 unique
+    local and fe80::/10 link-local) — my own VMs and lab machines
   - intentionally vulnerable lab apps (DVWA, Metasploitable) and
     HackTheBox / TryHackMe machines I am assigned
 
@@ -54,10 +61,14 @@ Usage:
     python port_scanner.py 127.0.0.1 --udp --ports 53,123,161
     python port_scanner.py 127.0.0.1 --banner        # grab banners, guess services
     python port_scanner.py 127.0.0.1 --banner --banner-timeout 2
+    python port_scanner.py ::1 --banner            # IPv6 loopback
+    python port_scanner.py fd00::10 --ports 22,80  # IPv6 unique local lab box
+    python port_scanner.py fe80::1%eth0 --ports 22 # link local, zone id kept
     python port_scanner.py scanme.example.com --ports 80,443 --i-have-permission
     python port_scanner.py --demo        # scans a local test server; needs no target
     python port_scanner.py --demo --udp  # same, against a UDP echo server
     python port_scanner.py --demo --banner --json demo.json
+    python port_scanner.py --demo --ipv6           # same demo on ::1
 
 Exit codes: 0 = scan completed, 2 = usage, authorisation, or
 report-write error.
@@ -78,7 +89,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-VERSION = "6.0.0"
+VERSION = "7.0.0"
 
 DEFAULT_PORT_SPEC = "top100"
 DEFAULT_UDP_PORT_SPEC = "topudp"
@@ -212,8 +223,9 @@ TLS_PORTS = frozenset({443, 465, 993, 995})
 HTTP_PROBE_PORTS = frozenset({80, 8000, 8008, 8080, 8081, 8443, 8888, 3128})
 
 # Lab networks the scanner will touch without the permission flag:
-# loopback, RFC 1918 private ranges, and link-local. Everything else
-# needs --i-have-permission.
+# loopback, private ranges (RFC 1918 for IPv4, fc00::/7 unique local
+# for IPv6), and link-local on both families. Everything else needs
+# --i-have-permission.
 LAB_NETWORKS = [
     ipaddress.ip_network("127.0.0.0/8"),
     ipaddress.ip_network("::1/128"),
@@ -221,6 +233,7 @@ LAB_NETWORKS = [
     ipaddress.ip_network("172.16.0.0/12"),
     ipaddress.ip_network("192.168.0.0/16"),
     ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("fc00::/7"),
     ipaddress.ip_network("fe80::/10"),
 ]
 
@@ -321,25 +334,92 @@ def resolve_timing(
     return timeout, threads
 
 
-def resolve_target(target: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
-    """Resolve a hostname or IP string to an IP address.
+def resolve_target_addresses(
+    target: str,
+) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    """Resolve a hostname or IP string to EVERY address it answers with.
 
-    Raises ValueError if it cannot be resolved.
+    A literal IP (zone id and all, like fe80::1%eth0) resolves to
+    itself. A hostname can answer with several addresses, IPv4 and
+    IPv6 mixed, and authorisation has to see all of them: checking
+    only the first and then letting the socket layer re-resolve the
+    name would let a name with one lab address and one public address
+    slip past the lab check. Duplicates are dropped, resolver order
+    is kept. Raises ValueError if nothing resolves.
     """
     try:
-        return ipaddress.ip_address(target)
+        return [ipaddress.ip_address(target)]
     except ValueError:
         pass
     try:
         info = socket.getaddrinfo(target, None, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
         raise ValueError(f"cannot resolve target: {target!r}") from None
-    return ipaddress.ip_address(info[0][4][0])
+    addresses: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    for entry in info:
+        address = ipaddress.ip_address(entry[4][0])
+        if address not in addresses:
+            addresses.append(address)
+    if not addresses:
+        raise ValueError(f"cannot resolve target: {target!r}")
+    return addresses
+
+
+def resolve_target(target: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """Resolve a hostname or IP string to its first IP address.
+
+    Raises ValueError if it cannot be resolved.
+    """
+    return resolve_target_addresses(target)[0]
 
 
 def is_lab_target(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """True if the address is loopback, private (RFC 1918), or link-local."""
+    """True if the address is loopback, private, unique local, or link-local."""
     return any(address in network for network in LAB_NETWORKS)
+
+
+def authorize_and_resolve(
+    target: str, i_have_permission: bool
+) -> tuple[bool, str, str | None]:
+    """Check whether a target may be scanned, and pin its address.
+
+    Returns (allowed, message, pinned_address). EVERY address the
+    target resolves to must be a lab address; one public answer
+    refuses the whole target, because the socket layer would happily
+    try that address too. The pinned address is the first resolved
+    one, zone id kept, and it is the only address the scan touches:
+    the hostname is never re-resolved after this check. Any other
+    target needs --i-have-permission, and unresolvable targets are
+    refused.
+    """
+    try:
+        addresses = resolve_target_addresses(target)
+    except ValueError as exc:
+        return False, str(exc), None
+    pinned = str(addresses[0])
+    public = [str(a) for a in addresses if not is_lab_target(a)]
+    if not public:
+        return (
+            True,
+            f"{target} resolves to {pinned} (lab target — allowed)",
+            pinned,
+        )
+    if i_have_permission:
+        return (
+            True,
+            f"WARNING: {target} resolves to {pinned}, which is NOT a lab"
+            " target. Scanning because you passed --i-have-permission —"
+            " make sure you really have the owner's permission.",
+            pinned,
+        )
+    return (
+        False,
+        f"refusing to scan {target} ({', '.join(public)}): not a lab target."
+        f" Lab targets are {LAB_TARGET_EXAMPLES}. If you own this target"
+        " or have written permission to test it, re-run with"
+        " --i-have-permission.",
+        None,
+    )
 
 
 def authorize_target(
@@ -350,26 +430,10 @@ def authorize_target(
     Returns (allowed, message). Lab targets are always allowed; any other
     target needs --i-have-permission, and unresolvable targets are refused.
     """
-    try:
-        address = resolve_target(target)
-    except ValueError as exc:
-        return False, str(exc)
-    if is_lab_target(address):
-        return True, f"{target} resolves to {address} (lab target — allowed)"
-    if i_have_permission:
-        return (
-            True,
-            f"WARNING: {target} resolves to {address}, which is NOT a lab"
-            " target. Scanning because you passed --i-have-permission —"
-            " make sure you really have the owner's permission.",
-        )
-    return (
-        False,
-        f"refusing to scan {target} ({address}): not a lab target."
-        f" Lab targets are {LAB_TARGET_EXAMPLES}. If you own this target"
-        " or have written permission to test it, re-run with"
-        " --i-have-permission.",
+    allowed, message, _pinned = authorize_and_resolve(
+        target, i_have_permission
     )
+    return allowed, message
 
 
 def scan_port(host: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> bool:
@@ -474,8 +538,10 @@ def grab_banner(
         with socket.create_connection((host, port), timeout=timeout) as sock:
             sock.settimeout(timeout)
             if port in HTTP_PROBE_PORTS:
+                # An IPv6 literal needs brackets in a Host header.
+                host_header = f"[{host}]" if ":" in host else host
                 sock.sendall(
-                    f"HEAD / HTTP/1.0\r\nHost: {host}\r\n\r\n".encode(
+                    f"HEAD / HTTP/1.0\r\nHost: {host_header}\r\n\r\n".encode(
                         "ascii", errors="ignore"
                     )
                 )
@@ -618,6 +684,9 @@ def build_report(
         "version": VERSION,
         "target": target,
         "resolved_address": resolved_address,
+        "address_family": (
+            "ipv6" if ":" in resolved_address else "ipv4"
+        ),
         "scanned_at": datetime.now(timezone.utc).isoformat(),
         "protocol": protocol,
         "ports_scanned": len(results),
@@ -677,6 +746,7 @@ def run_demo(
     banner_timeout: float = DEFAULT_BANNER_TIMEOUT,
     protocol: str = "tcp",
     udp_retries: int = DEFAULT_UDP_RETRIES,
+    ipv6: bool = False,
 ) -> int:
     """Demo: start a throwaway server on localhost, scan it and its
     neighbours, and show the open port being found. No external target.
@@ -685,6 +755,7 @@ def run_demo(
     probe back, so --udp shows a confirmed-open port next to closed
     neighbours.
     """
+    host = "::1" if ipv6 else "127.0.0.1"
     if protocol == "udp":
         return _run_udp_demo(
             timeout=timeout,
@@ -692,10 +763,18 @@ def run_demo(
             timing=timing,
             json_path=json_path,
             udp_retries=udp_retries,
+            host=host,
         )
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    family = socket.AF_INET6 if ipv6 else socket.AF_INET
+    server = socket.socket(family, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(("127.0.0.1", 0))
+    try:
+        server.bind((host, 0))
+    except OSError as exc:
+        server.close()
+        print(f"error: cannot start the demo server on {host}: {exc}",
+              file=sys.stderr)
+        return 2
     server.listen(1)
     demo_port = server.getsockname()[1]
 
@@ -716,20 +795,20 @@ def run_demo(
     try:
         ports = [demo_port - 1, demo_port, demo_port + 1]
         ports = [p for p in ports if 1 <= p <= 65535]
-        print(f"Demo server listening on 127.0.0.1:{demo_port}")
+        print(f"Demo server listening on {host}:{demo_port}")
         results, elapsed = scan(
-            "127.0.0.1",
+            host,
             ports,
             timeout=timeout,
             threads=threads,
             banner=banner,
             banner_timeout=banner_timeout,
         )
-        print(format_results("127.0.0.1 (demo server)", results, elapsed))
+        print(format_results(f"{host} (demo server)", results, elapsed))
         if json_path:
             report = build_report(
-                "127.0.0.1 (demo server)",
-                "127.0.0.1",
+                f"{host} (demo server)",
+                host,
                 results,
                 elapsed,
                 timing,
@@ -748,11 +827,19 @@ def _run_udp_demo(
     timing: str,
     json_path: str | None,
     udp_retries: int,
+    host: str = "127.0.0.1",
 ) -> int:
     """UDP demo: an echo server on localhost answers the probe, so its
     port reads open while the neighbours read closed."""
-    server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    server.bind(("127.0.0.1", 0))
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    server = socket.socket(family, socket.SOCK_DGRAM)
+    try:
+        server.bind((host, 0))
+    except OSError as exc:
+        server.close()
+        print(f"error: cannot start the demo server on {host}: {exc}",
+              file=sys.stderr)
+        return 2
     demo_port = server.getsockname()[1]
 
     def _echo_forever() -> None:
@@ -771,20 +858,20 @@ def _run_udp_demo(
     try:
         ports = [demo_port - 1, demo_port, demo_port + 1]
         ports = [p for p in ports if 1 <= p <= 65535]
-        print(f"Demo UDP echo server listening on 127.0.0.1:{demo_port}")
+        print(f"Demo UDP echo server listening on {host}:{demo_port}")
         results, elapsed = scan(
-            "127.0.0.1",
+            host,
             ports,
             timeout=timeout,
             threads=threads,
             protocol="udp",
             udp_retries=udp_retries,
         )
-        print(format_results("127.0.0.1 (demo UDP server)", results, elapsed))
+        print(format_results(f"{host} (demo UDP server)", results, elapsed))
         if json_path:
             report = build_report(
-                "127.0.0.1 (demo UDP server)",
-                "127.0.0.1",
+                f"{host} (demo UDP server)",
+                host,
                 results,
                 elapsed,
                 timing,
@@ -883,6 +970,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Scan a throwaway server on localhost; needs no target.",
     )
+    parser.add_argument(
+        "--ipv6",
+        action="store_true",
+        help="Run the --demo server on ::1 instead of 127.0.0.1."
+        " Real targets need no flag: IPv6 lab addresses (::1,"
+        " fd00::/8, fe80::/10) scan as given.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -918,6 +1012,7 @@ def main(argv: list[str] | None = None) -> int:
             banner_timeout=args.banner_timeout,
             protocol=protocol,
             udp_retries=args.udp_retries,
+            ipv6=args.ipv6,
         )
     if not args.target:
         parser.error("a target is required (or use --demo)")
@@ -931,13 +1026,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    allowed, message = authorize_target(args.target, args.i_have_permission)
+    allowed, message, pinned = authorize_and_resolve(
+        args.target, args.i_have_permission
+    )
     print(message)
-    if not allowed:
+    if not allowed or pinned is None:
         return 2
 
+    # Scan the pinned, checked address only. Handing the hostname to
+    # the socket layer would re-resolve it and could reach an address
+    # the authorisation check never approved.
     results, elapsed = scan(
-        args.target,
+        pinned,
         ports,
         timeout=timeout,
         threads=threads,
@@ -950,7 +1050,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         report = build_report(
             args.target,
-            str(resolve_target(args.target)),
+            pinned,
             results,
             elapsed,
             args.timing,
