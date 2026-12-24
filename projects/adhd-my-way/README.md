@@ -29,7 +29,8 @@ coins, a customisable avatar, and mini games to keep it fun.
 > mini game + 5 more avatar items + Animal Star badge (done, 17 Dec 2026) ·
 > v16 Feelings Faces mini game + 5 more avatar items + Feelings Star badge
 > (done, 20 Dec 2026) · v17 Time Teller mini game + 5 more avatar items +
-> Time Star badge (done, 22 Dec 2026).
+> Time Star badge (done, 22 Dec 2026) · v18 anime chibi aesthetics pass
+> (done, 24 Dec 2026).
 >
 > **Update (8 Nov 2026)** — phone-friendly layout (the app now sits in a
 > centred phone-width column on wide screens, with bigger tap targets) and
@@ -234,6 +235,18 @@ coins, a customisable avatar, and mini games to keep it fun.
 > Tiara, a Clock Keeper Suit, a Pocket Watch and a Sparkle skin. The shop
 > now has 109 items. Saved v1 to v16 data carries over, coins, quests,
 > avatar choices and streaks are kept, and the clock stats start at zero.
+>
+> **Update v18 (24 Dec 2026, Day 35 of the restarted challenge)** — my
+> aesthetics pass. I redrew my chibi so it looks properly anime: a heart
+> shaped face with a small pointed chin, bigger sparkly eyes with star
+> highlights, layered jagged bangs with side locks and a shine band on
+> every hairstyle, a cowlick, blush marks, outlined arms with little
+> hands, soft shading on the outfit, sparkles and a ground shadow. The
+> app around it got the same treatment, with a gradient header, a starry
+> sky background, chunkier cards and a starry stage the avatar gently
+> bobs on. Every shop item still fits, all 109 of them, and saved v1 to
+> v17 data carries over with coins, quests, avatar choices and streaks
+> kept.
 
 ## What it does
 
@@ -354,7 +367,7 @@ open www/index.html
 
 ```bash
 npm test
-# 145 tests: task coins, daily reset, shop purchases, memory deck, rewards,
+# 146 tests: task coins, daily reset, shop purchases, memory deck, rewards,
 # quest categories, daily streaks, per-quest focus sessions, v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 save
 # migration, colour-match rounds and rewards, v3 shop items, weekly reward
 # (goal, claim-once, week rollover), achievements, summary screen, v5 chibi
@@ -373,7 +386,8 @@ npm test
 # v15 animal babies rounds and rewards, v15 shop items, v14 save migration,
 # animal star badge, v16 feelings faces rounds and rewards, v16 shop items,
 # v15 save migration, feelings star badge, v17 time teller rounds, clock
-# hand angles and rewards, v17 shop items, v16 save migration, time star badge
+# hand angles and rewards, v17 shop items, v16 save migration, time star badge,
+# v17 save migration
 ```
 
 ## Project structure
@@ -391,7 +405,7 @@ adhd-my-way/
 │   ├── logic.js          # pure rules (coins, tasks, shop, decks) — tested
 │   └── style.css         # bright, simple, kid-friendly styling
 ├── tests/
-│   └── logic.test.js     # 145 Node tests for src/logic.js
+│   └── logic.test.js     # 146 Node tests for src/logic.js
 └── www/                  # production build output (built by running npm run build)
 ```
 

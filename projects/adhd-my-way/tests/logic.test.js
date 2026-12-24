@@ -323,7 +323,7 @@ test('v2: migrating a v1 save keeps coins and adds streak + categories', () => {
     stats: { tasksDone: 3, gamesWon: 0, starsTapped: 0, timersFinished: 1 },
   };
   const s = migrateState(v1);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 45);
   assert.equal(s.streak.count, 0);
   assert.equal(s.streak.best, 0);
@@ -340,7 +340,7 @@ test('v2: migrating a v1 save keeps coins and adds streak + categories', () => {
 
 test('v10: default state is version 10 with weekly record and memory stats at zero', () => {
   const s = createDefaultState(new Date('2026-11-22T10:00:00'));
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.stats.colourPlayed, 0);
   assert.equal(s.stats.colourCorrect, 0);
   assert.equal(s.stats.wordPlayed, 0);
@@ -449,7 +449,7 @@ test('v3: migrating a v2 save keeps coins and streak and adds colour stats', () 
     stats: { tasksDone: 4, gamesWon: 1, starsTapped: 12, timersFinished: 2 },
   };
   const s = migrateState(v2);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 60);
   assert.equal(s.streak.count, 3);
   assert.equal(s.streak.best, 5);
@@ -609,7 +609,7 @@ test('v4: migrating a v3 save keeps coins and streak and adds the weekly record'
     stats: { tasksDone: 6, gamesWon: 2, starsTapped: 20, timersFinished: 1, colourPlayed: 10, colourCorrect: 7 },
   };
   const s = migrateState(v3);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 80);
   assert.equal(s.streak.count, 2);
   assert.equal(s.streak.best, 4);
@@ -624,7 +624,7 @@ test('v4: migrating a v3 save keeps coins and streak and adds the weekly record'
 
 test('v6: default avatar is a chibi with the free everyday outfit', () => {
   const s = createDefaultState(new Date('2026-11-24T10:00:00'));
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.avatar.outfit, 'casual');
   assert.equal(s.avatar.pants, 'jeans');
   assert.equal(s.avatar.shoes, 'sneakers');
@@ -720,7 +720,7 @@ test('v5: migrating a v4 save keeps the old avatar and adds the free chibi outfi
     weekly: { weekStart: '2026-11-23', quests: 3, games: 1, focus: 0, claimed: false },
   };
   const s = migrateState(v4);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 90);
   // Old avatar choices are untouched.
   assert.equal(s.avatar.skin, '#8d5524');
@@ -748,7 +748,7 @@ test('v5: migrating a v1 save gets the chibi defaults too', () => {
     stats: { tasksDone: 1, gamesWon: 0, starsTapped: 0, timersFinished: 0 },
   };
   const s = migrateState(v1);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.avatar.hairStyle, 'curly');
   assert.equal(s.avatar.hat, 'cap');
   assert.equal(s.avatar.outfit, 'casual');
@@ -878,7 +878,7 @@ test('v7: migrating a v5 save keeps coins and avatar and adds the maths and word
     weekly: { weekStart: '2026-11-23', quests: 3, games: 1, focus: 0, claimed: false },
   };
   const s = migrateState(v5);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 120);
   assert.equal(s.avatar.hairStyle, 'twin-tails');
   assert.equal(s.avatar.outfit, 'star-dress');
@@ -1018,7 +1018,7 @@ test('v7: migrating a v6 save keeps coins and avatar and adds the word stats', (
     weekly: { weekStart: '2026-11-23', quests: 5, games: 2, focus: 1, claimed: false },
   };
   const s = migrateState(v6);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 150);
   assert.equal(s.avatar.hairStyle, 'braids');
   assert.equal(s.avatar.outfit, 'rainbow');
@@ -1165,7 +1165,7 @@ test('v8: migrating a v7 save keeps coins and avatar and adds the pattern stats'
     weekly: { weekStart: '2026-11-30', quests: 6, games: 3, focus: 1, claimed: false },
   };
   const s = migrateState(v7);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 180);
   assert.equal(s.avatar.hairStyle, 'bun');
   assert.equal(s.avatar.outfit, 'sport');
@@ -1299,7 +1299,7 @@ test('v9: migrating a v8 save keeps coins and avatar and adds the counting stats
     weekly: { weekStart: '2026-11-30', quests: 7, games: 4, focus: 2, claimed: false },
   };
   const s = migrateState(v8);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 220);
   assert.equal(s.avatar.hairStyle, 'pigtails');
   assert.equal(s.avatar.outfit, 'pirate');
@@ -1452,7 +1452,7 @@ test('v10: migrating a v9 save keeps coins and avatar and adds the shape stats',
     weekly: { weekStart: '2026-11-30', quests: 8, games: 5, focus: 2, claimed: false },
   };
   const s = migrateState(v9);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 240);
   assert.equal(s.avatar.hairStyle, 'space-buns');
   assert.equal(s.avatar.outfit, 'astronaut');
@@ -1622,7 +1622,7 @@ test('v11: migrating a v10 save keeps coins and avatar and adds the odd stats', 
     weekly: { weekStart: '2026-12-07', quests: 8, games: 5, focus: 2, claimed: false },
   };
   const s = migrateState(v10);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 240);
   assert.equal(s.avatar.hairStyle, 'afro');
   assert.equal(s.avatar.outfit, 'tuxedo');
@@ -1781,7 +1781,7 @@ test('v12: migrating a v11 save keeps coins and avatar and adds the sequence sta
     weekly: { weekStart: '2026-12-07', quests: 8, games: 5, focus: 2, claimed: false },
   };
   const s = migrateState(v11);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 240);
   assert.equal(s.avatar.hairStyle, 'mohawk');
   assert.equal(s.avatar.outfit, 'raincoat');
@@ -1936,7 +1936,7 @@ test('v13: migrating a v12 save keeps coins and avatar and adds the rhyme stats'
     weekly: { weekStart: '2026-12-07', quests: 9, games: 6, focus: 3, claimed: false },
   };
   const s = migrateState(v12);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 260);
   assert.equal(s.avatar.hairStyle, 'wavy');
   assert.equal(s.avatar.outfit, 'winter-coat');
@@ -2087,7 +2087,7 @@ test('v14: migrating a v13 save keeps coins and avatar and adds the opposite sta
     weekly: { weekStart: '2026-12-14', quests: 4, games: 2, focus: 1, claimed: false },
   };
   const s = migrateState(v13);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 300);
   assert.equal(s.avatar.hairStyle, 'candy-curls');
   assert.equal(s.avatar.outfit, 'elf-suit');
@@ -2239,7 +2239,7 @@ test('v15: migrating a v14 save keeps coins and avatar and adds the animal stats
     weekly: { weekStart: '2026-12-14', quests: 4, games: 2, focus: 1, claimed: false },
   };
   const s = migrateState(v14);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 300);
   assert.equal(s.avatar.hairStyle, 'fireworks');
   assert.equal(s.avatar.outfit, 'party-suit');
@@ -2386,7 +2386,7 @@ test('v16: migrating a v15 save keeps coins and avatar and adds the feeling stat
     weekly: { weekStart: '2026-12-14', quests: 4, games: 2, focus: 1, claimed: false },
   };
   const s = migrateState(v15);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 300);
   assert.equal(s.avatar.hairStyle, 'lion-mane');
   assert.equal(s.avatar.outfit, 'safari-suit');
@@ -2541,7 +2541,7 @@ test('v17: migrating a v16 save keeps coins and avatar and adds the clock stats'
     weekly: { weekStart: '2026-12-21', quests: 4, games: 2, focus: 1, claimed: false },
   };
   const s = migrateState(v16);
-  assert.equal(s.version, 17);
+  assert.equal(s.version, 18);
   assert.equal(s.coins, 300);
   assert.equal(s.avatar.hairStyle, 'snow-puffs');
   assert.equal(s.avatar.outfit, 'snowman-suit');
@@ -2582,4 +2582,21 @@ test('v17: avatar combos with the new items render valid SVG', () => {
   assert.equal(s.avatar.outfit, byId['outfit-clock-keeper-suit'].value);
   assert.equal(s.avatar.accessory, byId['acc-pocket-watch'].value);
   assert.equal(s.avatar.skin, byId['skin-sparkle'].value);
+});
+
+test('v18: migrating a v17 save keeps coins, avatar and stats', () => {
+  const v17 = createDefaultState(new Date('2026-12-22T10:00:00'));
+  v17.version = 17;
+  v17.coins = 321;
+  v17.avatar.hairStyle = 'clockwork-curls';
+  v17.avatar.outfit = 'clock-keeper-suit';
+  v17.stats.clockCorrect = 12;
+  const s = migrateState(v17);
+  assert.equal(s.version, 18);
+  assert.equal(s.coins, 321);
+  assert.equal(s.avatar.hairStyle, 'clockwork-curls');
+  assert.equal(s.avatar.outfit, 'clock-keeper-suit');
+  assert.equal(s.stats.clockCorrect, 12);
+  assert.equal(SHOP.length, 109);
+  assert.equal(ACHIEVEMENTS.length, 22);
 });

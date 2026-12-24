@@ -461,7 +461,7 @@ export function yesterdayString(date = new Date()) {
 
 export function createDefaultState(date = new Date()) {
   return {
-    version: 17,
+    version: 18,
     coins: 0,
     date: todayString(date),
     tasks: DEFAULT_TASKS.map((t) => ({ ...t, done: false })),
@@ -506,7 +506,7 @@ function ensureStats(state) {
   return state.stats;
 }
 
-// Bring a saved v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11/v12/v13/v14/v15/v16 state up to v17 without losing coins,
+// Bring a saved v1 to v17 state up to v18 without losing coins,
 // quests or avatar: adds the streak record, a category for any quest that
 // lacks one, the v3 colour-game stats, the v4 weekly record + memory-win
 // count, the v5 chibi outfit slots (old avatars keep their hair, hat and
@@ -543,7 +543,7 @@ export function migrateState(state) {
   }
   ensureStats(state);
   ensureWeekly(state);
-  state.version = 17;
+  state.version = 18;
   return state;
 }
 

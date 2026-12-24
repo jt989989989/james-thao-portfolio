@@ -121,7 +121,7 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15 && parsed.version !== 16 && parsed.version !== 17) || !Array.isArray(parsed.tasks)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7 && parsed.version !== 8 && parsed.version !== 9 && parsed.version !== 10 && parsed.version !== 11 && parsed.version !== 12 && parsed.version !== 13 && parsed.version !== 14 && parsed.version !== 15 && parsed.version !== 16 && parsed.version !== 17 && parsed.version !== 18) || !Array.isArray(parsed.tasks)) {
       return createDefaultState();
     }
     // v1/v2/v3 saves keep working: newer fields (streak, categories,
@@ -170,14 +170,18 @@ function renderCoins() {
 }
 
 // ---------- avatar ----------
-// The chibi (v5): a big head with anime eyes and blush, and a small body
-// with an outfit, pants, shoes and an optional armor overlay. Head is
-// centred at (100, 74) with radius 52; the body runs from y=130 to y=244.
+// The chibi (v5, redrawn v18): a heart shaped anime face with a small
+// pointed chin, layered hair with side locks and shine, and a small
+// shaded body. The stage stays 200 by 260 and eye centres stay at
+// (77, 84) and (123, 84), so every shop item still fits where it did.
 // Fringe strands falling onto the forehead — the anime cue the plain
 // hair cap was missing. Tops tuck under the hair cap (same colour, so no
 // seam); tips stop above the eyes.
 function bangsSvg(color) {
-  return `<path d="M64 42 L72 64 L80 44 Z" fill="${color}"/><path d="M92 40 L100 60 L108 40 Z" fill="${color}"/><path d="M120 44 L128 64 L136 42 Z" fill="${color}"/>`;
+  // v18: layered jagged bangs with uneven anime points, face framing side
+  // locks, a shine band, dark strand lines and a cowlick. Every hairstyle
+  // gets these through here, so the whole shop gets the new look at once.
+  return `<path d="M50 58 Q43 90 54 110 L65 100 Q58 78 63 56 Z" fill="${color}"/><path d="M150 58 Q157 90 146 110 L135 100 Q142 78 137 56 Z" fill="${color}"/><path d="M52 68 L64 42 L75 70 L87 40 L100 68 L113 40 L125 70 L136 42 L148 68 Q148 32 100 29 Q52 32 52 68 Z" fill="${color}"/><path d="M63 38 Q84 25 112 29" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.32"/><path d="M70 44 Q88 35 106 37" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.28"/><path d="M66 50 Q72 58 74 66 M100 48 Q100 57 100 64 M134 50 Q128 58 126 66" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" opacity="0.16"/><path d="M100 26 Q97 7 116 4 Q104 12 107 25" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round"/>`;
 }
 
 function hairSvg(style, color) {
@@ -216,7 +220,7 @@ function hairSvg(style, color) {
       break;
     case 'bun':
       // v7: the same cap, with a round bun tied up on top.
-      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="100" cy="14" r="18" fill="${color}"/><path d="M84 8 Q100 -2 116 8" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="100" cy="14" r="18" fill="${color}"/><path d="M84 8 Q100 -2 116 8" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round"/>`;
       break;
     case 'pigtails':
       // v8: the same cap, with two short puffs tied low on the sides.
@@ -224,7 +228,7 @@ function hairSvg(style, color) {
       break;
     case 'space-buns':
       // v9: the same cap, with two round buns riding high on top.
-      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="56" cy="16" r="15" fill="${color}"/><circle cx="144" cy="16" r="15" fill="${color}"/><path d="M44 10 Q56 0 68 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/><path d="M132 10 Q144 0 156 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><circle cx="56" cy="16" r="15" fill="${color}"/><circle cx="144" cy="16" r="15" fill="${color}"/><path d="M44 10 Q56 0 68 10" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/><path d="M132 10 Q144 0 156 10" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round"/>`;
       break;
     case 'afro':
       // v10: the same cap, with a big round puff of curls on top.
@@ -236,7 +240,7 @@ function hairSvg(style, color) {
       break;
     case 'wavy':
       // v12: the same cap, with soft waves sweeping across the forehead.
-      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><path d="M52 58 Q66 40 82 52 Q96 62 112 50 Q128 40 146 54" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/><path d="M56 74 Q72 58 88 70 Q104 80 120 68 Q134 58 146 70" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`;
+      base = `<path d="M46 90 Q42 22 100 20 Q158 22 154 90 Q142 50 100 48 Q58 50 46 90 Z" fill="${color}"/><path d="M52 58 Q66 40 82 52 Q96 62 112 50 Q128 40 146 54" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/><path d="M58 62 Q74 50 90 60 Q106 68 122 58 Q134 50 144 60" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round"/>`;
       break;
     case 'candy-curls':
       // v13: the same cap, with round candy curls down both sides.
@@ -308,7 +312,7 @@ function hatSvg(hat) {
       return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#222222" stroke-width="7" stroke-linecap="round"/><path d="M56 34 L62 6 L84 24 Z" fill="#222222"/><path d="M144 34 L138 6 L116 24 Z" fill="#222222"/><path d="M62 28 L66 14 L78 24 Z" fill="#ff8fab"/><path d="M138 28 L134 14 L122 24 Z" fill="#ff8fab"/>`;
     case 'reindeer-antlers':
       // v16: reindeer antlers on a headband, with little branches.
-      return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#8d5524" stroke-width="7" stroke-linecap="round"/><path d="M62 26 Q48 14 46 2 M56 18 Q44 16 38 8 M60 22 Q52 8 56 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/><path d="M138 26 Q152 14 154 2 M144 18 Q156 16 162 8 M140 22 Q148 8 144 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/>`;
+      return `<path d="M52 44 Q54 10 100 8 Q146 10 148 44" fill="none" stroke="#8d5524" stroke-width="7" stroke-linecap="round"/><path d="M62 26 Q48 14 46 2 M56 18 Q44 16 38 8 M60 22 Q52 8 56 0" fill="none" stroke="#8d5524" stroke-width="5" stroke-linecap="round"/><path d="M138 26 Q152 14 154 2 M144 18 Q156 16 162 8 M140 22 Q148 8 144 0" fill="none" stroke="#8d5524" stroke-width="4" stroke-linecap="round"/>`;
     case 'new-year-tiara':
       // v17: a gold tiara with three points and a star in the middle.
       return `<path d="M62 46 Q100 30 138 46 L134 34 L118 44 L100 24 L82 44 L66 34 Z" fill="#f2c94c" stroke="#b8860b" stroke-width="2"/><circle cx="100" cy="20" r="5" fill="#ff8fab"/><circle cx="72" cy="32" r="3.5" fill="#4dabff"/><circle cx="128" cy="32" r="3.5" fill="#51cf66"/>`;
@@ -481,49 +485,76 @@ function armorSvg(armor) {
 function faceSvg() {
   return `
     <defs>
-      <radialGradient id="irisGrad" cx="50%" cy="35%" r="65%">
-        <stop offset="0%" stop-color="#d9a05b"/>
-        <stop offset="55%" stop-color="#a06a2e"/>
-        <stop offset="100%" stop-color="#6b4423"/>
+      <radialGradient id="irisGrad" cx="50%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#f2c063"/>
+        <stop offset="45%" stop-color="#b57a35"/>
+        <stop offset="100%" stop-color="#5d3a1a"/>
       </radialGradient>
     </defs>
-    <ellipse cx="77" cy="82" rx="13" ry="18" fill="#ffffff"/>
-    <ellipse cx="123" cy="82" rx="13" ry="18" fill="#ffffff"/>
-    <ellipse cx="77" cy="84" rx="8.5" ry="12" fill="url(#irisGrad)" stroke="#3a2415" stroke-width="1.5"/>
-    <ellipse cx="123" cy="84" rx="8.5" ry="12" fill="url(#irisGrad)" stroke="#3a2415" stroke-width="1.5"/>
-    <ellipse cx="77" cy="86" rx="4.5" ry="7" fill="#2b2118"/>
-    <ellipse cx="123" cy="86" rx="4.5" ry="7" fill="#2b2118"/>
-    <circle cx="73" cy="74" r="4.5" fill="#ffffff"/>
-    <circle cx="119" cy="74" r="4.5" fill="#ffffff"/>
-    <circle cx="81" cy="90" r="2" fill="#ffffff"/>
-    <circle cx="127" cy="90" r="2" fill="#ffffff"/>
-    <path d="M64 74 Q77 58 90 74" fill="none" stroke="#2b2118" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M110 74 Q123 58 136 74" fill="none" stroke="#2b2118" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M64 74 L58 69" stroke="#2b2118" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M67 69 L63 63" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
-    <path d="M136 74 L142 69" stroke="#2b2118" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M133 69 L137 63" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="100" cy="98" r="1.8" fill="#d98e5f"/>
-    <ellipse cx="60" cy="100" rx="10" ry="5.5" fill="#ff9aa2" opacity="0.6"/>
-    <ellipse cx="140" cy="100" rx="10" ry="5.5" fill="#ff9aa2" opacity="0.6"/>
-    <path d="M94 106 Q100 114 106 106 Q100 109 94 106 Z" fill="#b3543f"/>`;
+    <ellipse cx="58" cy="98" rx="9" ry="14" fill="#e88ca0" opacity="0.16"/>
+    <ellipse cx="142" cy="98" rx="9" ry="14" fill="#e88ca0" opacity="0.16"/>
+    <path d="M65 63 Q77 57 89 62" fill="none" stroke="#6b4423" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+    <path d="M111 62 Q123 57 135 63" fill="none" stroke="#6b4423" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+    <ellipse cx="77" cy="84" rx="14" ry="19" fill="#ffffff"/>
+    <ellipse cx="123" cy="84" rx="14" ry="19" fill="#ffffff"/>
+    <ellipse cx="77" cy="86" rx="9.5" ry="13.5" fill="url(#irisGrad)" stroke="#3a2415" stroke-width="1.5"/>
+    <ellipse cx="123" cy="86" rx="9.5" ry="13.5" fill="url(#irisGrad)" stroke="#3a2415" stroke-width="1.5"/>
+    <ellipse cx="77" cy="94" rx="6" ry="4.5" fill="#ffd98a" opacity="0.55"/>
+    <ellipse cx="123" cy="94" rx="6" ry="4.5" fill="#ffd98a" opacity="0.55"/>
+    <ellipse cx="77" cy="88" rx="4.6" ry="7.5" fill="#241812"/>
+    <ellipse cx="123" cy="88" rx="4.6" ry="7.5" fill="#241812"/>
+    <path d="M72 72 l1.8 4.2 4.2 1.8 -4.2 1.8 -1.8 4.2 -1.8 -4.2 -4.2 -1.8 4.2 -1.8 Z" fill="#ffffff"/>
+    <path d="M118 72 l1.8 4.2 4.2 1.8 -4.2 1.8 -1.8 4.2 -1.8 -4.2 -4.2 -1.8 4.2 -1.8 Z" fill="#ffffff"/>
+    <circle cx="82" cy="93" r="2.2" fill="#ffffff"/>
+    <circle cx="128" cy="93" r="2.2" fill="#ffffff"/>
+    <path d="M63 76 Q77 58 91 76" fill="none" stroke="#241812" stroke-width="5" stroke-linecap="round"/>
+    <path d="M109 76 Q123 58 137 76" fill="none" stroke="#241812" stroke-width="5" stroke-linecap="round"/>
+    <path d="M63 76 L56 70 M67 69 L62 62 M137 76 L144 70 M133 69 L138 62" stroke="#241812" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M68 99 L65 103 M132 99 L135 103" stroke="#241812" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M99 99 Q101 101 99 103" fill="none" stroke="#d98e5f" stroke-width="2" stroke-linecap="round"/>
+    <g stroke="#ff8fab" stroke-width="2.4" stroke-linecap="round" opacity="0.75">
+      <path d="M58 98 L68 103 M60 104 L69 108 M132 103 L142 98 M131 108 L140 104"/>
+    </g>
+    <ellipse cx="65" cy="103" rx="10" ry="5" fill="#ff9aa2" opacity="0.45"/>
+    <ellipse cx="135" cy="103" rx="10" ry="5" fill="#ff9aa2" opacity="0.45"/>
+    <path d="M90 108 Q100 121 110 108 Q100 112 90 108 Z" fill="#a94438"/>
+    <path d="M95 113 Q100 117 105 113 Q100 111 95 113 Z" fill="#ff8fab"/>`;
 }
 
 function avatarSvg() {
   const a = state.avatar;
+  const sparkle = (x, y, r, fill) =>
+    `<path d="M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z" fill="${fill}" opacity="0.85"/>`;
   return `
   <svg viewBox="0 0 200 260" role="img" aria-label="Your avatar" class="avatar-svg">
+    <defs>
+      <clipPath id="outfitShade"><rect x="62" y="126" width="76" height="74" rx="20"/></clipPath>
+    </defs>
+    <ellipse cx="100" cy="250" rx="54" ry="7" fill="#2b2118" opacity="0.14"/>
+    ${sparkle(26, 46, 9, '#f2c94c')}
+    ${sparkle(174, 60, 7, '#ff8fab')}
+    ${sparkle(22, 152, 6, '#4dabff')}
+    ${sparkle(178, 178, 8, '#f2c94c')}
     ${a.accessory === 'cape' ? capeSvg() : ''}
     ${pantsSvg(a.pants, a.skin)}
     ${shoesSvg(a.shoes)}
     ${outfitSvg(a.outfit)}
-    <ellipse cx="60" cy="162" rx="9" ry="24" fill="${a.skin}" transform="rotate(8 60 162)"/>
-    <ellipse cx="140" cy="162" rx="9" ry="24" fill="${a.skin}" transform="rotate(-8 140 162)"/>
+    <g clip-path="url(#outfitShade)">
+      <path d="M70 126 L84 126 Q76 164 82 200 L66 200 Z" fill="#ffffff" opacity="0.16"/>
+      <path d="M118 126 L138 126 L138 200 L116 200 Q124 164 118 126 Z" fill="#000000" opacity="0.08"/>
+    </g>
+    <path d="M72 138 Q53 148 54 176 Q55 193 65 192 Q74 191 75 168 L77 144 Z" fill="${a.skin}" stroke="rgba(91,58,30,0.25)" stroke-width="2"/>
+    <path d="M128 138 Q147 148 146 176 Q145 193 135 192 Q126 191 125 168 L123 144 Z" fill="${a.skin}" stroke="rgba(91,58,30,0.25)" stroke-width="2"/>
+    <circle cx="64" cy="190" r="8" fill="${a.skin}" stroke="rgba(91,58,30,0.25)" stroke-width="2"/>
+    <circle cx="136" cy="190" r="8" fill="${a.skin}" stroke="rgba(91,58,30,0.25)" stroke-width="2"/>
     ${armorSvg(a.armor)}
-    <rect x="93" y="118" width="14" height="14" fill="${a.skin}"/>
-    <circle cx="48" cy="74" r="8" fill="${a.skin}"/>
-    <circle cx="152" cy="74" r="8" fill="${a.skin}"/>
-    <circle cx="100" cy="74" r="52" fill="${a.skin}"/>
+    <rect x="92" y="116" width="16" height="16" rx="5" fill="${a.skin}"/>
+    <ellipse cx="100" cy="129" rx="17" ry="6" fill="#000000" opacity="0.12"/>
+    <ellipse cx="47" cy="82" rx="8" ry="11" fill="${a.skin}" stroke="rgba(91,58,30,0.2)" stroke-width="2"/>
+    <ellipse cx="153" cy="82" rx="8" ry="11" fill="${a.skin}" stroke="rgba(91,58,30,0.2)" stroke-width="2"/>
+    <ellipse cx="47" cy="82" rx="3.5" ry="6" fill="#e88ca0" opacity="0.45"/>
+    <ellipse cx="153" cy="82" rx="3.5" ry="6" fill="#e88ca0" opacity="0.45"/>
+    <path d="M100 22 C133 22 153 45 153 77 C153 105 133 125 100 131 C67 125 47 105 47 77 C47 45 67 22 100 22 Z" fill="${a.skin}" stroke="rgba(91,58,30,0.22)" stroke-width="2"/>
     ${faceSvg()}
     ${hairSvg(a.hairStyle, a.hairColor)}
     ${hatSvg(a.hat)}

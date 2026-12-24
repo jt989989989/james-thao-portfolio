@@ -888,3 +888,80 @@ ion-item {
     box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
   }
 }
+
+/* v18: anime chibi aesthetics pass. Same layout and tap targets, a
+   starrier sky, chunkier cards, and a gentle bob for the avatar. */
+ion-content {
+  --background:
+    radial-gradient(circle at 18px 18px, rgba(242, 201, 76, 0.35) 2px, transparent 3px),
+    radial-gradient(circle at 52px 44px, rgba(255, 143, 171, 0.3) 2px, transparent 3px),
+    linear-gradient(180deg, #fff3d6 0%, #ffeef5 55%, #e8f6ff 100%);
+  background-size: 72px 72px, 72px 72px, 100% 100%;
+}
+
+ion-toolbar {
+  --background: linear-gradient(90deg, #2e9e4f, #1e9e8a 60%, #1e88e5);
+}
+
+ion-card {
+  border: 2px solid #ffe1a8;
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(242, 201, 76, 0.35), 0 10px 22px rgba(91, 58, 30, 0.12);
+}
+
+ion-card-title {
+  color: #1f6b35;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+ion-tab-bar {
+  border-top: 3px solid #ffe1a8;
+  --background: #fffaf0;
+}
+
+ion-tab-button.tab-selected {
+  color: #1f9e57;
+}
+
+ion-button {
+  --border-radius: 16px;
+  font-weight: 700;
+}
+
+.avatar-wrap {
+  margin: 10px 14px 4px;
+  padding: 14px 0 6px;
+  border: 3px solid #ffd98a;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 24px 30px, rgba(255, 255, 255, 0.95) 2px, transparent 3px),
+    radial-gradient(circle at 78px 16px, rgba(255, 255, 255, 0.8) 1.6px, transparent 2.6px),
+    radial-gradient(circle at 150px 42px, rgba(255, 255, 255, 0.9) 2px, transparent 3px),
+    linear-gradient(180deg, #bfe8ff 0%, #e3f7ff 55%, #fff3d6 100%);
+  background-size: 110px 90px, 90px 80px, 130px 100px, 100% 100%;
+  box-shadow: inset 0 -14px 0 rgba(255, 255, 255, 0.45), 0 8px 18px rgba(30, 136, 229, 0.18);
+}
+
+.avatar-svg {
+  animation: chibi-bob 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 4px 4px rgba(91, 58, 30, 0.18));
+}
+
+@keyframes chibi-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-svg {
+    animation: none;
+  }
+}
+
+.coin-chip {
+  background: #fff3c4;
+  border: 2px solid #f2c94c;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
