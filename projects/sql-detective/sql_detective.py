@@ -1,12 +1,11 @@
 """SQL Detective — my game where you solve a small mystery by writing real SQL queries.
 
-The case: the Maplewood Mustangs' mascot costume, "Captain Clover",
-vanished from the stadium locker room on Friday night, between 9 PM
-and 11 PM. Five people had reason to be around. One of them did it.
-
-You are the junior detective on the case, and the only witness is a
-small SQLite database full of suspects, sightings, and alibis. Ask it
-the right questions — in SQL — and the culprit gives themselves away.
+I built two cases. Case 1: the Maplewood Mustangs' mascot costume,
+"Captain Clover", vanished from the stadium locker room on Friday
+night. Case 2: the Golden Whisk trophy vanished from a culinary
+school pantry on Saturday evening. In each case the only witness is
+a small SQLite database. Ask it the right questions, in SQL, and
+the culprit gives themselves away.
 
 How to play
 ------------
@@ -20,8 +19,11 @@ Useful commands (type them instead of a query):
 Python 3.10+, standard library only (sqlite3). No network, no files
 are written — the database lives in memory while you play.
 
-    python sql_detective.py          # play the game
-    python sql_detective.py --demo   # watch the solution play out
+    python sql_detective.py              # play case 1, the missing mascot
+    python sql_detective.py --case 2     # play case 2, the Golden Whisk
+    python sql_detective.py --list-cases # show both cases
+    python sql_detective.py --demo       # watch a solution play out
+    python sql_detective.py --case 2 --demo
 """
 
 import sqlite3
@@ -187,41 +189,317 @@ CHALLENGES = [
 ]
 
 
-def build_database():
-    """Create the in-memory case database and fill it with the case file."""
+
+# ---------------------------------------------------------------------------
+# Case 2: The Case of the Golden Whisk. New tables, new SQL skills:
+# DISTINCT, BETWEEN, GROUP BY with HAVING, COUNT, and SUM.
+# ---------------------------------------------------------------------------
+
+INTRO_2 = """
+=====================================
+        SQL DETECTIVE
+        Case 2: The Golden Whisk
+=====================================
+The case: the Golden Whisk, Harborview Culinary School's prized
+trophy, vanished from the locked pantry on Saturday evening,
+between 6 PM and 8 PM. Six staff were in the building. One of
+them took it.
+
+Your witnesses are badge swipes, shift notes, and supply orders.
+Ask the database the right questions, in SQL, and the culprit
+gives themselves away.
+
+Commands: type a SQL query, or 'schema' to see the tables,
+'hint' for a nudge, 'quit' to give up.
+"""
+
+WIN_MESSAGE_2 = """
+*** CASE CLOSED ***
+
+Omar Ruiz, the sous chef, took the Golden Whisk to sell it and
+cover the gold leaf and saffron he had been quietly ordering on
+the school account. The trophy is back on its shelf, and the
+pantry code has been changed.
+
+You solved it with nothing but SQL. Nice detective work.
+"""
+
+STAFF = [
+    # (id, name, role, shoe_size, glove_color, has_pantry_code)
+    (1, "Maya Chen", "Head Chef", 8, "white", 1),
+    (2, "Omar Ruiz", "Sous Chef", 11, "blue", 1),
+    (3, "Nina Park", "Baker", 7, "white", 0),
+    (4, "Leo Brooks", "Dishwasher", 11, "black", 1),
+    (5, "Rosa Diaz", "Instructor", 9, "blue", 0),
+    (6, "Eli Ford", "Night Guard", 12, "black", 1),
+]
+
+BADGE_SWIPES = [
+    # (id, staff_id, door, day, hour) - hour is a 24-hour clock
+    (1, 1, "Pantry", "Saturday", 18),
+    (2, 2, "Pantry", "Saturday", 18),
+    (3, 2, "Pantry", "Saturday", 19),
+    (4, 4, "Pantry", "Saturday", 19),
+    (5, 4, "Pantry", "Saturday", 20),
+    (6, 3, "Pantry", "Saturday", 17),
+    (7, 5, "Classroom", "Saturday", 19),
+    (8, 6, "Pantry", "Saturday", 21),
+    (9, 1, "Office", "Saturday", 20),
+]
+
+SHIFT_NOTES = [
+    # (id, staff_id, claim, verified) - verified = 1 means someone confirmed it
+    (1, 1, "Tasting menu review with two instructors, 6 to 8 PM", 1),
+    (2, 2, "Prepping stock alone in the back kitchen", 0),
+    (3, 3, "Left at 5:30 PM, signed out at the front desk", 1),
+    (4, 4, "Washing pans with the evening class nearby", 1),
+    (5, 5, "Teaching the knife skills class, 6 to 8 PM", 1),
+    (6, 6, "Patrolling the parking lot", 0),
+]
+
+SUPPLY_ORDERS = [
+    # (id, staff_id, item, cost_dollars)
+    (1, 2, "Gold leaf sheets", 180),
+    (2, 2, "Saffron threads", 240),
+    (3, 1, "Olive oil case", 95),
+    (4, 3, "Flour sacks", 60),
+    (5, 4, "Dish soap case", 45),
+    (6, 5, "Knife set", 150),
+    (7, 1, "Herb bundle", 30),
+]
+
+CHALLENGES_2 = [
+    {
+        "title": "Clue 1 - Who opened the pantry?",
+        "story": (
+            "The trophy vanished from the locked pantry on Saturday "
+            "between 6 PM and 8 PM. Who swiped a badge at the pantry "
+            "door in that window? Each person only once, please."
+        ),
+        "hint": (
+            "Join staff to badge_swipes on staff_id, filter with "
+            "WHERE b.door = 'Pantry' AND b.day = 'Saturday' AND "
+            "b.hour BETWEEN 18 AND 20, and use SELECT DISTINCT so "
+            "repeat swipes do not repeat names."
+        ),
+        "solution": (
+            "SELECT DISTINCT s.name FROM staff s "
+            "JOIN badge_swipes b ON b.staff_id = s.id "
+            "WHERE b.door = 'Pantry' AND b.day = 'Saturday' "
+            "AND b.hour BETWEEN 18 AND 20"
+        ),
+        "expected": [("Leo Brooks",), ("Maya Chen",), ("Omar Ruiz",)],
+    },
+    {
+        "title": "Clue 2 - Who kept coming back?",
+        "story": (
+            "The thief needed two trips: one to check the coast was "
+            "clear, one to take the trophy. Who swiped the pantry "
+            "door more than once on Saturday evening?"
+        ),
+        "hint": (
+            "Group the swipes by person and keep only groups with "
+            "more than one swipe: GROUP BY s.name HAVING COUNT(*) > 1, "
+            "with the same door, day, and hour filters as Clue 1."
+        ),
+        "solution": (
+            "SELECT s.name FROM staff s "
+            "JOIN badge_swipes b ON b.staff_id = s.id "
+            "WHERE b.door = 'Pantry' AND b.day = 'Saturday' "
+            "AND b.hour BETWEEN 18 AND 20 "
+            "GROUP BY s.name HAVING COUNT(*) > 1"
+        ),
+        "expected": [("Leo Brooks",), ("Omar Ruiz",)],
+    },
+    {
+        "title": "Clue 3 - A blue glove fiber",
+        "story": (
+            "Forensics found a blue glove fiber on the empty trophy "
+            "shelf, and a size 11 flour footprint beside it. Of the "
+            "repeat visitors from Clue 2, who wears blue gloves and "
+            "size 11 shoes?"
+        ),
+        "hint": (
+            "Keep the Clue 2 query and add AND s.glove_color = 'blue' "
+            "AND s.shoe_size = 11 to the WHERE clause."
+        ),
+        "solution": (
+            "SELECT s.name FROM staff s "
+            "JOIN badge_swipes b ON b.staff_id = s.id "
+            "WHERE b.door = 'Pantry' AND b.day = 'Saturday' "
+            "AND b.hour BETWEEN 18 AND 20 "
+            "AND s.glove_color = 'blue' AND s.shoe_size = 11 "
+            "GROUP BY s.name HAVING COUNT(*) > 1"
+        ),
+        "expected": [("Omar Ruiz",)],
+    },
+    {
+        "title": "Clue 4 - Check the shift notes",
+        "story": (
+            "The head chef wants every story checked. Whose shift "
+            "note did nobody verify?"
+        ),
+        "hint": (
+            "Join staff to shift_notes on staff_id and filter "
+            "WHERE n.verified = 0."
+        ),
+        "solution": (
+            "SELECT s.name FROM staff s "
+            "JOIN shift_notes n ON n.staff_id = s.id WHERE n.verified = 0"
+        ),
+        "expected": [("Eli Ford",), ("Omar Ruiz",)],
+    },
+    {
+        "title": "Clue 5 - Follow the supply orders",
+        "story": (
+            "Someone has been ordering pricey ingredients on the "
+            "school account and pocketing the difference. Whose "
+            "supply orders add up to more than $300 in total?"
+        ),
+        "hint": (
+            "Join staff to supply_orders, GROUP BY s.name, and keep "
+            "groups where SUM(o.cost_dollars) > 300 with HAVING."
+        ),
+        "solution": (
+            "SELECT s.name FROM staff s "
+            "JOIN supply_orders o ON o.staff_id = s.id "
+            "GROUP BY s.name HAVING SUM(o.cost_dollars) > 300"
+        ),
+        "expected": [("Omar Ruiz",)],
+    },
+    {
+        "title": "Clue 6 - Name the culprit",
+        "story": (
+            "The evidence points to one person. Bring up their full "
+            "record from the staff table so the head chef can act."
+        ),
+        "hint": (
+            "SELECT * FROM staff WHERE name = '...' - put the name "
+            "you have pieced together inside the quotes."
+        ),
+        "solution": "SELECT * FROM staff WHERE name = 'Omar Ruiz'",
+        "expected": [(2, "Omar Ruiz", "Sous Chef", 11, "blue", 1)],
+    },
+]
+
+# One registry for both cases. Each case carries everything the game
+# loop needs, so play and demo never hardcode a single mystery.
+CASES = {
+    1: {
+        "title": "Case 1: The Missing Mascot",
+        "intro": INTRO,
+        "win_message": WIN_MESSAGE,
+        "challenges": CHALLENGES,
+        "tables": {
+            "suspects": (
+                """CREATE TABLE suspects (
+                       id INTEGER PRIMARY KEY,
+                       name TEXT NOT NULL,
+                       role TEXT NOT NULL,
+                       hair_color TEXT NOT NULL,
+                       has_locker_key INTEGER NOT NULL,
+                       debt_dollars INTEGER NOT NULL
+                   )""",
+                SUSPECTS,
+            ),
+            "sightings": (
+                """CREATE TABLE sightings (
+                       id INTEGER PRIMARY KEY,
+                       suspect_id INTEGER NOT NULL,
+                       location TEXT NOT NULL,
+                       day TEXT NOT NULL,
+                       hour INTEGER NOT NULL,
+                       FOREIGN KEY (suspect_id) REFERENCES suspects (id)
+                   )""",
+                SIGHTINGS,
+            ),
+            "alibis": (
+                """CREATE TABLE alibis (
+                       id INTEGER PRIMARY KEY,
+                       suspect_id INTEGER NOT NULL,
+                       claim TEXT NOT NULL,
+                       verified INTEGER NOT NULL,
+                       FOREIGN KEY (suspect_id) REFERENCES suspects (id)
+                   )""",
+                ALIBIS,
+            ),
+        },
+    },
+    2: {
+        "title": "Case 2: The Golden Whisk",
+        "intro": INTRO_2,
+        "win_message": WIN_MESSAGE_2,
+        "challenges": CHALLENGES_2,
+        "tables": {
+            "staff": (
+                """CREATE TABLE staff (
+                       id INTEGER PRIMARY KEY,
+                       name TEXT NOT NULL,
+                       role TEXT NOT NULL,
+                       shoe_size INTEGER NOT NULL,
+                       glove_color TEXT NOT NULL,
+                       has_pantry_code INTEGER NOT NULL
+                   )""",
+                STAFF,
+            ),
+            "badge_swipes": (
+                """CREATE TABLE badge_swipes (
+                       id INTEGER PRIMARY KEY,
+                       staff_id INTEGER NOT NULL,
+                       door TEXT NOT NULL,
+                       day TEXT NOT NULL,
+                       hour INTEGER NOT NULL,
+                       FOREIGN KEY (staff_id) REFERENCES staff (id)
+                   )""",
+                BADGE_SWIPES,
+            ),
+            "shift_notes": (
+                """CREATE TABLE shift_notes (
+                       id INTEGER PRIMARY KEY,
+                       staff_id INTEGER NOT NULL,
+                       claim TEXT NOT NULL,
+                       verified INTEGER NOT NULL,
+                       FOREIGN KEY (staff_id) REFERENCES staff (id)
+                   )""",
+                SHIFT_NOTES,
+            ),
+            "supply_orders": (
+                """CREATE TABLE supply_orders (
+                       id INTEGER PRIMARY KEY,
+                       staff_id INTEGER NOT NULL,
+                       item TEXT NOT NULL,
+                       cost_dollars INTEGER NOT NULL,
+                       FOREIGN KEY (staff_id) REFERENCES staff (id)
+                   )""",
+                SUPPLY_ORDERS,
+            ),
+        },
+    },
+}
+
+
+def get_case(case_id=1):
+    """Return one case by number, or raise ValueError naming the valid ones."""
+    if case_id not in CASES:
+        valid = ", ".join(str(number) for number in sorted(CASES))
+        raise ValueError(f"Unknown case {case_id}. Valid cases: {valid}.")
+    return CASES[case_id]
+
+
+def list_cases():
+    """One line per case, for --list-cases."""
+    return [f"{number}: {CASES[number]['title']}" for number in sorted(CASES)]
+
+
+def build_database(case_id=1):
+    """Create the in-memory database for one case and fill it with its file."""
+    case = get_case(case_id)
     conn = sqlite3.connect(":memory:")
-    conn.execute(
-        """CREATE TABLE suspects (
-               id INTEGER PRIMARY KEY,
-               name TEXT NOT NULL,
-               role TEXT NOT NULL,
-               hair_color TEXT NOT NULL,
-               has_locker_key INTEGER NOT NULL,
-               debt_dollars INTEGER NOT NULL
-           )"""
-    )
-    conn.execute(
-        """CREATE TABLE sightings (
-               id INTEGER PRIMARY KEY,
-               suspect_id INTEGER NOT NULL,
-               location TEXT NOT NULL,
-               day TEXT NOT NULL,
-               hour INTEGER NOT NULL,
-               FOREIGN KEY (suspect_id) REFERENCES suspects (id)
-           )"""
-    )
-    conn.execute(
-        """CREATE TABLE alibis (
-               id INTEGER PRIMARY KEY,
-               suspect_id INTEGER NOT NULL,
-               claim TEXT NOT NULL,
-               verified INTEGER NOT NULL,
-               FOREIGN KEY (suspect_id) REFERENCES suspects (id)
-           )"""
-    )
-    conn.executemany("INSERT INTO suspects VALUES (?, ?, ?, ?, ?, ?)", SUSPECTS)
-    conn.executemany("INSERT INTO sightings VALUES (?, ?, ?, ?, ?)", SIGHTINGS)
-    conn.executemany("INSERT INTO alibis VALUES (?, ?, ?, ?)", ALIBIS)
+    for create_sql, rows in case["tables"].values():
+        conn.execute(create_sql)
+    for table, (_create_sql, rows) in case["tables"].items():
+        placeholders = ", ".join("?" * len(rows[0]))
+        conn.executemany(f"INSERT INTO {table} VALUES ({placeholders})", rows)
     conn.commit()
     return conn
 
@@ -266,11 +544,12 @@ def check_answer(conn, challenge, sql):
     return False, f"Not quite — that returned: {shown}. Check the clue and try again."
 
 
-def play():
+def play(case_id=1):
     """The interactive game: one clue at a time until the case is closed."""
-    conn = build_database()
-    print(INTRO)
-    for challenge in CHALLENGES:
+    case = get_case(case_id)
+    conn = build_database(case_id)
+    print(case["intro"])
+    for challenge in case["challenges"]:
         print(f"\n{challenge['title']}\n{challenge['story']}\n")
         while True:
             answer = input("SQL> ").strip()
@@ -290,34 +569,57 @@ def play():
             print(message)
             if ok:
                 break
-    print(WIN_MESSAGE)
+    print(case["win_message"])
 
 
-def run_demo():
+def run_demo(case_id=1):
     """Play the solution through, printing each query and its result."""
-    conn = build_database()
-    print(INTRO)
-    for challenge in CHALLENGES:
+    case = get_case(case_id)
+    conn = build_database(case_id)
+    print(case["intro"])
+    for challenge in case["challenges"]:
         print(f"\n{challenge['title']}\n{challenge['story']}\n")
         print(f"Query: {challenge['solution']}")
         rows = conn.execute(challenge["solution"]).fetchall()
         for row in rows:
             print("  " + " | ".join(str(value) for value in row))
         print("Correct!")
-    print(WIN_MESSAGE)
+    print(case["win_message"])
 
 
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
+    case_id = 1
+    if "--case" in argv:
+        index = argv.index("--case")
+        if index + 1 >= len(argv):
+            print("Missing case number after --case. Valid cases: "
+                  + ", ".join(str(n) for n in sorted(CASES)) + ".")
+            return 2
+        try:
+            case_id = int(argv[index + 1])
+        except ValueError:
+            print(f"Case number must be a number, got {argv[index + 1]!r}.")
+            return 2
+    if "--list-cases" in argv:
+        for line in list_cases():
+            print(line)
+        return 0
+    try:
+        get_case(case_id)
+    except ValueError as exc:
+        print(exc)
+        return 2
     if "--demo" in argv:
-        run_demo()
+        run_demo(case_id)
     else:
         try:
-            play()
+            play(case_id)
         except (EOFError, KeyboardInterrupt):
-            print("\nCase left unsolved... the mascot is still missing.")
+            print("\nCase left unsolved... the evidence goes cold.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

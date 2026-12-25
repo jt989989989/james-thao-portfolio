@@ -24,7 +24,7 @@ This repository is my project index for programming and IT roles. Each project i
 | [Password Strength Checker](projects/password-strength-checker/) | My defensive CLI that scores a password 0–100 and explains why — length, variety, common words, patterns; runs locally, never sends or saves a password | Python (stdlib only) | Security / defensive |
 | [Secret Scanner](projects/secret-scanner/) | My defensive CLI for scanning a codebase for leaked secrets — AWS keys, GitHub/Slack tokens, JWTs, private keys, Stripe keys, passwords, .env secrets, high-entropy strings; reports file, line, rule, and severity, with a --min-severity CI filter (v2) | Python (stdlib only) | Security / defensive |
 | [Recon Scanner](projects/recon-scanner/) | My passive recon CLI: finds subdomains from Certificate Transparency (crt.sh), checks DNS liveness, grades security headers + TLS, and grades SPF/DMARC email authentication so I can spot spoofable domains; public data and normal requests only | Python (stdlib only) | Security / bug bounty |
-| [SQL Detective](projects/sql-detective/) | My fun SQL practice game: solve the case of the missing mascot by writing real SQL queries against a fictional SQLite database; hints and a checker included | Python (stdlib only, sqlite3) | SQL / databases / games |
+| [SQL Detective](projects/sql-detective/) | My fun SQL practice game with two cases: solve the missing mascot and the Golden Whisk trophy theft by writing real SQL queries against fictional SQLite databases; hints and a checker included | Python (stdlib only, sqlite3) | SQL / databases / games |
 | [SQL Injection Lab](projects/sql-injection-lab/) | My educational local only lab: try classic injection payloads against a deliberately vulnerable login, then see the same payloads fail against parameterized queries; spot-it and fix-it guide included | Python (stdlib only, sqlite3) | Security / defensive |
 | [Phishing Email Detector](projects/phishing-email-detector/) | My local ML email classifier: Naive Bayes word model trained on built-in fictional samples plus rule signals (urgency, credential requests, Reply-To mismatch, deceptive links, risky attachments); v2 adds typosquat-domain detection, deeper suspicious-URL checks (punycode, @ trick, percent-encoded hosts) and attachment-risk checks (double extensions, macro files, password in the email); v3 makes the model trainable on your own labeled emails (`--train`, `--save-model` / `--load-model`) and adds an accuracy report (`--evaluate`: confusion matrix + precision / recall / F1) with a held-out testset scoring 8/8; v4 adds header analysis (SPF / DKIM / DMARC verdicts from Authentication-Results, Return-Path and Message-ID mismatches) and real HTML parsing (password forms, hidden text, script/iframe, meta refresh); scores an email 0–100 and explains why | Python (stdlib only) | Security / AI / defensive |
 | [Port Scanner](projects/port-scanner/) | My threaded TCP/UDP port scanner for lab targets only, IPv4 and IPv6 — TCP scans the top 100 most common ports by default (or a range/list with `--ports`) and prints open/closed with a scan rate; `--udp` scans the 20 common UDP ports and reports open / closed / open|filtered honestly; `--banner` grabs each open TCP port's greeting and guesses the service running there; `--json` writes a JSON report; `--timing` presets and `--threads` trade speed against politeness; a hostname must resolve to lab addresses only and the scan is pinned to the checked address; refuses public targets unless `--i-have-permission` is given | Python (stdlib only) | Security / offensive lab |
@@ -117,11 +117,12 @@ python recon_scanner.py --demo
 # Live recon (only on domains you own or that are in scope):
 # python recon_scanner.py example.com
 
-# SQL Detective — 12 unit tests; solve the mascot mystery with SQL
+# SQL Detective — 21 unit tests; two cases, solve each mystery with SQL
 cd ../sql-detective
 python -m unittest discover -s tests -v
 python sql_detective.py --demo
-# Play it yourself: python sql_detective.py
+python sql_detective.py --case 2 --demo
+# Play it yourself: python sql_detective.py  (or --case 2)
 
 # SQL Injection Lab — 13 unit tests; local demo only, no network
 cd ../sql-injection-lab
