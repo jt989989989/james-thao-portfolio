@@ -17,6 +17,7 @@ from log_analyzer import (
     find_password_spraying,
     find_unusual_hours,
     finding_date,
+    filter_findings,
     finding_to_csv_row,
     findings_to_csv_rows,
     is_outside_normal_hours,
@@ -25,6 +26,7 @@ from log_analyzer import (
     parse_line,
     parse_log,
     parse_normal_hours,
+    user_daily_rollup,
     write_findings_csv,
 )
 from datetime import time
@@ -309,7 +311,7 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
         self.assertEqual(row["first_seen"], "2026-11-07 09:00:00")
         self.assertEqual(row["severity"], "medium")
 
-    def test_csv_row_success_after_failures_has_no_severity(self):
+    def test_csv_row_success_after_failures_is_medium_severity(self):
         events = self._events(
             "2026-11-07 09:14:03 FAILED LOGIN user=jthao ip=203.0.113.10\n"
             "2026-11-07 09:15:05 SUCCESS LOGIN user=jthao ip=203.0.113.10\n"
@@ -317,7 +319,7 @@ class TestCsvExportAndDailySummary(unittest.TestCase):
         report = analyze(events)
         row = finding_to_csv_row(report["success_after_failures"][0])
         self.assertEqual(row["type"], "success_after_failures")
-        self.assertEqual(row["severity"], "")
+        self.assertEqual(row["severity"], "medium")
         self.assertEqual(row["count"], 1)
         self.assertEqual(row["first_seen"], "2026-11-07 09:15:05")
 
@@ -791,6 +793,118 @@ class TestBruteForce(unittest.TestCase):
             "2026-11-07 10:16:02 FAILED LOGIN user=admin ip=198.51.100.23\n"
         )
         self.assertEqual(find_brute_force(events, threshold=5, window_minutes=10), [])
+
+
+class TestSeverityFilterAndRollup(unittest.TestCase):
+    def _events(self, text):
+        events, _ = parse_log(text)
+        return events
+
+    def _mixed(self):
+        # One high (brute force, 10 failures), one low (23:47 login),
+        # one medium (success after a failure).
+        lines = [
+            f"2026-11-07 10:{i:02d}:00 FAILED LOGIN user=admin ip=198.51.100.23"
+            for i in range(10)
+        ]
+        lines.append(
+            "2026-11-07 23:47:00 SUCCESS LOGIN user=mlee ip=203.0.113.20")
+        lines.append(
+            "2026-11-07 09:14:03 FAILED LOGIN user=jthao ip=203.0.113.10")
+        lines.append(
+            "2026-11-07 09:15:05 SUCCESS LOGIN user=jthao ip=203.0.113.10")
+        return self._events("\n".join(lines))
+
+    def test_default_keeps_everything(self):
+        report = analyze(self._mixed())
+        self.assertEqual(report["min_severity"], "low")
+        self.assertEqual(len(report["brute_force"]), 1)
+        self.assertEqual(len(report["unusual_hours_logins"]), 1)
+        self.assertEqual(len(report["success_after_failures"]), 1)
+
+    def test_medium_filter_drops_low_everywhere(self):
+        report = analyze(self._mixed(), min_severity="medium")
+        self.assertEqual(report["unusual_hours_logins"], [])
+        self.assertEqual(len(report["success_after_failures"]), 1)
+        rows = findings_to_csv_rows(report)
+        self.assertNotIn("unusual_hours_login", [r["type"] for r in rows])
+        day = report["daily_summary"]["2026-11-07"]
+        self.assertNotIn("unusual_hours_login", day["by_type"])
+
+    def test_high_filter_keeps_only_high(self):
+        report = analyze(self._mixed(), min_severity="high")
+        self.assertEqual(len(report["brute_force"]), 1)
+        self.assertEqual(report["success_after_failures"], [])
+        # Event summary still describes the whole log.
+        self.assertEqual(report["summary"]["total_events"], 13)
+
+    def test_unknown_severity_rejected(self):
+        with self.assertRaises(ValueError):
+            filter_findings(analyze(self._mixed()), "critical")
+
+    def test_rollup_counts_pressure_and_findings(self):
+        events = self._mixed()
+        report = analyze(events)
+        rollup = report["user_daily_rollup"]["2026-11-07"]
+        self.assertEqual(rollup["admin"]["attempts"], 10)
+        self.assertEqual(rollup["admin"]["failed"], 10)
+        self.assertEqual(rollup["admin"]["distinct_ips"], 1)
+        # Brute force names only an IP, so no finding is attributed.
+        self.assertEqual(rollup["admin"]["findings"], 0)
+        self.assertIsNone(rollup["admin"]["highest_severity"])
+        self.assertEqual(rollup["jthao"]["successful"], 1)
+        self.assertEqual(rollup["jthao"]["findings"], 1)
+        self.assertEqual(rollup["jthao"]["highest_severity"], "medium")
+        self.assertEqual(rollup["mlee"]["highest_severity"], "low")
+
+    def test_rollup_attributes_spraying_to_each_target(self):
+        lines = [
+            f"2026-11-07 10:{i * 5:02d}:00 FAILED LOGIN user={user} "
+            "ip=192.0.2.77"
+            for i, user in enumerate(
+                ["alice", "bob", "carol", "dave", "erin"])
+        ]
+        report = analyze(self._events("\n".join(lines)))
+        rollup = report["user_daily_rollup"]["2026-11-07"]
+        for user in ["alice", "bob", "carol", "dave", "erin"]:
+            self.assertEqual(rollup[user]["findings"], 1)
+            self.assertEqual(rollup[user]["highest_severity"], "medium")
+
+    def test_rollup_respects_severity_filter(self):
+        report = analyze(self._mixed(), min_severity="high")
+        rollup = report["user_daily_rollup"]["2026-11-07"]
+        self.assertEqual(rollup["mlee"]["findings"], 0)
+        self.assertIsNone(rollup["mlee"]["highest_severity"])
+
+    def test_rollup_splits_days(self):
+        events = self._events(
+            "2026-11-07 09:00:00 SUCCESS LOGIN user=jthao ip=203.0.113.10\n"
+            "2026-11-08 09:00:00 FAILED LOGIN user=jthao ip=203.0.113.10\n"
+        )
+        rollup = user_daily_rollup(events, [])
+        self.assertEqual(list(rollup), ["2026-11-07", "2026-11-08"])
+        self.assertEqual(rollup["2026-11-08"]["jthao"]["failed"], 1)
+
+    def test_cli_flags(self, tmp=None):
+        import io
+        import tempfile
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "auth.log"
+            log.write_text(
+                "2026-11-07 23:47:00 SUCCESS LOGIN user=mlee "
+                "ip=203.0.113.20\n", encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main([str(log), "--min-severity", "high",
+                             "--user-rollup"])
+            self.assertEqual(code, 0)
+            text = out.getvalue()
+            self.assertIn("Showing findings at high severity", text)
+            self.assertIn("Unusual-hours logins (outside 06:00-22:00): 0",
+                          text)
+            self.assertIn("User daily rollup:", text)
+            self.assertIn("mlee", text)
 
 
 if __name__ == "__main__":

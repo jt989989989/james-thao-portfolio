@@ -22,6 +22,7 @@ Usage:
     python log_analyzer.py sample_auth.log --csv findings.csv --daily-summary
     python log_analyzer.py sample_auth.log --spray-users 5 --spray-window-minutes 60
     python log_analyzer.py sample_auth.log --distributed-ips 5 --distributed-window-minutes 60
+    python log_analyzer.py sample_auth.log --min-severity high --user-rollup
 
 The CSV export writes one row per finding (date, type, severity, user,
 ip, count, first/last seen, detail) so the findings open in a spreadsheet.
@@ -60,7 +61,17 @@ LINE_RE = re.compile(
     r"user=(?P<user>\S+)\s+ip=(?P<ip>\S+)\s*$"
 )
 TS_FORMAT = "%Y-%m-%d %H:%M:%S"
-__version__ = "7.0.0"
+__version__ = "8.0.0"
+
+# The one severity ranking every finding is measured against. Filtering
+# and the per-user rollup both read it, so they can never disagree about
+# which finding is worse.
+SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3}
+
+FINDING_KEYS = (
+    "brute_force", "password_spraying", "distributed_brute_force",
+    "success_after_failures", "unusual_hours_logins", "new_ip_logins",
+)
 
 
 @dataclass(frozen=True)
@@ -441,6 +452,7 @@ def find_success_after_failures(events: list[LoginEvent]) -> list[dict]:
                     "user": event.user,
                     "ip": event.ip,
                     "type": "success_after_failures",
+                    "severity": "medium",
                     "timestamp": event.timestamp.strftime(TS_FORMAT),
                     "note": "Successful login after earlier failures from same user/IP — review, do not assume compromise.",
                 }
@@ -525,11 +537,89 @@ CSV_COLUMNS = [
 def all_findings(report: dict) -> list[dict]:
     """Every finding in a report, in one flat list."""
     findings: list[dict] = []
-    for key in ("brute_force", "password_spraying", "distributed_brute_force",
-                "success_after_failures", "unusual_hours_logins",
-                "new_ip_logins"):
+    for key in FINDING_KEYS:
         findings.extend(report.get(key, []))
     return findings
+
+
+def filter_findings(report: dict, min_severity: str) -> dict:
+    """Drop findings below min_severity from every finding list.
+
+    Applied once, inside analyze, so the text output, JSON report, CSV
+    export, daily summary and user rollup all show the same findings.
+    The event summary is untouched: it describes the log, not the
+    findings, so a filtered report still says how much was scanned.
+    """
+    if min_severity not in SEVERITY_RANK:
+        raise ValueError(
+            f"Unknown severity {min_severity!r}; "
+            f"expected one of {', '.join(SEVERITY_RANK)}"
+        )
+    floor = SEVERITY_RANK[min_severity]
+    for key in FINDING_KEYS:
+        report[key] = [
+            finding for finding in report.get(key, [])
+            if SEVERITY_RANK.get(finding.get("severity", ""), 0) >= floor
+        ]
+    report["min_severity"] = min_severity
+    return report
+
+
+def user_daily_rollup(events: list[LoginEvent],
+                      findings: list[dict]) -> dict:
+    """Per user, per day: login pressure and findings naming that user.
+
+    Returns {date: {user: {attempts, failed, successful, distinct_ips,
+    ips, findings, highest_severity}}} with days and users sorted.
+
+    A finding counts for a user when it names them: the user field, or
+    the users list on a password-spraying finding. Brute force names
+    only an IP, so it is not attributed to a guessed account; the
+    attempts and failures columns still show the pressure each account
+    took that day.
+    """
+    days: dict[str, dict[str, dict]] = {}
+    for event in events:
+        day = event.timestamp.strftime("%Y-%m-%d")
+        entry = days.setdefault(day, {}).setdefault(event.user, {
+            "attempts": 0, "failed": 0, "successful": 0,
+            "ips": set(), "findings": 0, "highest_severity": None,
+        })
+        entry["attempts"] += 1
+        entry["failed" if event.result == "FAILED" else "successful"] += 1
+        entry["ips"].add(event.ip)
+    for finding in findings:
+        day = finding_date(finding)
+        named = ([finding["user"]] if finding.get("user") else []) \
+            + list(finding.get("users", []))
+        for user in named:
+            entry = days.setdefault(day, {}).setdefault(user, {
+                "attempts": 0, "failed": 0, "successful": 0,
+                "ips": set(), "findings": 0, "highest_severity": None,
+            })
+            entry["findings"] += 1
+            severity = finding.get("severity")
+            current = entry["highest_severity"]
+            if severity in SEVERITY_RANK and (
+                current is None
+                or SEVERITY_RANK[severity] > SEVERITY_RANK[current]
+            ):
+                entry["highest_severity"] = severity
+    return {
+        day: {
+            user: {
+                "attempts": entry["attempts"],
+                "failed": entry["failed"],
+                "successful": entry["successful"],
+                "distinct_ips": len(entry["ips"]),
+                "ips": sorted(entry["ips"]),
+                "findings": entry["findings"],
+                "highest_severity": entry["highest_severity"],
+            }
+            for user, entry in sorted(users.items())
+        }
+        for day, users in sorted(days.items())
+    }
 
 
 def findings_to_csv_rows(report: dict) -> list[dict]:
@@ -610,6 +700,7 @@ def analyze(
     distributed_ips: int = 5,
     distributed_window_minutes: int = 60,
     distributed_max_per_ip: int = 2,
+    min_severity: str = "low",
 ) -> dict:
     brute_force = find_brute_force(events, threshold, window_minutes)
     spraying = find_password_spraying(
@@ -635,7 +726,11 @@ def analyze(
             ),
         ),
     }
+    filter_findings(report, min_severity)
     report["daily_summary"] = daily_summary(report)
+    report["user_daily_rollup"] = user_daily_rollup(
+        events, all_findings(report)
+    )
     return report
 
 
@@ -686,6 +781,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--daily-summary", action="store_true",
                         help="Print findings grouped by day after the "
                              "normal output")
+    parser.add_argument("--min-severity", choices=tuple(SEVERITY_RANK),
+                        default="low",
+                        help="Only show findings at this severity or "
+                             "above, in every output (default: low, "
+                             "show everything)")
+    parser.add_argument("--user-rollup", action="store_true",
+                        help="Print the per-user, per-day rollup: "
+                             "attempts, failures, successes, distinct "
+                             "IPs and findings naming each user")
     args = parser.parse_args(argv)
 
     for flag, value in (("--spray-users", args.spray_users),
@@ -732,7 +836,8 @@ def main(argv: list[str] | None = None) -> int:
                      spray_max_per_user=args.spray_max_per_user,
                      distributed_ips=args.distributed_ips,
                      distributed_window_minutes=args.distributed_window_minutes,
-                     distributed_max_per_ip=args.distributed_max_per_ip)
+                     distributed_max_per_ip=args.distributed_max_per_ip,
+                     min_severity=args.min_severity)
     report["skipped_lines"] = skipped
     report["source_file"] = str(args.logfile)
 
@@ -743,6 +848,10 @@ def main(argv: list[str] | None = None) -> int:
           f"Unique users: {report['summary']['unique_users']}")
     if skipped:
         print(f"Skipped unparsable lines: {skipped}")
+    if args.min_severity != "low":
+        print(f"Showing findings at {args.min_severity} severity or above "
+              f"(--min-severity {args.min_severity}); lower findings "
+              f"are hidden from every output below.")
     print(f"\nBrute-force findings: {len(report['brute_force'])}")
     for finding in report["brute_force"]:
         print(f"  [{finding['severity']}] {finding['ip']} — "
@@ -792,6 +901,24 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {day} — {entry['total']} finding(s) ({by_type})")
             for finding in entry["findings"]:
                 print(f"    {finding_short_line(finding)}")
+
+    if args.user_rollup:
+        print("\nUser daily rollup:")
+        for day, users in report["user_daily_rollup"].items():
+            print(f"  {day}")
+            ranked = sorted(
+                users.items(),
+                key=lambda item: (-item[1]["findings"],
+                                  -item[1]["failed"], item[0]),
+            )
+            for user, entry in ranked:
+                worst = entry["highest_severity"] or "-"
+                print(f"    {user} — {entry['attempts']} attempt(s), "
+                      f"{entry['failed']} failed, "
+                      f"{entry['successful']} successful, "
+                      f"{entry['distinct_ips']} IP(s), "
+                      f"{entry['findings']} finding(s), "
+                      f"worst {worst}")
 
     if args.output:
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
