@@ -375,23 +375,73 @@ details.panel summary{font-family:"Oswald";text-transform:uppercase;letter-spaci
   .resultbox{font-size:16px}
   .bigbtn{width:100%;padding:14px;font-size:17px}
 }
+
+/* ===== v6: full screen game. Board + choices fill the screen;
+   stats, narrator, story and help live behind icon buttons. ===== */
+html,body{height:100dvh;overflow:hidden}
+body{padding:0}
+.wrap{position:fixed;inset:0;height:100dvh;max-width:none;margin:0;display:flex;flex-direction:column;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
+.iconbar{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-height:40px}
+.iconbar .turnbanner{flex:1;min-width:0;margin:0;padding:8px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:40px;height:40px;flex:none;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font-size:19px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.iconbtn:active{transform:scale(.96)}
+.boardpanel{flex:none;float:none;width:auto;position:static;margin:0;padding:6px}
+.boardwrap{width:min(100%,44dvh,560px);margin:0 auto}
+.boardcenter .btitle,#boardHint{display:none}
+.freeacts{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin-top:6px;padding-bottom:2px;scrollbar-width:none}
+.freeacts::-webkit-scrollbar{display:none}
+.freeacts .falabel{display:none}
+.freeacts button{flex:none;padding:7px 10px;font-size:12.5px}
+.gamecol{position:static;flex:1;min-height:0;height:auto;margin:0;padding:10px 12px;border-radius:16px;border-top:1px solid var(--line)}
+.stagescroll{display:flex;flex-direction:column;height:100%}
+#stage{flex:1 1 auto;min-height:0;overflow-y:auto}
+#actionArea{flex:none;max-height:58%;overflow-y:auto;padding-top:4px}
+.stage h2{font-size:21px;margin:4px 0 6px}
+.stage p.desc{font-size:15.5px;line-height:1.45}
+.stage p.flavor{font-size:13.5px}
+.choices{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.choice{padding:10px 11px}
+.choice b{font-size:14.5px}
+.choice span{font-size:12px}
+.bigbtn{padding:13px;font-size:16px;margin-top:10px}
+.resultbox{font-size:15px}
+/* overlay sheets */
+.sheetov{position:fixed;inset:0;z-index:60;background:rgba(10,8,6,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheetov[hidden]{display:none}
+.sheetcard{position:relative;background:var(--panel);color:var(--ink);width:min(680px,100%);max-height:88dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
+.sheetx{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;z-index:2}
+.sheetcard h2.ovhead{font-size:18px;margin:2px 46px 12px 0}
+.sheetcard .top{display:block;margin:0 40px 14px 0}
+.sheetcard .top h1{font-size:32px;white-space:normal}
+.sheetcard .tag{display:block;font-size:15px;margin-top:6px}
+.sheetcard .stats{grid-template-columns:1fr 1fr;margin:0 0 8px}
+.sheetcard .stat.hero{grid-column:span 2}
+.sheetcard .stat .sub,.sheetcard .stat .meter{display:block}
+.sheetcard .progressline{display:flex;margin:0 0 12px}
+.sheetcard .narrator{margin:0 40px 14px 0}
+.sheetcard .log{max-height:none;overflow:visible}
+.sheetcard .howto{margin:0}
+@media (min-width:560px){ .sheetcard .stats{grid-template-columns:repeat(4,1fr)} .sheetcard .stat.hero{grid-column:span 1} }
+/* wide / landscape: board left, choices right, still one screen */
+@media (min-width:900px), (orientation:landscape) and (max-height:620px){
+  .wrap{display:grid;grid-template-columns:minmax(0,52%) minmax(0,1fr);grid-template-rows:40px minmax(0,1fr);column-gap:10px}
+  .iconbar{grid-column:1/-1}
+  .boardpanel{grid-column:1;grid-row:2;align-self:start}
+  .boardwrap{width:min(100%,calc(100dvh - 140px))}
+  .freeacts{flex-wrap:wrap;overflow:visible;justify-content:center}
+  .gamecol{grid-column:2;grid-row:2;margin:0;height:auto}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top">
-    <h1>Life of a <span>Man</span></h1>
-    <p class="tag">A <b>brutally satirical board game</b> about modern manhood. Roll two dice, walk the board, and <b>every lap back to Start is another year of your life</b>. Happiness is the only score that matters. Love is the most expensive way to lose it.</p>
+  <div class="iconbar">
+    <div class="turnbanner" id="turnBanner"></div>
+    <button type="button" class="iconbtn" data-open="ovStats" aria-label="Stats and life details" title="Stats">📊</button>
+    <button type="button" class="iconbtn" data-open="ovNarrator" aria-label="Narrator" title="Narrator">🗣️</button>
+    <button type="button" class="iconbtn" data-open="ovStory" aria-label="Your story so far" title="Your story">📖</button>
+    <button type="button" class="iconbtn" data-open="ovHelp" aria-label="How to play" title="How to play">?</button>
   </div>
-
-  <div class="turnbanner" id="turnBanner"></div>
-  <div class="stats">
-    <div class="stat hero"><div class="label"><span class="sic">😄</span> Happiness, your score</div><div class="val"><span id="sHap">55</span><small> / 100</small></div><div class="meter"><i class="m-hap" id="mHap" style="width:55%"></i></div><div class="sub" id="hapWord">Decent. Suspiciously decent.</div></div>
-    <div class="stat"><div class="label"><span class="sic">🎂</span> Age</div><div class="val" id="sAge">18</div><div class="sub" id="qWord">Lap 1 of life</div></div>
-    <div class="stat"><div class="label"><span class="sic">💰</span> Money</div><div class="val" id="sMoney">$1,200</div><div class="sub" id="moneyWord">Mattress savings</div></div>
-    <div class="stat"><div class="label"><span class="sic">❤️</span> Health</div><div class="val"><span id="sHealth">92</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mHealth" style="width:92%"></i></div><div class="sub">Hits 0 and the game ends early</div></div>
-  </div>
-  <div class="progressline"><span>Age 18</span><div class="meter"><i class="m-hap" id="mLife" style="width:0%"></i></div><span>☠️ Death, whenever it finds you</span></div>
 
   <section class="panel boardpanel" id="boardPanel">
     <div class="boardwrap">
@@ -409,21 +459,26 @@ details.panel summary{font-family:"Oswald";text-transform:uppercase;letter-spaci
     </div>
   </section>
 
-  <div class="narrator" id="narratorPanel">
-    <div class="narrhead">🗣️ The Narrator <span>dungeon master of your poor decisions</span></div>
-    <p class="narrtext" id="narrText">The tavern door creaks. A new soul takes a seat…</p>
-  </div>
-
   <section class="panel gamecol">
     <div class="stagescroll" id="stageScroll">
       <div class="stage" id="stage"></div>
       <div id="actionArea"></div>
     </div>
   </section>
+</div>
 
-  <details class="panel">
-    <summary>📜 Your life in detail</summary>
-    <div class="stats2">
+<div class="sheetov" id="ovStats" hidden role="dialog" aria-modal="true" aria-label="Stats and life details">
+  <div class="sheetcard">
+    <button type="button" class="sheetx" data-close aria-label="Close">×</button>
+<h2 class="ovhead">📜 Your life in detail</h2>
+<div class="stats">
+    <div class="stat hero"><div class="label"><span class="sic">😄</span> Happiness, your score</div><div class="val"><span id="sHap">55</span><small> / 100</small></div><div class="meter"><i class="m-hap" id="mHap" style="width:55%"></i></div><div class="sub" id="hapWord">Decent. Suspiciously decent.</div></div>
+    <div class="stat"><div class="label"><span class="sic">🎂</span> Age</div><div class="val" id="sAge">18</div><div class="sub" id="qWord">Lap 1 of life</div></div>
+    <div class="stat"><div class="label"><span class="sic">💰</span> Money</div><div class="val" id="sMoney">$1,200</div><div class="sub" id="moneyWord">Mattress savings</div></div>
+    <div class="stat"><div class="label"><span class="sic">❤️</span> Health</div><div class="val"><span id="sHealth">92</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mHealth" style="width:92%"></i></div><div class="sub">Hits 0 and the game ends early</div></div>
+  </div>
+<div class="progressline"><span>Age 18</span><div class="meter"><i class="m-hap" id="mLife" style="width:0%"></i></div><span>☠️ Death, whenever it finds you</span></div>
+<div class="stats2">
       <div class="stat"><div class="label"><span class="sic">🤯</span> Stress</div><div class="val"><span id="sStress">20</span><small> / 100</small></div><div class="meter"><i class="m-str" id="mStress" style="width:20%"></i></div><div class="sub">100 = ER visit</div></div>
       <div class="stat"><div class="label"><span class="sic">💳</span> Credit Score</div><div class="val" id="sCredit">620</div><div class="meter"><i class="m-cred" id="mCredit" style="width:58%"></i></div><div class="sub">Gates mortgages and big buys</div></div>
       <div class="stat"><div class="label"><span class="sic">🏦</span> Total Debt</div><div class="val" id="sDebt">$0</div><div class="sub" id="debtWord">Debt free. Enjoy it while it lasts.</div></div>
@@ -446,25 +501,42 @@ details.panel summary{font-family:"Oswald";text-transform:uppercase;letter-spaci
       <div><dt>Boys' trips</dt><dd id="cBoys">0</dd></div>
     </dl>
     <div class="chips" id="chips"></div>
-  </details>
+  </div>
+</div>
 
-  <details class="panel">
-    <summary>🗣️ Tell the narrator what you do</summary>
-    <form class="narrform" id="narrForm">
+<div class="sheetov" id="ovNarrator" hidden role="dialog" aria-modal="true" aria-label="Narrator">
+  <div class="sheetcard">
+    <button type="button" class="sheetx" data-close aria-label="Close">×</button>
+<div class="narrator" id="narratorPanel">
+    <div class="narrhead">🗣️ The Narrator <span>dungeon master of your poor decisions</span></div>
+    <p class="narrtext" id="narrText">The tavern door creaks. A new soul takes a seat…</p>
+  </div>
+<h2 class="ovhead">🗣️ Tell the narrator what you do</h2>
+<form class="narrform" id="narrForm">
       <input id="narrInput" type="text" maxlength="120" placeholder="Type any action: quit my job, buy a motorcycle, tell her the truth…" disabled>
       <button type="submit" id="narrBtn" disabled>Do it</button>
     </form>
     <p class="narrhint">Uses your one free move for this turn. The narrator judges everything and helps with nothing.</p>
-  </details>
+  </div>
+</div>
 
-  <details class="panel">
-    <summary>📖 Your story so far</summary>
-    <div class="log"><ul id="logList"><li class="emptylog">Nothing yet. A blank page, full of potential and future regrets.</li></ul></div>
-  </details>
+<div class="sheetov" id="ovStory" hidden role="dialog" aria-modal="true" aria-label="Your story so far">
+  <div class="sheetcard">
+    <button type="button" class="sheetx" data-close aria-label="Close">×</button>
+<h2 class="ovhead">📖 Your story so far</h2>
+<div class="log"><ul id="logList"><li class="emptylog">Nothing yet. A blank page, full of potential and future regrets.</li></ul></div>
+  </div>
+</div>
 
-  <details class="panel">
-    <summary>❓ How to play</summary>
-    <ul class="howto" style="margin:8px 0 0;padding-left:18px">
+<div class="sheetov" id="ovHelp" hidden role="dialog" aria-modal="true" aria-label="How to play">
+  <div class="sheetcard">
+    <button type="button" class="sheetx" data-close aria-label="Close">×</button>
+<div class="top">
+    <h1>Life of a <span>Man</span></h1>
+    <p class="tag">A <b>brutally satirical board game</b> about modern manhood. Roll two dice, walk the board, and <b>every lap back to Start is another year of your life</b>. Happiness is the only score that matters. Love is the most expensive way to lose it.</p>
+  </div>
+<h2 class="ovhead">❓ How to play</h2>
+<ul class="howto" style="margin:8px 0 0;padding-left:18px">
       <li><b>Roll two dice</b> and walk around the board, Monopoly style. Where you land is what happens to you.</li>
       <li><b>Every lap back to Start is one year.</b> You turn a year older and the year settles up: paycheck, rent or mortgage, bills, kids, alimony, and debt payments with interest.</li>
       <li>Choice and Chance squares deal cards. Pick one. Every choice then rolls a <b>Fate</b>: as planned, lucky break, or horrible backfire. No choice is safe.</li>
@@ -473,7 +545,7 @@ details.panel summary{font-family:"Oswald";text-transform:uppercase;letter-spaci
       <li>Big birthdays unlock new life options. Stress rots your health, debt rots your credit, and the game only ends when you <b>die</b>. Your tombstone delivers the summary. Two players: happier corpse wins.</li>
     </ul>
     <p class="foot" style="margin:10px 0 0;text-align:left">A parody of modern manhood. Any resemblance to your actual life is entirely your own fault.</p>
-  </details>
+  </div>
 </div>
 
 <script>
@@ -1750,6 +1822,28 @@ function death(){
   logIt("☠️ He died at "+diedAge, title+" — final happiness "+S.hap+"/100, net worth "+money(net)); render();
 }
 render(); showIntro();
+/* Icon overlay sheets. Guarded so the node test harness (no body) skips it. */
+(function(){
+  if(typeof document==="undefined"||!document.body||!document.querySelectorAll||!document.addEventListener) return;
+  function closeAll(){ var ovs=document.querySelectorAll(".sheetov"); for(var i=0;i<ovs.length;i++) ovs[i].hidden=true; }
+  var openers=document.querySelectorAll("[data-open]");
+  for(var i=0;i<openers.length;i++){ (function(btn){
+    btn.addEventListener("click",function(){
+      var ov=document.getElementById(btn.getAttribute("data-open"));
+      if(ov){ closeAll(); ov.hidden=false; }
+    });
+  })(openers[i]); }
+  var closers=document.querySelectorAll("[data-close]");
+  for(var j=0;j<closers.length;j++) closers[j].addEventListener("click",closeAll);
+  var ovs=document.querySelectorAll(".sheetov");
+  for(var k=0;k<ovs.length;k++){ (function(ov){
+    ov.addEventListener("click",function(e){ if(e.target===ov) ov.hidden=true; });
+  })(ovs[k]); }
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeAll(); });
+  var nf=document.getElementById("narrForm");
+  if(nf) nf.addEventListener("submit",function(){ setTimeout(closeAll,0); });
+})();
 </script>
+
 </body>
 </html>

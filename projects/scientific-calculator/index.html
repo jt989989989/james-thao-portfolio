@@ -2,52 +2,73 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Scientific Calculator</title>
 <style>
   :root { --bg:#f4f7fb; --panel:#fff; --ink:#0f172a; --muted:#64748b; --line:#dbe4f0; --accent:#1d4ed8; --accent-ink:#fff; --fn:#e8eefc; --op:#0f172a; --danger:#b91c1c; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --panel:#111c33; --ink:#e2e8f0; --muted:#94a3b8; --line:#24344f; --accent:#3b82f6; --fn:#1b2a4a; --op:#e2e8f0; } }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); display:flex; justify-content:center; padding:24px 12px; }
-  .calc { width:min(480px,100%); background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 10px 30px rgba(15,23,42,.12); }
-  h1 { font-size:20px; margin:0 0 4px; }
-  p.sub { color:var(--muted); font-size:13px; margin:0 0 14px; }
-  .display { border:1px solid var(--line); border-radius:12px; padding:12px 14px; min-height:84px; }
-  #expr { width:100%; border:0; outline:0; background:transparent; color:var(--ink); font-size:22px; font-family:ui-monospace,Menlo,monospace; }
-  #result { font-size:15px; color:var(--muted); min-height:22px; margin-top:4px; font-family:ui-monospace,Menlo,monospace; word-break:break-all; }
+  html, body { height:100%; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--panel); color:var(--ink); overflow:hidden; }
+  /* The calculator is the whole screen: display on top, keys stretch
+     to fill the rest, in portrait or landscape. */
+  .calc { position:relative; width:100%; height:100dvh; display:flex; flex-direction:column; gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+            calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+  .display { border:1px solid var(--line); border-radius:12px; padding:12px 100px 12px 14px; min-height:84px; flex:0 0 auto; }
+  #expr { width:100%; border:0; outline:0; background:transparent; color:var(--ink);
+    font-size:clamp(22px, 6vw, 34px); font-family:ui-monospace,Menlo,monospace; }
+  #result { font-size:clamp(15px, 4vw, 20px); color:var(--muted); min-height:24px; margin-top:4px;
+    font-family:ui-monospace,Menlo,monospace; word-break:break-all; }
   #result.error { color:var(--danger); }
-  .row { display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; }
+  .row { display:flex; gap:8px; flex:1 1 0; min-height:0; }
   .row button { flex:1; }
-  button { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:10px; padding:12px 6px; font-size:16px; cursor:pointer; min-width:0; }
+  button { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:10px;
+    padding:6px; font-size:clamp(15px, 4.5vw, 20px); cursor:pointer; min-width:0; min-height:0;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
   button:hover { border-color:var(--accent); }
-  button.fn { background:var(--fn); font-size:14px; }
+  button.fn { background:var(--fn); font-size:clamp(13px, 3.8vw, 17px); }
   button.op { background:var(--op); color:var(--panel); font-weight:700; }
   button.eq { background:var(--accent); color:var(--accent-ink); font-weight:700; }
   button.active { background:var(--accent); color:var(--accent-ink); }
-  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
-  .history { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
-  .history h2 { font-size:14px; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center; }
-  .history h2 button { padding:4px 10px; font-size:12px; }
-  #historyList { list-style:none; margin:0; padding:0; max-height:150px; overflow:auto; }
-  #historyList li { padding:6px 4px; border-bottom:1px solid var(--line); cursor:pointer; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); grid-auto-rows:1fr; gap:8px; flex:7 1 0; min-height:0; }
+  /* Small icon buttons floating over the display corner. */
+  .icons { position:absolute; top:calc(16px + env(safe-area-inset-top));
+    right:calc(16px + env(safe-area-inset-right)); display:flex; gap:8px; z-index:3; }
+  .icons button { width:38px; height:38px; border-radius:50%; padding:0; font-size:18px;
+    background:var(--fn); }
+  /* Help and history live in overlays, hidden until their icon is tapped. */
+  .overlay { position:fixed; inset:0; z-index:4; display:flex; align-items:center;
+    justify-content:center; background:rgba(0,0,0,.45); padding:20px; }
+  .overlay[hidden] { display:none; }
+  .card { position:relative; width:min(420px,100%); max-height:calc(100dvh - 40px); overflow:auto;
+    background:var(--panel); color:var(--ink); border:1px solid var(--line);
+    border-radius:16px; padding:22px; font-size:15px; line-height:1.7; }
+  .card h2 { font-size:16px; margin:0 0 8px; display:flex; justify-content:space-between; align-items:center; }
+  .card h2 button { padding:4px 10px; font-size:12px; }
+  .card .close { position:absolute; top:6px; right:6px; width:34px; height:34px; border:0;
+    border-radius:50%; background:transparent; color:var(--ink); font-size:20px; }
+  .card p { margin:0 0 10px; color:var(--muted); }
+  .card kbd { background:var(--fn); border:1px solid var(--line); border-radius:4px; padding:1px 5px;
+    font-family:ui-monospace,Menlo,monospace; }
+  #historyList { list-style:none; margin:0; padding:0; }
+  #historyList li { padding:8px 4px; border-bottom:1px solid var(--line); cursor:pointer;
+    font-family:ui-monospace,Menlo,monospace; font-size:14px; }
   #historyList li:hover { color:var(--accent); }
   .empty { color:var(--muted); font-size:13px; }
-  .keys-help { color:var(--muted); font-size:12px; margin:0 0 12px; line-height:1.7; }
-  .keys-help kbd { background:var(--fn); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
-  kbd { font-family:ui-monospace,Menlo,monospace; }
 </style>
 </head>
 <body>
 <main class="calc">
-  <h1>Scientific Calculator</h1>
-  <p class="sub">Type an expression or tap the keys. Parsed with a real parser — no <kbd>eval()</kbd>.</p>
+  <div class="icons">
+    <button id="historyBtn" type="button" aria-label="History">&#8635;</button>
+    <button id="helpBtn" type="button" aria-label="Help">?</button>
+  </div>
 
   <div class="display">
     <input id="expr" type="text" placeholder="e.g. sin(30)+2^10" autocomplete="off" spellcheck="false" aria-label="Expression" />
     <div id="result" aria-live="polite"></div>
   </div>
-
-  <p class="keys-help" id="keysHelp">Keyboard: <kbd>Enter</kbd> calculate &middot; <kbd>Esc</kbd> clear &middot; <kbd>Backspace</kbd> delete a character &middot; <kbd>?</kbd> show or hide this help</p>
 
   <div class="row">
     <button id="degBtn" class="active" type="button">DEG</button>
@@ -73,22 +94,35 @@
     <button type="button" data-insert="%">%</button>
     <button type="button" class="eq" data-action="equals">=</button>
   </div>
+</main>
 
-  <section class="history">
+<div class="overlay" id="helpOverlay" hidden>
+  <div class="card">
+    <button class="close" type="button" data-close aria-label="Close">&times;</button>
+    <h2>Scientific Calculator</h2>
+    <p>Type an expression or tap the keys. Parsed with a real parser, no <kbd>eval()</kbd>.</p>
+    <p>Keyboard: <kbd>Enter</kbd> calculate &middot; <kbd>Esc</kbd> clear &middot; <kbd>Backspace</kbd> delete a character &middot; <kbd>?</kbd> show or hide this help</p>
+  </div>
+</div>
+
+<div class="overlay" id="historyOverlay" hidden>
+  <div class="card">
+    <button class="close" type="button" data-close aria-label="Close">&times;</button>
     <h2>History <button type="button" data-action="clear-history">Clear</button></h2>
     <ul id="historyList"><li class="empty">No calculations yet.</li></ul>
-  </section>
-</main>
+  </div>
+</div>
 
 <script src="calculator.js"></script>
 <script>
 (function () {
   var exprInput = document.getElementById("expr");
   var resultEl = document.getElementById("result");
-  var keysHelp = document.getElementById("keysHelp");
   var historyList = document.getElementById("historyList");
   var degBtn = document.getElementById("degBtn");
   var radBtn = document.getElementById("radBtn");
+  var helpOverlay = document.getElementById("helpOverlay");
+  var historyOverlay = document.getElementById("historyOverlay");
 
   var state = { ans: 0, memory: 0, angleMode: "deg", history: [] };
 
@@ -157,6 +191,7 @@
       li.title = "Click to reuse this expression";
       li.addEventListener("click", function () {
         exprInput.value = item.expr;
+        historyOverlay.hidden = true;
         exprInput.focus();
         evaluate();
       });
@@ -167,6 +202,11 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button");
     if (!t) return;
+    if (t.hasAttribute("data-close")) {
+      helpOverlay.hidden = true;
+      historyOverlay.hidden = true;
+      return;
+    }
     if (t.hasAttribute("data-insert")) {
       exprInput.value += t.getAttribute("data-insert");
       exprInput.focus();
@@ -184,13 +224,35 @@
     else if (action === "mem-clear") { state.memory = 0; }
   });
 
-  exprInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); evaluate(); }
-    else if (e.key === "Escape") { exprInput.value = ""; showResult("", false); }
-    else if (e.key === "?") { e.preventDefault(); keysHelp.style.display = keysHelp.style.display === "none" ? "" : "none"; }
+  document.getElementById("helpBtn").addEventListener("click", function () {
+    helpOverlay.hidden = false;
+  });
+  document.getElementById("historyBtn").addEventListener("click", function () {
+    historyOverlay.hidden = false;
+  });
+  [helpOverlay, historyOverlay].forEach(function (overlay) {
+    overlay.addEventListener("pointerdown", function (e) {
+      if (e.target === overlay) overlay.hidden = true;
+    });
   });
 
-  exprInput.focus();
+  exprInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); evaluate(); }
+    else if (e.key === "Escape") {
+      if (!helpOverlay.hidden || !historyOverlay.hidden) {
+        helpOverlay.hidden = true;
+        historyOverlay.hidden = true;
+      } else {
+        exprInput.value = ""; showResult("", false);
+      }
+    }
+    else if (e.key === "?") { e.preventDefault(); helpOverlay.hidden = !helpOverlay.hidden; }
+  });
+
+  // Focus on desktop only, so a phone keyboard does not cover the keys.
+  if (window.matchMedia && window.matchMedia("(pointer:fine)").matches) {
+    exprInput.focus();
+  }
 })();
 </script>
 </body>

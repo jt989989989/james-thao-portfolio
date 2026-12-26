@@ -17,28 +17,36 @@
   :root{ --bg:#131a26; --panel:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --btn:#f1f5f9; --btn-ink:#131a26; --shadow:0 10px 30px rgba(0,0,0,.35); }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded, system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
-.wrap{max-width:860px;margin:0 auto;padding:14px 14px 22px;}
-.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-h1{font-size:28px;line-height:1;margin:0;letter-spacing:-.02em}
-.sub{color:var(--muted);font-size:14px;margin-top:4px}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded, system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;}
+.wrap{position:fixed;inset:0;}
+.top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.tools{display:flex;gap:6px;pointer-events:auto}
+.iconbtn{width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:17px;box-shadow:var(--shadow)}
 .stats{display:flex;gap:8px;flex-wrap:wrap}
-.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-weight:800;font-size:14px;box-shadow:var(--shadow)}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px;box-shadow:var(--shadow)}
 .pill span{color:var(--muted);font-weight:600;margin-right:4px}
-.stage{position:relative;background:linear-gradient(180deg,#aee9ff 0%,#dff8ff 55%,#fff3c4 100%);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+.stage{position:absolute;inset:0;background:linear-gradient(180deg,#aee9ff 0%,#dff8ff 55%,#fff3c4 100%);overflow:hidden}
 @media (prefers-color-scheme: dark){ .stage{background:linear-gradient(180deg,#1e3a5f 0%,#23405e 55%,#3a3350 100%);} }
-canvas{display:block;width:100%;height:min(68vh,620px);min-height:440px;touch-action:none;cursor:pointer}
-.windbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#0f172a;border-radius:999px;padding:7px 14px;font-weight:900;font-size:13px;display:none;box-shadow:0 6px 18px rgba(0,0,0,.15);white-space:nowrap}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+.windbar{position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#0f172a;border-radius:999px;padding:7px 14px;font-weight:900;font-size:13px;display:none;box-shadow:0 6px 18px rgba(0,0,0,.15);white-space:nowrap}
 .windbar.show{display:block}
 .slowmo{position:absolute;inset:0;pointer-events:none;display:none;box-shadow:inset 0 0 80px rgba(255,80,80,.45)}
 .slowmo.show{display:block}
-.badge{position:absolute;top:52px;left:50%;transform:translateX(-50%);background:#ef4444;color:#fff;font-weight:900;padding:6px 12px;border-radius:999px;font-size:13px;display:none}
+.badge{position:absolute;top:calc(102px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#ef4444;color:#fff;font-weight:900;padding:6px 12px;border-radius:999px;font-size:13px;display:none}
 .badge.show{display:block}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dropbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:5}
+.dropbar button.primary{box-shadow:var(--shadow)}
 button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 16px;border-radius:999px;font-weight:800;font-size:15px;cursor:pointer}
 button.primary{background:var(--accent);color:#fff;border-color:transparent;font-size:17px;padding:13px 22px;flex:1;min-width:160px}
 button:active{transform:scale(.97)}
-.help{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.55;color:var(--muted)}
+.help{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.62);font-size:14px;line-height:1.55;color:var(--muted)}
+.help.show{display:flex}
+.help .card{text-align:left;max-height:86dvh;overflow-y:auto;color:var(--muted)}
+.help .card h2{color:var(--ink)}
+@media (max-width:420px){.iconbtn{width:36px;height:36px}.pill{padding:5px 8px;font-size:12px}}
+.help .card h2{font-size:20px}
 .help b{color:var(--ink)}
 .overlay{position:absolute;inset:0;background:rgba(15,23,42,.62);display:none;align-items:center;justify-content:center;padding:18px}
 .overlay.show{display:flex}
@@ -46,7 +54,7 @@ button:active{transform:scale(.97)}
 .card h2{margin:0 0 6px;font-size:26px}
 .card p{color:var(--muted);line-height:1.5;margin:8px 0}
 .bigscore{font-size:44px;font-weight:900;line-height:1;margin:10px 0}
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:92vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .kbd{background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-family:ui-monospace,monospace;font-size:12px;color:var(--ink)}
 </style>
@@ -54,14 +62,16 @@ button:active{transform:scale(.97)}
 <body>
 <div class="wrap">
   <div class="top">
-    <div>
-      <h1>🫧 Jelly Stack</h1>
-      <div class="sub">Balance the blobs. Don't fear the wobble — fear the wind.</div>
-    </div>
     <div class="stats">
       <div class="pill"><span>Stack</span><span id="score" style="color:var(--ink)">0</span></div>
       <div class="pill"><span>Best</span><span id="best" style="color:var(--ink)">0</span></div>
       <div class="pill"><span>Next</span><span id="nextDot">●</span></div>
+    </div>
+    <div class="tools">
+      <button class="iconbtn" id="pauseBtn" type="button" aria-label="Pause" title="Pause">⏸</button>
+      <button class="iconbtn" id="soundBtn" type="button" aria-label="Sound on or off" title="Sound">🔊</button>
+      <button class="iconbtn" id="restartBtn" type="button" aria-label="Restart" title="Restart">↺</button>
+      <button class="iconbtn" id="helpBtn" type="button" aria-label="Help" title="Help">?</button>
     </div>
   </div>
 
@@ -84,19 +94,23 @@ button:active{transform:scale(.97)}
     </div>
   </div>
 
-  <div class="controls">
-    <button class="primary" id="dropBtn">⬇ DROP THE BLOB</button>
-    <button id="pauseBtn">⏸ Pause</button>
-    <button id="soundBtn">🔊 Sound on</button>
-    <button id="restartBtn">↺ Restart</button>
-    <button id="copyBtn">Copy challenge</button>
+  <div class="dropbar">
+    <button class="primary" id="dropBtn">⬇ DROP</button>
   </div>
 
-  <div class="help">
-    <b>How to play:</b> Move your finger / mouse (or <span class="kbd">←</span> <span class="kbd">→</span>) to aim the hovering blob, then tap the canvas, press <span class="kbd">Space</span>, or hit <b>DROP</b>.
+  <div class="help" id="helpOverlay" role="dialog" aria-label="Help">
+    <div class="card">
+    <h2>🫧 Jelly Stack</h2>
+    <p>Balance the blobs. Don't fear the wobble — fear the wind.</p>
+    <p><b>How to play:</b> Move your finger / mouse (or <span class="kbd">←</span> <span class="kbd">→</span>) to aim the hovering blob, then tap the canvas, press <span class="kbd">Space</span>, or hit <b>DROP</b>.
     Blobs are squishy — they deform, lean, and slide where they land, so aim for the <b>center of balance</b>, not just the top.
     Random <b>wind gusts</b> push harder the higher your tower gets. If the tower starts to go, time slows down… enjoy the fall. 🫠<br>
-    <b>Game over</b> when a blob tumbles off the pedestal. Score = blobs still standing in your tower.
+    <b>Game over</b> when a blob tumbles off the pedestal. Score = blobs still standing in your tower.</p>
+    <div class="controls" style="justify-content:center">
+      <button id="copyBtn" type="button">Copy challenge</button>
+      <button class="primary" id="closeHelpBtn" type="button" style="flex:none;min-width:120px">▶ Play</button>
+    </div>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -111,7 +125,7 @@ var overlay=document.getElementById('overlay');
 var W=800,H=560, DPR=1;
 function resize(){
   var r=canvas.getBoundingClientRect(); DPR=Math.min(2,window.devicePixelRatio||1);
-  W=Math.max(320,Math.round(r.width)); H=Math.max(440,Math.round(r.height));
+  W=Math.max(260,Math.round(r.width)); H=Math.max(320,Math.round(r.height));
   canvas.width=W*DPR; canvas.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
   if(platform){ repositionStatic(); }
 }
@@ -135,6 +149,7 @@ var aimX=0, current=null, nextColor=0, score=0, best=0, dropped=0;
 var wind={active:false,dir:0,strength:0,until:0,nextAt:0};
 var slowmoUntil=0, slowmoCooldown=0, camY=0, camTarget=0, shake=0;
 var soundOn=true, audioCtx=null, paused=false, lastTime=0, settledTimer=0, fallingBlob=null;
+var helpOpen=false, wasPausedBeforeHelp=false;
 var platW=118, platTop=0;
 
 function rand(a,b){return a+Math.random()*(b-a);}
@@ -226,7 +241,7 @@ function startGame(){
   wind={active:false,dir:0,strength:0,until:0,nextAt:performance.now()+rand(5000,8000)};
   slowmoUntil=0;
   overlay.classList.remove('show');
-  document.getElementById('pauseBtn').textContent='⏸ Pause';
+  document.getElementById('pauseBtn').textContent='⏸';
   initPhysics();
   repositionStatic();
   previewColor=pickColor();
@@ -414,7 +429,7 @@ function draw(now){
     var speedSquish=Math.min(0.3,Math.hypot(b.velocity.x,b.velocity.y)*0.025);
     drawBlob(b.position.x, b.position.y, rec.r, rec.color, Math.max(rec.squish,speedSquish), rec.seed, moodAll, b.angle);
   }
-  if(paused){
+  if(paused && !helpOpen){
     ctx.fillStyle='rgba(15,23,42,.45)'; ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#fff'; ctx.font='900 30px system-ui'; ctx.textAlign='center'; ctx.fillText('⏸ Paused',W/2,H/2);
   }
@@ -435,6 +450,7 @@ function setAimFromEvent(e){
 canvas.addEventListener('pointermove',setAimFromEvent);
 canvas.addEventListener('pointerdown',function(e){ setAimFromEvent(e); drop(); });
 window.addEventListener('keydown',function(e){
+  if(helpOpen){ if(e.key==='Escape') closeHelp(); return; }
   if(e.code==='Space'){ e.preventDefault(); if(state==='over'){startGame();} else drop(); }
   if(e.key==='ArrowLeft') aimX=Math.max(30,aimX-18);
   if(e.key==='ArrowRight') aimX=Math.min(W-30,aimX+18);
@@ -445,15 +461,21 @@ document.getElementById('restartBtn').addEventListener('click',function(){ start
 document.getElementById('againBtn').addEventListener('click',startGame);
 document.getElementById('pauseBtn').addEventListener('click',function(){
   if(state==='over') return; paused=!paused;
-  this.textContent=paused?'▶ Resume':'⏸ Pause';
+  this.textContent=paused?'▶':'⏸'; this.setAttribute('aria-label',paused?'Resume':'Pause');
 });
-document.getElementById('soundBtn').addEventListener('click',function(){ soundOn=!soundOn; this.textContent=soundOn?'🔊 Sound on':'🔇 Sound off'; if(soundOn) beep(660,0.08,'sine',0.1); });
+document.getElementById('soundBtn').addEventListener('click',function(){ soundOn=!soundOn; this.textContent=soundOn?'🔊':'🔇'; if(soundOn) beep(660,0.08,'sine',0.1); });
 function copyChallenge(){
   var txt='🫧 Jelly Stack challenge: I balanced '+best+' squishy blobs before my tower toppled. Think you can beat that without the wind getting you? 💨';
   if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){toast('Challenge copied — send it to a friend! 🏆');},function(){toast(txt);}); }
   else toast(txt);
 }
 document.getElementById('copyBtn').addEventListener('click',copyChallenge);
+var helpOverlay=document.getElementById('helpOverlay');
+function openHelp(){ helpOpen=true; wasPausedBeforeHelp=paused; paused=true; helpOverlay.classList.add('show'); }
+function closeHelp(){ helpOpen=false; helpOverlay.classList.remove('show'); paused=wasPausedBeforeHelp; document.getElementById('pauseBtn').textContent=paused?'▶':'⏸'; }
+document.getElementById('helpBtn').addEventListener('click',openHelp);
+document.getElementById('closeHelpBtn').addEventListener('click',closeHelp);
+helpOverlay.addEventListener('click',function(e){ if(e.target===helpOverlay) closeHelp(); });
 document.getElementById('copyBtn2').addEventListener('click',copyChallenge);
 
 // wait for Matter to load

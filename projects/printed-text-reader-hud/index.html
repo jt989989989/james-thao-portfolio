@@ -438,36 +438,83 @@
         .q-stem { font-size: 16.5px; }
         .answer-headline { font-size: 21px; }
       }
-    </style>
+    
+      /* ===== Full screen camera: controls are icons, everything else
+         (answers, text/teach, help) lives in overlay sheets. ===== */
+      html, body { height: 100dvh; overflow: hidden; }
+      .app { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; display: block; }
+      .stage { position: absolute; inset: 0; height: auto; border-radius: 0; box-shadow: none; }
+      .stage-placeholder { padding: 0; }
+      .ph-icon { font-size: 64px; opacity: .5; line-height: 1; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .hud-top { padding: calc(10px + env(safe-area-inset-top)) 12px 0; align-items: center; gap: 8px; }
+      .hud-icons { margin-left: auto; display: inline-flex; gap: 8px; pointer-events: auto; }
+      .iconbtn { position: relative; width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700;
+        color: var(--hud-ink); background: rgba(3,12,9,.62); border: 1px solid var(--hud-line); backdrop-filter: blur(3px); }
+      .iconbtn.has-results::after { content: ""; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px;
+        border-radius: 50%; background: var(--accent-bright); border: 2px solid rgba(3,12,9,.8); }
+      /* scan frame clears the icon bar + status line at the bottom */
+      .frame-corners, .hl-layer, .focus-layer { inset: 60px 12px 132px; }
+      .tap-bar { top: 60px; left: 12px; right: 12px; }
+      .answer-banner { left: 12px; right: 12px; bottom: 140px; max-height: 34%; }
+      .hud-status { display: block; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom));
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      #modePill, .frame-tag { display: none; }
+      .scanline { left: 16px; right: 16px; }
+      @keyframes sweep { from { top: 64px; } to { top: calc(100% - 140px); } }
+      /* bottom icon control bar, scan big in the middle */
+      .controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8;
+        display: flex; align-items: center; justify-content: center; gap: 14px;
+        padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+        background: linear-gradient(transparent, rgba(3,10,7,.72) 38%); }
+      .controls button { width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 22px;
+        color: var(--hud-ink); background: rgba(3,12,9,.66); border: 1px solid var(--hud-line); backdrop-filter: blur(3px); }
+      .controls button svg { width: 23px; height: 23px; }
+      .controls button.primary { flex: none; width: 72px; height: 72px; min-height: 72px;
+        background: var(--accent-bright); border-color: var(--accent-bright); color: #06231a; }
+      .controls button.primary svg { width: 32px; height: 32px; }
+      .controls button.toggle[aria-pressed="true"] { background: var(--accent-bright); border-color: var(--accent-bright); color: #06231a; }
+      /* overlay sheets */
+      .sheetov { position: fixed; inset: 0; z-index: 60; background: rgba(3,10,7,.55); display: flex; align-items: flex-end; justify-content: center; }
+      .sheetov[hidden] { display: none; }
+      .sheetcard { position: relative; background: var(--bg); color: var(--ink); width: min(720px, 100%);
+        max-height: 90dvh; overflow-y: auto; border-radius: 20px 20px 0 0;
+        padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+      .sheetx { position: sticky; top: 0; align-self: flex-end; z-index: 2; width: 38px; height: 38px; min-height: 38px;
+        padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+      .help-intro h1 { font-size: 26px; line-height: 1.15; margin: 0 46px 10px 0; }
+      .help-intro p { color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+      .help-intro .steps { justify-content: flex-start; }
+      .help-intro .steps span { border-color: var(--line); color: var(--muted); }
+      .help-intro .steps b { color: var(--accent); }
+      .sheetcard .controls-note { font-size: 13.5px; }
+      @media (max-width: 560px) { .stage { height: auto; min-height: 0; } }
+</style>
   </head>
   <body>
     <main class="app">
-      <!-- ===== Camera: reads the whole question + its choices ===== -->
       <section class="stage" id="stage" aria-label="Camera view">
         <video id="video" autoplay playsinline muted></video>
         <img class="photo" id="photoImg" alt="Photo of a printed question you chose" />
 
-        <div class="stage-placeholder" id="placeholder">
-          <h1>Point at the questions.<br />It solves each one.</h1>
-          <p>Fit the whole question <em>and</em> all of its A–D choices inside the green frame — the scan reads only what is inside that frame, nothing outside it. Anything else with words inside the frame (a paper on the desk, the edge of another page) gets photographed too, so fill the frame with the quiz itself where you can — the scanner keeps only the column the question and its choices sit in and throws the rest away. The scanner reads each question as one piece of writing, works out what it is asking, and highlights the best answer from that question's own choices right on the camera, with the reason why.</p>
-          <div class="steps">
-            <span><b>1</b>&nbsp; START CAMERA</span>
-            <span><b>2</b>&nbsp; FIT QUESTION + ALL CHOICES IN THE FRAME — OR USE TAP TO FOCUS</span>
-            <span><b>3</b>&nbsp; ANSWER HIGHLIGHTED ON THE CAMERA</span>
-          </div>
-          <p style="font-size:13px">Easier with tap-to-focus: turn it on below, tap the question on the camera to read just that, then tap the choices to read just those. Nothing else in the frame is read.</p>
-        </div>
+        <div class="stage-placeholder" id="placeholder" aria-hidden="true"><span class="ph-icon">📷</span></div>
 
         <div class="hud-top">
           <span class="hud-pill" id="modePill"><span class="dot"></span>QUESTION SOLVER</span>
           <span class="hud-pill mono" id="ocrPill">READER IDLE</span>
           <span class="hud-pill mono choices" id="choicesPill" hidden>CHOICES —</span>
+          <span class="hud-icons">
+            <button type="button" class="iconbtn" id="resultsBtn" data-open="ovResults" aria-label="Answers and text it read" title="Answers and text">📋</button>
+            <button type="button" class="iconbtn" data-open="ovHelp" aria-label="How it works" title="How it works">?</button>
+          </span>
         </div>
 
         <div class="frame-corners" id="scanFrame"><i></i><i></i><i></i><i></i><span class="frame-tag mono">ONLY TEXT INSIDE THIS FRAME IS READ</span></div>
         <div class="scanline"></div>
 
-        <div class="hud-status mono" id="hudStatus">Camera off — start the camera, upload a photo, or paste a question below.</div>
+        <div class="hud-status mono" id="hudStatus">Camera off.</div>
 
         <div class="focus-layer" id="focusLayer" hidden></div>
         <div class="tap-bar" id="tapBar" hidden>
@@ -480,32 +527,31 @@
         <div class="answer-banner" id="answerBanner" hidden></div>
       </section>
 
-      <!-- ===== One compact control bar ===== -->
       <div class="controls">
-        <button type="button" id="camBtn">
+        <button type="button" id="camBtn" aria-label="Start or stop camera" title="Camera">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span id="camBtnLabel">Start camera</span>
+          <span class="sr" id="camBtnLabel">Start camera</span>
         </button>
-        <button type="button" class="primary" id="captureBtn" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          Scan &amp; solve
-        </button>
-        <button type="button" class="toggle" id="tapBtn" aria-pressed="false" disabled>Tap to focus</button>
-        <button type="button" class="toggle" id="autoBtn" aria-pressed="false" disabled>Auto-scan</button>
-        <button type="button" id="uploadBtn">
+        <button type="button" id="uploadBtn" aria-label="Upload a photo" title="Photo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
-          Photo
+          <span class="sr">Photo</span>
         </button>
+        <button type="button" class="primary" id="captureBtn" disabled aria-label="Scan and solve" title="Scan &amp; solve">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <span class="sr">Scan &amp; solve</span>
+        </button>
+        <button type="button" class="toggle" id="tapBtn" aria-pressed="false" disabled aria-label="Tap to focus" title="Tap to focus">👆<span class="sr">Tap to focus</span></button>
+        <button type="button" class="toggle" id="autoBtn" aria-pressed="false" disabled aria-label="Auto-scan" title="Auto-scan">🔁<span class="sr">Auto-scan</span></button>
         <input type="file" id="fileInput" accept="image/*" hidden />
       </div>
-      <p class="controls-note" id="controlsNote">Reading happens on this device — the camera image is never uploaded. <strong>Tap to focus:</strong> turn it on, then tap the question on the camera (finger or mouse) to read only that area, then tap the choices to read only those — the two reads are combined and solved, with the answer highlighted on the camera as usual. Only the text inside the green frame is read in a normal scan: fit each question with all of its A–D choices inside it (move back a little rather than in close, so the choices fit too). Why did a scan used to pick up other text? Everything inside the frame is photographed — including papers on the desk beside the phone — and the reader returns all of it; the scanner now rebuilds the read from the words' positions and keeps only the lines that line up with the question's own column, so print beside the quiz no longer lands in the text box or the question. And a read is no longer called finished on the question alone: if the question read but its choices didn't, the scan keeps going — screen passes first, then a pass that crops to just the choice rows and reads those enlarged on their own — before it settles. Pointing at another screen? If the first read comes back unclear, the scan automatically re-reads the frame with a screen-cleanup pass that flattens glow and screen texture — hold steady and fill the frame. Every answer below is one of that question's own printed choices. Questions asked in words are solved too ("What is twelve divided by three?", "Mia shares 24 stickers equally among 4 friends") — and a story problem is answered even when its choices aren't in the frame ("A factory packs 480 juice boxes into packs of 24", "8 shelves, each holds 45 books"), with the worked answer shown right on the camera. The card highlights the question it read, and for word questions it marks the words it turned into a calculation and shows what it read them as. And because a ÷ can scan as a + when its dots are lost in screen glow, any + in a maths question is double-checked against the picture itself before it is trusted. The scanner is taught two anchors, the same way: a question begins at its printed number followed by a period ("2.") — and still counts when the scan loses that thin full stop ("2 Which…") — and its choices begin at the lettered lines that follow — A. B. C. D. — each choice keeping the letter printed beside it, in whatever order those lines arrive. The answers may shuffle around between attempts — the same answer can sit under a different letter on a retake — so the scanner never answers by letter or by position: it works out the answer's text (Ho-Oh, 36, Paris) from the question, then reports whatever letter that text is printed under in the scan in front of it, and highlights that choice where it actually sits. So the question is only the lines between its number and the first choice line, the choices are the lettered run after it, and everything else in the frame is left out: the quiz title and the "4/5" progress marker above the number, the hint text and the Back/Next buttons below the last choice, and any other print that happens to share the frame is never mistaken for the question or its choices. The question number itself is never treated as part of the maths. If a question is read but its choices aren't in the frame, you still get a suggested answer worked from the question alone, labelled as a suggestion. And if the question itself comes back garbled — words misread so it doesn't quite make sense — the scanner fills in the blanks: each word it doesn't recognise is swapped for the closest word it does know (from the question's own choices and its built-in banks), the card shows the filled-in question it used, and the solvers try again on that. If an answer still can't be confirmed after all that, the scanner offers its best guess as a SUGGESTED answer instead of nothing: on the camera it appears in the answer banner with an amber chip and the suggested choice is boxed in amber dashes (never the solid green of a confirmed answer), and on the card it is tagged SUGGESTED ANSWER — BEST GUESS, NOT CONFIRMED. And if the worked answer doesn't match any of that question's choices, the symbols and digits are re-analysed against the choices before anything is reported — a ÷ that read as + and a ? that read as an extra 7 are both retried the way the choices support (432 + 127 is re-read as 432 ÷ 12 when 36 is one of the choices). If the question and its choices still don't agree, the scan re-reads the frame with different treatments — a hard black-and-white pass, then flipped colours — and keeps whichever read makes them agree. So the answer the choices point to is the one you see, highlighted on the camera with the working that picked it shown on the highlighted choice. Every choice the scanner can see is outlined in blue on the camera as soon as it is found — solved or not — and a CHOICES SEEN pill at the top of the camera lists the letters it found, so you can tell it has located the multiple-choice section before it answers; the correct choice then gets the solid green box. On the live camera each scan first grabs a few frames in a burst and reads the sharpest one, because a shaky grab smears the letters — hold the phone steady (or brace it) and more questions read correctly the first time. And if a question and its choices still don't agree after every re-read, the scanner grabs a fresh frame and scans the question again before settling. If a read still gets the question or its choices wrong, you can teach it: in the text box below, select the lines that really are the question — or the lines that really are the choices — and tap the matching Mark button; it re-solves from your correction and keeps the answer highlighted on the camera. And when a question with choices can't be solved from what's on the phone (maths, the built-in fact and security banks, definitions), the scanner looks it up on Wikipedia — free, no account — checks each printed choice against what it finds, and labels that card "ANSWER FROM A WEB LOOKUP" so it's clear the answer was looked up, not calculated; maths is always worked out on the phone itself.</p>
+    </main>
 
-      <!-- ===== One card per question: its stem, its printed choices, its answer ===== -->
-      <p class="results-summary mono" id="resultsSummary" hidden></p>
+    <div class="sheetov" id="ovResults" hidden role="dialog" aria-modal="true" aria-label="Answers and text it read">
+  <div class="sheetcard">
+    <button type="button" class="sheetx" data-close aria-label="Close">×</button>
+<p class="results-summary mono" id="resultsSummary" hidden></p>
       <div class="qa-list" id="qaList" aria-live="polite"></div>
-
-      <!-- ===== Text it read: check a misread, fix it, re-solve ===== -->
-      <section class="text-card">
+<section class="text-card">
         <p class="card-title">TEXT IT READ — CORRECT IT &amp; RE-SOLVE</p>
         <textarea id="textInput" placeholder="The questions and their choices will appear here after a scan. You can also paste questions yourself — one or several at a time — then tap Solve. Each question gets its own answer below."></textarea>
         <p class="detect-meta mono" id="detectMeta"></p>
@@ -540,7 +586,23 @@
           <button type="button" data-sample="cissp-rbac">CISSP · access control</button>
         </div>
       </section>
-    </main>
+  </div>
+</div>
+
+    <div class="sheetov" id="ovHelp" hidden role="dialog" aria-modal="true" aria-label="How it works">
+  <div class="sheetcard">
+    <button type="button" class="sheetx" data-close aria-label="Close">×</button>
+<div class="help-intro"><h1>Point at the questions.<br />It solves each one.</h1>
+          <p>Fit the whole question <em>and</em> all of its A–D choices inside the green frame — the scan reads only what is inside that frame, nothing outside it. Anything else with words inside the frame (a paper on the desk, the edge of another page) gets photographed too, so fill the frame with the quiz itself where you can — the scanner keeps only the column the question and its choices sit in and throws the rest away. The scanner reads each question as one piece of writing, works out what it is asking, and highlights the best answer from that question's own choices right on the camera, with the reason why.</p>
+          <div class="steps">
+            <span><b>1</b>&nbsp; START CAMERA</span>
+            <span><b>2</b>&nbsp; FIT QUESTION + ALL CHOICES IN THE FRAME — OR USE TAP TO FOCUS</span>
+            <span><b>3</b>&nbsp; ANSWER HIGHLIGHTED ON THE CAMERA</span>
+          </div>
+          <p style="font-size:13px">Easier with tap-to-focus: turn it on with 👆, tap the question on the camera to read just that, then tap the choices to read just those. Nothing else in the frame is read.</p></div>
+<p class="controls-note" id="controlsNote">Reading happens on this device — the camera image is never uploaded. <strong>Tap to focus:</strong> turn it on, then tap the question on the camera (finger or mouse) to read only that area, then tap the choices to read only those — the two reads are combined and solved, with the answer highlighted on the camera as usual. Only the text inside the green frame is read in a normal scan: fit each question with all of its A–D choices inside it (move back a little rather than in close, so the choices fit too). Why did a scan used to pick up other text? Everything inside the frame is photographed — including papers on the desk beside the phone — and the reader returns all of it; the scanner now rebuilds the read from the words' positions and keeps only the lines that line up with the question's own column, so print beside the quiz no longer lands in the text box or the question. And a read is no longer called finished on the question alone: if the question read but its choices didn't, the scan keeps going — screen passes first, then a pass that crops to just the choice rows and reads those enlarged on their own — before it settles. Pointing at another screen? If the first read comes back unclear, the scan automatically re-reads the frame with a screen-cleanup pass that flattens glow and screen texture — hold steady and fill the frame. Every answer below is one of that question's own printed choices. Questions asked in words are solved too ("What is twelve divided by three?", "Mia shares 24 stickers equally among 4 friends") — and a story problem is answered even when its choices aren't in the frame ("A factory packs 480 juice boxes into packs of 24", "8 shelves, each holds 45 books"), with the worked answer shown right on the camera. The card highlights the question it read, and for word questions it marks the words it turned into a calculation and shows what it read them as. And because a ÷ can scan as a + when its dots are lost in screen glow, any + in a maths question is double-checked against the picture itself before it is trusted. The scanner is taught two anchors, the same way: a question begins at its printed number followed by a period ("2.") — and still counts when the scan loses that thin full stop ("2 Which…") — and its choices begin at the lettered lines that follow — A. B. C. D. — each choice keeping the letter printed beside it, in whatever order those lines arrive. The answers may shuffle around between attempts — the same answer can sit under a different letter on a retake — so the scanner never answers by letter or by position: it works out the answer's text (Ho-Oh, 36, Paris) from the question, then reports whatever letter that text is printed under in the scan in front of it, and highlights that choice where it actually sits. So the question is only the lines between its number and the first choice line, the choices are the lettered run after it, and everything else in the frame is left out: the quiz title and the "4/5" progress marker above the number, the hint text and the Back/Next buttons below the last choice, and any other print that happens to share the frame is never mistaken for the question or its choices. The question number itself is never treated as part of the maths. If a question is read but its choices aren't in the frame, you still get a suggested answer worked from the question alone, labelled as a suggestion. And if the question itself comes back garbled — words misread so it doesn't quite make sense — the scanner fills in the blanks: each word it doesn't recognise is swapped for the closest word it does know (from the question's own choices and its built-in banks), the card shows the filled-in question it used, and the solvers try again on that. If an answer still can't be confirmed after all that, the scanner offers its best guess as a SUGGESTED answer instead of nothing: on the camera it appears in the answer banner with an amber chip and the suggested choice is boxed in amber dashes (never the solid green of a confirmed answer), and on the card it is tagged SUGGESTED ANSWER — BEST GUESS, NOT CONFIRMED. And if the worked answer doesn't match any of that question's choices, the symbols and digits are re-analysed against the choices before anything is reported — a ÷ that read as + and a ? that read as an extra 7 are both retried the way the choices support (432 + 127 is re-read as 432 ÷ 12 when 36 is one of the choices). If the question and its choices still don't agree, the scan re-reads the frame with different treatments — a hard black-and-white pass, then flipped colours — and keeps whichever read makes them agree. So the answer the choices point to is the one you see, highlighted on the camera with the working that picked it shown on the highlighted choice. Every choice the scanner can see is outlined in blue on the camera as soon as it is found — solved or not — and a CHOICES SEEN pill at the top of the camera lists the letters it found, so you can tell it has located the multiple-choice section before it answers; the correct choice then gets the solid green box. On the live camera each scan first grabs a few frames in a burst and reads the sharpest one, because a shaky grab smears the letters — hold the phone steady (or brace it) and more questions read correctly the first time. And if a question and its choices still don't agree after every re-read, the scanner grabs a fresh frame and scans the question again before settling. If a read still gets the question or its choices wrong, you can teach it: in the 📋 panel, select the lines that really are the question — or the lines that really are the choices — and tap the matching Mark button; it re-solves from your correction and keeps the answer highlighted on the camera. And when a question with choices can't be solved from what's on the phone (maths, the built-in fact and security banks, definitions), the scanner looks it up on Wikipedia — free, no account — checks each printed choice against what it finds, and labels that card "ANSWER FROM A WEB LOOKUP" so it's clear the answer was looked up, not calculated; maths is always worked out on the phone itself.</p>
+  </div>
+</div>
 
 <script>
       "use strict";
@@ -586,7 +648,7 @@
       function startCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setStatus("Camera isn't available in this browser view — upload a photo or paste the text instead.");
-          $("controlsNote").textContent = "Camera isn't available here. The Upload photo and paste-text paths below work the same way.";
+          $("controlsNote").textContent = "Camera isn't available here. The Upload photo and paste-text paths in the 📋 panel work the same way.";
           return;
         }
         navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
@@ -1498,7 +1560,7 @@
         textInput.value = text;
         var anyOpts = splitQuestions(text).some(function (b) { return !!parseOptions(b); });
         textMeta.textContent = "Read confidence ~" + conf + "% · " + text.length + " characters" +
-          (fracFixed ? " · Fixed " + fracFixed + " fraction misread" + (fracFixed > 1 ? "s" : "") + " (like V4 → 1/4) — worth a quick check below." : "") +
+          (fracFixed ? " · Fixed " + fracFixed + " fraction misread" + (fracFixed > 1 ? "s" : "") + " (like V4 → 1/4) — worth a quick check in the 📋 panel." : "") +
           (extraNote || "") +
           (anyOpts ? "" : " — no A–D choices were read in this frame. If the page has choices, fit all of them inside the green frame and scan again; a plain question (like 12 × 6) is still solved on its own below.") +
           (conf < 60 ? " Low confidence — check the text for misreads before trusting the answers." : "");
@@ -1740,7 +1802,7 @@
           setStatus("Couldn't read that frame clearly — hold steady, cut glare, and make sure the question and all its choices fill the frame.");
           if (best && best.text) {
             textInput.value = best.text;
-            textMeta.textContent = "The best read it could manage is in the box below — it wasn't clear enough to trust as an answer. Fix any wrong words there and tap Solve, or scan again.";
+            textMeta.textContent = "The best read it could manage is in the 📋 panel — it wasn't clear enough to trust as an answer. Fix any wrong words there and tap Solve, or scan again.";
             updateDetectSummary();
           }
           buildCards([]);
@@ -1815,9 +1877,9 @@
           });
         }).catch(function (err) {
           if (err && err.message === "read timed out") resetWorker();
-          setStatus("That read didn't finish — tap Scan & solve to try again, or paste the questions below.");
+          setStatus("That read didn't finish — tap Scan & solve to try again, or paste the questions in the 📋 panel.");
           buildCards([]);
-          showAnswer(0, { status: "cant", headline: "That read didn't finish", detail: "The reader was still loading or stalled. It has been reset — tap Scan & solve once more. Pasting the questions in the text box below and tapping Solve also works, and the samples below answer instantly." });
+          showAnswer(0, { status: "cant", headline: "That read didn't finish", detail: "The reader was still loading or stalled. It has been reset — tap Scan & solve once more. Pasting the questions in the 📋 panel and tapping Solve also works, and the samples below answer instantly." });
         }).then(function () {
           ocrBusy = false;
           stage.classList.remove("scanning");
@@ -2043,7 +2105,7 @@
       }
       stage.addEventListener("click", function (e) {
         if (!tapMode) return;
-        if (e.target && e.target.closest && e.target.closest(".tap-bar")) return;
+        if (e.target && e.target.closest && e.target.closest(".tap-bar, .hud-icons")) return;
         handleTap(e.clientX, e.clientY);
       });
 
@@ -3204,7 +3266,7 @@
           status: "uncertain",
           headline: "That + might really be a ÷",
           detail: "Worked as +, the answer is " + hit.letter + " · " + hit.text + " (" + fmtNum(a) + " + " + fmtNum(b) + " = " + fmtNum(ma.value) + "). If the symbol on the page is ÷, the answer is " + alt.letter + " · " + alt.text + " (" + fmtNum(a) + " ÷ " + fmtNum(b) + " = " + fmtMathValue(altVal) + "). A ÷ photographed off a screen can lose its dots and read as +.",
-          flag: "⚠ Check the symbol in the question on the page — + and ÷ give different answers here, and both are among the choices. If it is ÷, change the + to ÷ in the text box below and tap Solve.",
+          flag: "⚠ Check the symbol in the question on the page — + and ÷ give different answers here, and both are among the choices. If it is ÷, change the + to ÷ in the 📋 panel and tap Solve.",
           maybe: [hit.letter, alt.letter]
         };
       }
@@ -3286,7 +3348,7 @@
         return {
           status: "solved", letter: f.hit.letter, headline: f.hit.text,
           detail: "As first read, " + prettyExpr(expr) + " = " + fmtNum(ma.value) + " — not one of the choices. Re-analysed against the choices: " + prettyExpr(f.expr) + " = " + fmtMathValue(f.value) + ", which is choice " + f.hit.letter + ". A symbol or a digit was most likely misread in the scan — a ÷ photographed off a screen can lose its dots and read as +, and a question's closing ? can read as an extra 7 on its last number.",
-          flag: "⚠ This answer matched only after re-analysing a symbol against the choices. If the symbol on the page really is the first-read one, fix it in the text box below and tap Solve."
+          flag: "⚠ This answer matched only after re-analysing a symbol against the choices. If the symbol on the page really is the first-read one, fix it in the 📋 panel and tap Solve."
         };
       }
 
@@ -3322,7 +3384,7 @@
           status: "uncertain", maybe: [f.hit.letter],
           headline: "Best fit: " + f.hit.letter + " · " + f.hit.text,
           detail: "The question itself didn't read clearly, so its numbers were re-analysed against the choices: of every combination of those numbers, only " + f.label + " = " + fmtMathValue(f.value) + " lands on a printed choice.",
-          flag: "⚠ Best fit only — the question text wasn't recognised. Re-scan it (fill the frame, hold steady) or fix its text in the box below and tap Solve to be sure."
+          flag: "⚠ Best fit only — the question text wasn't recognised. Re-scan it (fill the frame, hold steady) or fix its text in the 📋 panel and tap Solve to be sure."
         };
       }
 
@@ -4022,7 +4084,7 @@
             return {
               status: "cant",
               headline: "Read it — no confident answer found",
-              detail: "The question and its " + opts.length + " options were read and are in the text box below. It was checked as math, vocabulary and general knowledge" + (repaired ? ", and the garbled words were filled in as best they could be (shown on the card)" : "") + ", but nothing — not even a guess — stood out. Check for misread words and tap Solve again."
+              detail: "The question and its " + opts.length + " options were read and are in the 📋 panel. It was checked as math, vocabulary and general knowledge" + (repaired ? ", and the garbled words were filled in as best they could be (shown on the card)" : "") + ", but nothing — not even a guess — stood out. Check for misread words and tap Solve again."
             };
           });
         }
@@ -4237,7 +4299,7 @@
             // the numbers were almost certainly misread. Never let the
             // reference lookup guess a printed number for it — flag it.
             if (looksLikeArithmetic(qStem)) {
-              return { status: "uncertain", headline: "That is a maths question — but its numbers didn't read cleanly", detail: "The question and its " + mc.options.length + " options were read, but no clean calculation could be made from them, so no answer is picked rather than a guessed one.", flag: "⚠ Check the numbers in the text box below — fix any misread digit or symbol (× often reads as x, which is fine) — and tap Solve again." };
+              return { status: "uncertain", headline: "That is a maths question — but its numbers didn't read cleanly", detail: "The question and its " + mc.options.length + " options were read, but no clean calculation could be made from them, so no answer is picked rather than a guessed one.", flag: "⚠ Check the numbers in the 📋 panel — fix any misread digit or symbol (× often reads as x, which is fine) — and tap Solve again." };
             }
             // General knowledge, reference lookup — scores the printed options
             return solveMcWiki(qStem, mc.options).then(function (w) {
@@ -4305,7 +4367,7 @@
             // SUGGESTED answer, labelled a guess — not a certainty.
             var repaired = fillInQuestion(trimmed, null);
             if (!repaired) {
-              return { status: "cant", headline: "Read it — no confident answer found", detail: "The question was read and checked against the fact bank and a reference source, but no clear answer came back. The text is in the box below — fix any misread words and tap Solve again, or add A–D options if it is a multiple-choice question." };
+              return { status: "cant", headline: "Read it — no confident answer found", detail: "The question was read and checked against the fact bank and a reference source, but no clear answer came back. The text is in the 📋 panel — fix any misread words and tap Solve again, or add A–D options if it is a multiple-choice question." };
             }
             var factFilled = findFact(repaired);
             if (factFilled) return { status: "solved", via: "device", headline: factFilled.a, detail: factFilled.r, filledIn: repaired };
@@ -4317,14 +4379,14 @@
                 w2.flag = "SUGGESTED ANSWER — the question read garbled and its choices weren't detected, so this is a best guess from the filled-in question (shown on the card), not a confirmed answer.";
                 return w2;
               }
-              return { status: "cant", headline: "Read it — no confident answer found", detail: "The question was read and checked against the fact bank and a reference source, and its garbled words were filled in as best they could be (shown on the card), but no clear answer came back. The text is in the box below — fix any misread words and tap Solve again, or add A–D options if it is a multiple-choice question.", filledIn: repaired };
+              return { status: "cant", headline: "Read it — no confident answer found", detail: "The question was read and checked against the fact bank and a reference source, and its garbled words were filled in as best they could be (shown on the card), but no clear answer came back. The text is in the 📋 panel — fix any misread words and tap Solve again, or add A–D options if it is a multiple-choice question.", filledIn: repaired };
             });
           });
         }
         return Promise.resolve({
           status: "cant",
           headline: "Read it — no confident answer found",
-          detail: "This answers multiple-choice questions in any subject, arithmetic, simple solve-for-x, and word definitions. The text it read is in the box below — if numbers or a word were misread, fix them and tap Solve again."
+          detail: "This answers multiple-choice questions in any subject, arithmetic, simple solve-for-x, and word definitions. The text it read is in the 📋 panel — if numbers or a word were misread, fix them and tap Solve again."
         });
       }
 
@@ -4468,20 +4530,20 @@
         buildCards(blocks);
         var jobs = blocks.map(function (raw, idx) {
           return solve(raw).then(function (res) { showAnswer(idx, res); })
-            .catch(function () { showAnswer(idx, { status: "cant", headline: "Couldn't solve this one", detail: "Check its text in the box below for misreads and tap Solve again." }); });
+            .catch(function () { showAnswer(idx, { status: "cant", headline: "Couldn't solve this one", detail: "Check its text in the 📋 panel for misreads and tap Solve again." }); });
         });
         return Promise.all(jobs).then(function () {
           var solved = currentBlocks.filter(function (b) { return b.result && b.result.status === "solved"; }).length;
           var suggested = currentBlocks.filter(function (b) { return b.result && b.result.status === "suggested"; }).length;
           renderAnswerOverlay();
           if (blocks.length > 1) {
-            setStatus("Read complete — " + blocks.length + " questions found, " + solved + " solved" + (suggested ? ", " + suggested + " with a suggested answer (best guess, in amber)" : "") + ". Each answer is highlighted on the camera and picked out under its own question below.");
+            setStatus("Read complete — " + blocks.length + " questions found, " + solved + " solved" + (suggested ? ", " + suggested + " with a suggested answer (best guess, in amber)" : "") + ". Each answer is highlighted on the camera and picked out under its own question in the 📋 panel.");
           } else if (solved) {
-            setStatus("Solved — the answer is highlighted on the camera and picked out below.");
+            setStatus("Solved — the answer is highlighted on the camera and picked out in the 📋 panel.");
           } else if (suggested) {
-            setStatus("No certain answer — but a suggested answer (best guess) is shown in amber on the camera and picked out below.");
+            setStatus("No certain answer — but a suggested answer (best guess) is shown in amber on the camera and picked out in the 📋 panel.");
           } else {
-            setStatus("Read complete — see below.");
+            setStatus("Read complete — tap 📋 for the cards.");
           }
         });
       }
@@ -4605,10 +4667,10 @@
       function setAutoScan(on) {
         autoScan = on;
         autoBtn.setAttribute("aria-pressed", on ? "true" : "false");
-        autoBtn.textContent = on ? "Auto-scan on" : "Auto-scan";
+        autoBtn.setAttribute("aria-label", on ? "Auto-scan on" : "Auto-scan"); autoBtn.title = on ? "Auto-scan on" : "Auto-scan";
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
         if (on) {
-          setStatus("Auto-scan on — reading each question in frame and solving it below.");
+          setStatus("Auto-scan on — reading each question in frame and solving it on the camera.");
           autoTimer = setInterval(autoScanPass, 1400);
           autoScanPass();
         }
@@ -4659,8 +4721,36 @@
         else setTimeout(warmUpReader, 1200);
       } else {
         setOcrPill("READER OFFLINE");
-        setStatus("The reading library didn't load — paste text below and tap Solve, or reload.");
+        setStatus("The reading library didn't load — paste text in the 📋 panel and tap Solve, or reload.");
       }
+    </script>
+  
+    <script>
+      /* Icon overlay sheets + a dot on 📋 when new answer cards land. */
+      (function () {
+        if (typeof document === "undefined" || !document.body || !document.querySelectorAll) return;
+        function closeAll() { var ovs = document.querySelectorAll(".sheetov"); for (var i = 0; i < ovs.length; i++) ovs[i].hidden = true; }
+        var openers = document.querySelectorAll("[data-open]");
+        for (var i = 0; i < openers.length; i++) (function (btn) {
+          btn.addEventListener("click", function () {
+            var ov = document.getElementById(btn.getAttribute("data-open"));
+            if (ov) { closeAll(); ov.hidden = false; btn.classList.remove("has-results"); }
+          });
+        })(openers[i]);
+        var closers = document.querySelectorAll("[data-close]");
+        for (var j = 0; j < closers.length; j++) closers[j].addEventListener("click", closeAll);
+        var ovs = document.querySelectorAll(".sheetov");
+        for (var k = 0; k < ovs.length; k++) (function (ov) {
+          ov.addEventListener("click", function (e) { if (e.target === ov) ov.hidden = true; });
+        })(ovs[k]);
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+        var qa = document.getElementById("qaList"), rb = document.getElementById("resultsBtn"), rov = document.getElementById("ovResults");
+        if (qa && rb && rov && typeof MutationObserver !== "undefined") {
+          new MutationObserver(function () {
+            if (qa.children.length && rov.hidden) rb.classList.add("has-results");
+          }).observe(qa, { childList: true });
+        }
+      })();
     </script>
   </body>
 </html>

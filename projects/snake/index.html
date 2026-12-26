@@ -2,46 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Snake — James Thao Portfolio</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; background: #222; overflow: hidden;
+  html, body { height: 100%; height: 100dvh; background: #1b2b1b; overflow: hidden;
     font-family: -apple-system, "Segoe UI", Arial, sans-serif;
     -webkit-tap-highlight-color: transparent; }
-  #wrap { position: relative; width: 100%; height: 100%;
-    display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; background: #1b2b1b; touch-action: none; }
-  #hud { position: absolute; top: 10px; left: 0; right: 0; text-align: center;
-    color: #fff; font-size: 15px; font-weight: bold;
-    text-shadow: 0 2px 0 rgba(0,0,0,.35); pointer-events: none; }
+  #wrap { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; background: #1b2b1b; touch-action: none; }
+  .icon-btn { position: absolute; top: calc(10px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right)); width: 38px; height: 38px;
+    border: 0; border-radius: 50%; background: rgba(0,0,0,.4); color: #fff;
+    font-size: 20px; font-weight: bold; cursor: pointer; z-index: 3; }
+  .overlay { position: absolute; inset: 0; z-index: 4; display: flex;
+    align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
+  .overlay[hidden] { display: none; }
+  .card { position: relative; width: min(320px, calc(100vw - 40px));
+    background: rgba(15,25,15,.94); color: #fff; border-radius: 16px;
+    padding: 26px 22px; text-align: center; font-size: 16px; line-height: 1.6; }
+  .card .close { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: transparent; color: #fff;
+    font-size: 20px; cursor: pointer; }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <canvas id="game" width="400" height="400"></canvas>
-  <div id="hud">Swipe or use arrow keys to steer</div>
+  <canvas id="game"></canvas>
+  <button class="icon-btn" id="helpBtn" type="button" aria-label="Help">?</button>
+  <div class="overlay" id="help" hidden>
+    <div class="card">
+      <button class="close" id="helpClose" type="button" aria-label="Close">&times;</button>
+      <p>Tap to start. Swipe or use the arrow keys to steer.</p>
+      <p>Eat the red squares. Do not hit the walls or yourself.</p>
+    </div>
+  </div>
 </div>
 <script>
 "use strict";
 // Snake — plain shapes and flat colours only.
 // No copied art, sprites, or trademarked assets: the snake is green
 // squares, the food is a red square, the board is a flat dark grid.
+// The board is the whole viewport: 20 columns, and as many rows as the
+// window shape needs, so it fills a phone in portrait with no bars.
 
 // ---- pure game logic (no DOM) so it can be tested headlessly ----
 var COLS = 20;
-var ROWS = 20;
+var ROWS = 20; // resize() adjusts this to the window shape
 var START_SPEED_MS = 150;   // ms per step at start
 var MIN_SPEED_MS = 70;      // fastest the snake ever gets
 var SPEED_STEP_MS = 4;      // ms faster per food eaten
 
 function createGame() {
+  var midY = Math.floor(ROWS / 2);
   return {
     state: "ready", // ready | playing | over
-    snake: [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }],
+    snake: [{ x: 10, y: midY }, { x: 9, y: midY }, { x: 8, y: midY }],
     dir: { x: 1, y: 0 },
     queuedDir: null,
-    food: { x: 15, y: 10 },
+    food: { x: 15, y: midY },
     score: 0,
     best: 0,
     speedMs: START_SPEED_MS
@@ -138,18 +157,43 @@ var Snake = {
 // ---- browser / rendering layer ----
 var canvas = document.getElementById("game");
 var ctx = canvas.getContext("2d");
-var hud = document.getElementById("hud");
-var CELL = 400 / COLS;
+var help = document.getElementById("help");
+var W = 400, H = 400, cellW = 20, cellH = 20;
+var game = null;
 
 function resize() {
-  var scale = Math.min(window.innerWidth / 400, window.innerHeight / 400);
-  canvas.style.width = Math.floor(400 * scale) + "px";
-  canvas.style.height = Math.floor(400 * scale) + "px";
+  W = window.innerWidth;
+  H = window.innerHeight;
+  // Rows follow the window shape so cells stay square and the board
+  // covers the full screen in portrait or landscape.
+  ROWS = Math.max(10, Math.round(COLS * H / W));
+  Snake.ROWS = ROWS;
+  cellW = W / COLS;
+  cellH = H / ROWS;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(W * dpr);
+  canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (game) {
+    // Keep everything on the board if the shape changed mid game.
+    game.snake.forEach(function (s) {
+      s.x = Math.max(0, Math.min(COLS - 1, s.x));
+      s.y = Math.max(0, Math.min(ROWS - 1, s.y));
+    });
+    game.food.x = Math.max(0, Math.min(COLS - 1, game.food.x));
+    game.food.y = Math.max(0, Math.min(ROWS - 1, game.food.y));
+    if (game.state === "ready") {
+      var best = game.best;
+      game = createGame();
+      game.best = best;
+    }
+  }
+  if (game) draw();
 }
 window.addEventListener("resize", resize);
 resize();
 
-var game = createGame();
+game = createGame();
 try { game.best = parseInt(localStorage.getItem("snake-best") || "0", 10) || 0; }
 catch (e) { game.best = 0; }
 
@@ -158,76 +202,79 @@ function saveBest() {
 }
 
 function tap() {
-  if (game.state === "ready") {
+  if (!help.hidden) return;
+  if (game.state === "ready" || game.state === "over") {
     game = startGame(game);
-  } else if (game.state === "over") {
-    game = startGame(game);
+    draw();
   }
 }
 
 function draw() {
   // Board.
   ctx.fillStyle = "#1b2b1b";
-  ctx.fillRect(0, 0, 400, 400);
+  ctx.fillRect(0, 0, W, H);
   // Faint checkerboard so the grid reads on a phone.
   ctx.fillStyle = "#1e3120";
   for (var gx = 0; gx < COLS; gx++) {
     for (var gy = 0; gy < ROWS; gy++) {
-      if ((gx + gy) % 2 === 0) ctx.fillRect(gx * CELL, gy * CELL, CELL, CELL);
+      if ((gx + gy) % 2 === 0) ctx.fillRect(gx * cellW, gy * cellH, cellW, cellH);
     }
   }
 
   // Food: flat red square.
   ctx.fillStyle = "#e53935";
-  ctx.fillRect(game.food.x * CELL + 2, game.food.y * CELL + 2, CELL - 4, CELL - 4);
+  ctx.fillRect(game.food.x * cellW + 2, game.food.y * cellH + 2, cellW - 4, cellH - 4);
 
   // Snake: head a brighter green, body flat green.
   for (var i = game.snake.length - 1; i >= 0; i--) {
     var s = game.snake[i];
     ctx.fillStyle = i === 0 ? "#8bc34a" : "#4caf50";
-    ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
+    ctx.fillRect(s.x * cellW + 1, s.y * cellH + 1, cellW - 2, cellH - 2);
   }
 
-  // Score.
+  // Minimal HUD: score and best in the top corners.
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 20px Arial, sans-serif";
+  ctx.font = "bold 16px Arial, sans-serif";
+  ctx.shadowColor = "rgba(0,0,0,.6)";
+  ctx.shadowBlur = 4;
   ctx.textAlign = "left";
-  ctx.fillText("Score: " + game.score, 10, 26);
+  ctx.fillText("Score: " + game.score, 12, 26);
   ctx.textAlign = "right";
-  ctx.fillText("Best: " + game.best, 390, 26);
+  ctx.fillText("Best: " + game.best, W - 56, 26);
+  ctx.shadowBlur = 0;
 
   if (game.state === "ready") {
-    ctx.fillStyle = "rgba(0,0,0,.45)";
-    ctx.fillRect(40, 140, 320, 130);
+    // Play symbol in a circle: tap to start, no wording.
+    ctx.fillStyle = "rgba(0,0,0,.4)";
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, 44, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 30px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("SNAKE", 200, 185);
-    ctx.font = "16px Arial, sans-serif";
-    ctx.fillText("Swipe or use arrow keys to steer", 200, 218);
-    ctx.fillText("Eat the red squares — don't hit the", 200, 242);
-    ctx.fillText("walls or yourself. Tap to start.", 200, 262);
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 14, H / 2 - 20);
+    ctx.lineTo(W / 2 + 22, H / 2);
+    ctx.lineTo(W / 2 - 14, H / 2 + 20);
+    ctx.closePath();
+    ctx.fill();
   }
 
   if (game.state === "over") {
     saveBest();
+    var pw = Math.min(300, W - 40);
+    var px = (W - pw) / 2;
+    var py = H / 2 - 75;
     ctx.fillStyle = "rgba(0,0,0,.55)";
-    ctx.fillRect(50, 140, 300, 150);
+    ctx.fillRect(px, py, pw, 150);
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 30px Arial, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("GAME OVER", 200, 185);
+    ctx.fillText("GAME OVER", W / 2, py + 45);
     ctx.font = "20px Arial, sans-serif";
-    ctx.fillText("Score: " + game.score, 200, 222);
-    ctx.fillText("Best: " + game.best, 200, 250);
+    ctx.fillText("Score: " + game.score, W / 2, py + 82);
+    ctx.fillText("Best: " + game.best, W / 2, py + 110);
     ctx.font = "16px Arial, sans-serif";
-    ctx.fillText("Tap / click / Space to play again", 200, 276);
+    ctx.fillText("Tap / click / Space to play again", W / 2, py + 136);
   }
-
-  hud.textContent = game.state === "over"
-    ? "Game over — tap to play again"
-    : (game.state === "ready" ? "Tap to start — swipe or arrow keys to steer"
-      : "Score: " + game.score + "  ·  Best: " + game.best);
 }
 
 // Game loop driven by a timer so speed can ramp up as you eat.
@@ -235,7 +282,7 @@ var timer = null;
 function schedule() {
   clearTimeout(timer);
   timer = setTimeout(function () {
-    if (game.state === "playing") {
+    if (game.state === "playing" && help.hidden) {
       step(game);
       if (game.state === "over") saveBest();
     }
@@ -281,6 +328,13 @@ canvas.addEventListener("pointerdown", function (e) {
   if (e.pointerType === "mouse") tap();
 });
 canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+var helpBtn = document.getElementById("helpBtn");
+helpBtn.addEventListener("click", function () { help.hidden = false; helpBtn.blur(); });
+document.getElementById("helpClose").addEventListener("click", function () { help.hidden = true; });
+help.addEventListener("pointerdown", function (e) {
+  if (e.target === help) help.hidden = true;
+});
 
 draw();
 schedule();
