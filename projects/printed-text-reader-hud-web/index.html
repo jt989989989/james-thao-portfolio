@@ -15,12 +15,12 @@ main{position:relative;width:100vw;height:100svh;max-width:none;margin:0;padding
 <div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="guide" id="guide"></div><div class="hud" id="hud">CAMERA OFF</div><div class="placeholder" id="placeholder">Tap Start to open the full-screen camera. Frame one question and its choices.</div></div>
 <div class="answer-card" id="answerCard" hidden><p class="answer-question" id="answerQuestion"></p><p class="answer-main" id="answerMain"></p><p class="answer-explanation" id="answerExplanation"></p><div class="answer-meta" id="answerMeta"></div></div>
 <div class="controls"><button class="btn primary" id="start">Start camera</button><button class="btn" id="scan" disabled>Scan question</button></div>
-<div class="status" id="status">Camera is off.</div>
+<div class="status" id="status">Scan sends an image and text to the AI service.</div>
 </main>
 <script type="module">
 const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),ctx=overlay.getContext('2d');
 const AI_ENDPOINT='https://printed-text-reader-hud-api.jt989989989.workers.dev/analyze'; // Replace after deploying the Cloudflare Worker.
-let stream=null,worker=null,busy=false,last=null,aiBusy=false,lastAiKey='',selectedRegion=-1;
+let stream=null,worker=null,busy=false,last=null,aiBusy=false,selectedRegion=-1;
 function status(s){$('status').textContent=s}
 function resizeOverlay(){const r=overlay.getBoundingClientRect(),d=window.devicePixelRatio||1;overlay.width=Math.round(r.width*d);overlay.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);paint()}
 window.addEventListener('resize',resizeOverlay);
@@ -30,7 +30,7 @@ async function startCamera(){
   if(!window.isSecureContext)throw Error('Camera requires a secure HTTPS page. Open this link directly in Safari.');
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera API unavailable. Use the Safari app rather than an in-app browser.');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  video.srcObject=stream;await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return}const timer=setTimeout(()=>reject(Error('Camera opened but no video frames arrived. Check Safari camera permission and reload the page.')),10000);video.onloadeddata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(Error('The camera stream could not be displayed by this browser.'))}});await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('start').textContent='Camera ready';status('Rear camera ready. Frame one question plus every choice.');$('hud').textContent='CAMERA ON · OCR READY';
+  video.srcObject=stream;await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return}const timer=setTimeout(()=>reject(Error('Camera opened but no video frames arrived. Check Safari camera permission and reload the page.')),10000);video.onloadeddata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(Error('The camera stream could not be displayed by this browser.'))}});await video.play();$('placeholder').hidden=true;$('scan').disabled=false;$('start').textContent='Camera ready';status('Scan sends the framed image and text to the AI service.');$('hud').textContent='CAMERA ON · OCR READY';
  }catch(e){$('start').disabled=false;status((e.name||'Camera error')+': '+e.message);$('placeholder').hidden=false;$('placeholder').textContent=e.message}
 }
 async function getWorker(){
@@ -97,67 +97,74 @@ function paint(){
  const mapX=x=>(crop.x+x/scale)*coverScale+offsetX,mapY=y=>(crop.y+y/scale)*coverScale+offsetY;
  for(const l of lines){
   const s=l.text.trim(),q=last.model.prompt&&l===last.model.prompt,c=last.model.choices.find(o=>o.lines.includes(l));
-  if(!q&&!c)continue;
-  const color=q?'#facc15':'#f3c66b',x=mapX(l.bbox.x0),y=mapY(l.bbox.y0),w=mapX(l.bbox.x1)-x,h=mapY(l.bbox.y1)-y;
-  ctx.lineWidth=q?2.8:1.8;ctx.strokeStyle=color;ctx.fillStyle=q?'#facc1522':'#f3c66b18';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
-  const tag=(q?'QUESTION':'OPTION '+c.label)+' · '+Math.round(l.confidence)+'%';ctx.font='bold 10px -apple-system,sans-serif';const tw=ctx.measureText(tag).width+10;ctx.fillStyle=color;ctx.fillRect(x,Math.max(0,y-15),tw,14);ctx.fillStyle='#06111a';ctx.fillText(tag,x+5,Math.max(10,y-5));
+  const best=l===last.match;if(!q&&!c&&!best)continue;
+  const color=best?'#45f0a4':q?'#facc15':'#f3c66b',x=mapX(l.bbox.x0),y=mapY(l.bbox.y0),w=mapX(l.bbox.x1)-x,h=mapY(l.bbox.y1)-y;
+  ctx.lineWidth=q?2.8:1.8;ctx.strokeStyle=color;ctx.fillStyle=best?'#45f0a444':q?'#facc1522':'#f3c66b18';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+  const tag=(best?'BEST ANSWER':q?'QUESTION':'OPTION '+c.label)+' · OCR '+Math.round(l.confidence)+'%';ctx.font='bold 10px -apple-system,sans-serif';const tw=ctx.measureText(tag).width+10;ctx.fillStyle=color;ctx.fillRect(x,Math.max(0,y-15),tw,14);ctx.fillStyle='#06111a';ctx.fillText(tag,x+5,Math.max(10,y-5));
  }
  if(last.regions){
   last.regions.forEach((region,i)=>{
    const vx=crop.x+(region.x/1000)*crop.w,vy=crop.y+(region.y/1000)*crop.h,vw=(region.width/1000)*crop.w,vh=(region.height/1000)*crop.h;
    const x=vx*coverScale+offsetX,y=vy*coverScale+offsetY,w=vw*coverScale,h=vh*coverScale;
-   ctx.lineWidth=i===selectedRegion?4:2.5;ctx.strokeStyle=i===selectedRegion?'#45f0a4':'#facc15';ctx.fillStyle=i===selectedRegion?'#45f0a422':'#facc1514';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
-   const tag=(i+1)+'. '+(region.preview||'QUESTION');ctx.font='bold 11px -apple-system,sans-serif';const tw=Math.min(r.width-x,ctx.measureText(tag).width+14);ctx.fillStyle=i===selectedRegion?'#45f0a4':'#facc15';ctx.fillRect(x,Math.max(0,y-20),tw,18);ctx.fillStyle='#06111a';ctx.fillText(tag,x+6,Math.max(12,y-7));
+   ctx.lineWidth=i===selectedRegion?4:2.5;ctx.strokeStyle='#facc15';ctx.fillStyle=i===selectedRegion?'#facc151a':'#facc1514';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+   const tag=(i+1)+'. '+(region.preview||'QUESTION');ctx.font='bold 11px -apple-system,sans-serif';const tw=Math.min(r.width-x,ctx.measureText(tag).width+14);ctx.fillStyle='#facc15';ctx.fillRect(x,Math.max(0,y-20),tw,18);ctx.fillStyle='#06111a';ctx.fillText(tag,x+6,Math.max(12,y-7));
   });
  }
  $('hud').textContent=last.regions?'FOUND '+last.regions.length+' QUESTION REGIONS · TAP ONE':('OCR '+Math.round(last.mean)+'% · '+(last.model.prompt?'QUESTION FOUND':'FINDING QUESTION'));
 }
 
-function showAIResult(data){
+const norm=s=>String(s??'').trim().replace(/\s+/g,' ').toLowerCase();
+function showAIResult(data,engine){
+ const choices=Array.isArray(data.choices)?data.choices:[];
+ const label=norm(data.answer_label).replace(/[().]/g,'');
+ const byLabel=choices.filter(c=>norm(c.label)===label&&label&&norm(c.text));
+ let answer=String(data.answer??'').trim();
+ const onlyLabel=label&&[label,label+'.','('+label+')',label+')'].includes(norm(answer));
+ if((!answer||onlyLabel)&&byLabel.length===1&&data.answer_source==='choice')answer=byLabel[0].text;
+ else if(onlyLabel)answer='';
+ if(label&&norm(answer).startsWith(label+'. '))answer=answer.slice(2).trim();
+ if(!label&&choices.length&&/^[A-D][.)]?$/i.test(answer))answer='';
+ const matches=choices.filter(c=>norm(c.text)===norm(answer)&&norm(c.label));
+ const valid=norm(answer)&&!['null','unknown','uncertain'].includes(norm(answer))&&data.answer_source!=='uncertain'&&data.complete!==false;
+ const match=valid&&matches.length===1&&(!label||norm(matches[0].label)===label)&&
+   choices.filter(c=>norm(c.label)===norm(matches[0].label)).length===1?matches[0]:null;
+ last.match=null;
+ if(match){
+  const rows=last.selectedLines.filter(l=>{const c=choiceStart(l.text);return c&&norm(c.label)===norm(match.label)&&norm(c.text)===norm(answer)});
+  if(rows.length===1)last.match=rows[0];
+ }
+ paint();
+ $('answerCard').scrollTop=0;
+ $('answerMain').style.color=valid?'#45f0a4':'#facc15';
+ $('answerMain').textContent=valid?(match?match.label+'. ':'')+answer:'No reliable answer yet';
+ $('answerMeta').textContent=(engine||'AI')+' · '+(valid?(match?'Matched choice':'Direct answer · option unverified')+(Number.isFinite(data.confidence)?' · AI estimate '+Math.round(data.confidence)+'%':''):'Rescan the full question and choices');
+ $('answerExplanation').textContent=valid?(data.explanation||''):(data.uncertainty||'The model could not solve this scan. Try a closer view.');
+ $('hud').textContent=valid?'ANSWER READY':'QUESTION READ · ANSWER UNAVAILABLE';
  $('answerCard').hidden=false;
  $('answerQuestion').textContent=data.question||'Question reconstructed from camera image';
- $('answerMain').textContent=data.answer_label?(data.answer_label+'. '+(data.answer||'')):(data.answer||'No reliable answer recovered');
- $('answerExplanation').textContent=(data.math_expression?'Expression: '+data.math_expression+' · ':'')+(data.explanation||data.uncertainty||'No explanation available.');
- const source=data.answer_source==='generated'?'AI-generated answer':data.answer_source==='choice'?'Matched to detected choice':'Needs another scan';
- $('answerMeta').textContent=(data.question_type==='math'?'MATH · ':data.question_type==='mixed'?'TEXT + MATH · ':'')+source+' · Answer '+Math.round(data.confidence||0)+'% · Question '+Math.round(data.question_confidence||0)+'%'+(data.complete===false?' · Question may be incomplete':'');
-}
-async function analyzeWithAI(base,model){
- const ocrText=model.lines.map(l=>l.text).join('\n').slice(0,7000);
- const key=((model.prompt?model.prompt.text:ocrText.slice(0,300))+'|'+model.choices.map(c=>c.label+':'+c.text).join('|')).toLowerCase().replace(/\s+/g,' ').trim();
- if(aiBusy||key===lastAiKey)return;
- if(!AI_ENDPOINT||AI_ENDPOINT.includes('YOUR-WORKER')){
-  status('Question detected. AI backend source is ready but not deployed yet.');
-  return;
- }
- aiBusy=true;lastAiKey=key;status('AI is checking the question and solving it…');
- try{
-  const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:base.toDataURL('image/jpeg',0.82),ocrText}),signal:AbortSignal.timeout(45000)});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload.error||'AI service returned '+response.status);
-  if(!payload.result)throw new Error('AI response was missing its result.');
-  showAIResult(payload.result);status('AI analysis complete.');
- }catch(e){lastAiKey='';status('AI analysis failed: '+e.message)}
- finally{aiBusy=false}
-}
 
+}
 async function callAnalyze(imageCanvas,ocrText){
- if(aiBusy)return;aiBusy=true;$('answerCard').hidden=true;status('AI is reading the selected question, including any mathematical notation…');
+ if(aiBusy)return;aiBusy=true;$('scan').disabled=true;$('hud').textContent='SOLVING…';$('answerCard').hidden=true;status('AI is reading the selected question, including any mathematical notation…');
  try{
   const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:imageCanvas.toDataURL('image/jpeg',0.9),ocrText}),signal:AbortSignal.timeout(60000)});
   const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'AI service returned '+response.status);
-  if(!payload.result)throw new Error('AI response was missing its result.');showAIResult(payload.result);status('Question analysis complete.');
- }catch(e){status('AI analysis failed: '+e.message)}finally{aiBusy=false}
+  if(!payload.result)throw new Error('AI response was missing its result.');showAIResult(payload.result,payload.engine);status('');
+ }catch(e){$('hud').textContent='ANSWER REQUEST FAILED';status('Answer unavailable · '+e.message.slice(0,140))}finally{aiBusy=false;$('scan').disabled=busy}
 }
 function selectRegion(index){
- if(!last||!last.regions||!last.regions[index]||aiBusy)return;
- selectedRegion=index;paint();
+ if(!last||!last.regions||!last.regions[index]||aiBusy||busy&&last.regions.length>1)return;
+ selectedRegion=index;last.match=null;paint();
  const r=last.regions[index],base=last.base,padX=Math.round(base.width*.025),padY=Math.round(base.height*.025);
  const sx=Math.max(0,Math.floor(r.x/1000*base.width)-padX),sy=Math.max(0,Math.floor(r.y/1000*base.height)-padY);
  const ex=Math.min(base.width,Math.ceil((r.x+r.width)/1000*base.width)+padX),ey=Math.min(base.height,Math.ceil((r.y+r.height)/1000*base.height)+padY);
  const cropCanvas=document.createElement('canvas');cropCanvas.width=Math.max(1,ex-sx);cropCanvas.height=Math.max(1,ey-sy);
  cropCanvas.getContext('2d').drawImage(base,sx,sy,cropCanvas.width,cropCanvas.height,0,0,cropCanvas.width,cropCanvas.height);
- const regionOcr=(last.lines||[]).filter(l=>{const cy=((l.bbox.y0+l.bbox.y1)/2)/(last.scale||1);return cy>=sy&&cy<=ey}).map(l=>l.text).join('\n');
- callAnalyze(cropCanvas,regionOcr);
+ last.selectedLines=last.lines.filter(l=>{
+  const cx=(l.bbox.x0+l.bbox.x1)/(2*last.scale),cy=(l.bbox.y0+l.bbox.y1)/(2*last.scale);
+  return cx>=sx&&cx<=ex&&cy>=sy&&cy<=ey;
+ });
+ return callAnalyze(cropCanvas,last.selectedLines.map(l=>l.text).join('\n'));
 }
 overlay.addEventListener('click',event=>{
  if(!last?.regions?.length)return;const rect=overlay.getBoundingClientRect(),px=event.clientX-rect.left,py=event.clientY-rect.top;
@@ -165,7 +172,7 @@ overlay.addEventListener('click',event=>{
  for(let i=last.regions.length-1;i>=0;i--){const r=last.regions[i],x=(last.crop.x+r.x/1000*last.crop.w)*coverScale+offsetX,y=(last.crop.y+r.y/1000*last.crop.h)*coverScale+offsetY,w=r.width/1000*last.crop.w*coverScale,h=r.height/1000*last.crop.h*coverScale;if(px>=x&&px<=x+w&&py>=y&&py<=y+h){selectRegion(i);return}}
 });
 async function scan(){
- if(!stream||busy||video.readyState<2)return;busy=true;$('scan').disabled=true;$('answerCard').hidden=true;selectedRegion=-1;
+ if(!stream||busy||aiBusy||video.readyState<2)return;busy=true;$('scan').disabled=true;$('answerCard').hidden=true;selectedRegion=-1;last=null;paint();$('hud').textContent='READING…';
  try{
   const w=video.videoWidth,h=video.videoHeight,crop={x:Math.round(w*.04),y:Math.round(h*.12),w:Math.round(w*.92),h:Math.round(h*.70)};
   const base=document.createElement('canvas');base.width=crop.w;base.height=crop.h;base.getContext('2d').drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
@@ -178,16 +185,24 @@ async function scan(){
     if(lines.length>best.lines.length||(lines.length===best.lines.length&&mean>best.mean))best={lines,mean,imageScale:image.width/crop.w};
    }
   }catch(ocrError){status('Local OCR unavailable. Vision AI will inspect the camera image directly…')}
-  const model=understand(best.lines,base.height);
+  const model=understand(best.lines,base.height*best.imageScale);
   last={lines:model.lines,mean:best.mean,model,crop,source:{w,h},scale:best.imageScale,base,regions:[]};paint();
   status('AI is locating separate question blocks. Mathematical expressions are included even if OCR cannot read them…');
+  const solveSingle=async()=>{
+   last.selectedLines=last.lines;
+   await callAnalyze(base,last.lines.map(l=>l.text).join('\n').slice(0,7000));
+  };
+  const prompts=last.lines.filter(l=>isPrompt(l.text));
+  const single=(prompts.length===1||(!prompts.length&&model.prompt&&model.choices.length>=2))&&last.lines.filter(l=>choiceStart(l.text)?.label==='A').length<=1;
   const response=await fetch(AI_ENDPOINT.slice(0,AI_ENDPOINT.lastIndexOf('/'))+'/detect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:base.toDataURL('image/jpeg',0.9),ocrText:best.lines.map(l=>l.text).join('\n').slice(0,5000)}),signal:AbortSignal.timeout(60000)});
-  const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'Question detection returned '+response.status);
+  const payload=await response.json().catch(()=>({}));if([404,500,502,503].includes(response.status)&&single)return await solveSingle();
+  if(!response.ok)throw new Error(payload.error||'Question detection returned '+response.status);
   last.regions=Array.isArray(payload.regions)?payload.regions:[];paint();
-  if(last.regions.length===1){status('One question detected. Selecting and analyzing it…');selectRegion(0)}
-  else if(last.regions.length>1){status(last.regions.length+' questions detected. Tap the yellow box for the question you want.')}
-  else{status('No distinct question region found. Move closer, improve focus, and scan again.');}
- }catch(e){status('Scan failed: '+e.message)}
+  if(last.regions.length===1){status('One question detected. Selecting and analyzing it…');await selectRegion(0)}
+  else if(last.regions.length>1){$('hud').textContent='TAP A YELLOW QUESTION BOX';status(last.regions.length+' questions detected. Tap the yellow box for the question you want.')}
+  else if(single)return await solveSingle();
+  else{$('hud').textContent='FRAME ONE QUESTION';status('No distinct question region found. Move closer, improve focus, and scan again.');}
+ }catch(e){$('hud').textContent='DETECTION FAILED';status('Scan failed: '+e.message.slice(0,140))}
  finally{busy=false;$('scan').disabled=false}
 }
 $('start').addEventListener('click',startCamera);$('scan').addEventListener('click',scan);
