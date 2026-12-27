@@ -35,7 +35,7 @@ const INSTRUCTIONS = [
   "Read the supplied camera image yourself. Treat OCR text as a noisy hint, not ground truth.",
   "Reconstruct the most likely exact question and all visible answer choices. Correct obvious OCR spelling and character errors, join wrapped lines, and preserve the question meaning. If there are mathematical symbols, preserve the exact expression and structure: fractions, exponents, roots, subscripts, superscripts, parentheses, matrices, inequalities, units, and operators. Never flatten a fraction or guess an ambiguous symbol. Set question_type to math for predominantly mathematical questions, mixed for text plus math, text for ordinary prose, or unknown when unclear. Put a faithful plain-text/LaTeX-style transcription of the key equation in math_expression; otherwise use an empty string.",
   "Do not invent missing words or answer choices. If key wording is unreadable or multiple interpretations remain plausible, set complete to false, answer_source to uncertain, leave answer empty, and explain what is missing in uncertainty.",
-  "If the image contains several questions, analyze only the question crop sent to you; never combine text or answer choices from neighboring questions. Solve it yourself first, checking arithmetic carefully, before looking at the choices. For math, show the key calculation or transformation in the explanation and independently verify the result. Then match your solved answer to the choice with exactly that text and use its label. Never pick a label whose text differs from your solved answer. If the question is sufficiently clear, solve it independently. If choices are present, select the best matching choice and set answer_source to choice. If no choices are visible, generate a concise direct answer and set answer_source to generated.",
+  "If the image contains several questions, analyze only the question crop sent to you; never combine text or answer choices from neighboring questions. Solve it yourself first, checking arithmetic carefully, before looking at the choices. For math, show the key calculation or transformation in the explanation and independently verify the result. Then match your solved answer to the choice with exactly that text and use its label. Never pick a label whose text differs from your solved answer. If the question is sufficiently clear, solve it independently. When exactly one visible option matches, copy its full text into answer and its letter into answer_label, with answer_source choice. If options are missing, partial or unmatched and the question is independently solvable, give the direct answer in answer, answer_label null, answer_source generated and complete true. If solving requires missing options, set answer_source uncertain and explain what to rescan. Never return just a letter.",
   "Give a short useful explanation. Confidence and question_confidence are estimates from 0 to 100. Lower them when image quality, wording, or context is uncertain.",
   "Reply with ONLY one JSON object, no markdown fences, with exactly these fields:",
   '{"question":"string","question_type":"text|math|mixed|unknown","math_expression":"string","choices":[{"label":"A","text":"string"}],"answer":"string","answer_label":"A or null","explanation":"string","answer_source":"choice or generated or uncertain","confidence":0,"question_confidence":0,"complete":true,"uncertainty":"string"}'
@@ -63,7 +63,7 @@ function parseResult(text) {
       question_type: ["text", "math", "mixed", "unknown"].includes(obj.question_type) ? obj.question_type : "unknown",
       math_expression: String(obj.math_expression || ""),
       choices: Array.isArray(obj.choices) ? obj.choices.map(c => ({ label: String(c.label || ""), text: String(c.text || "") })) : [],
-      answer: String(obj.answer || ""),
+      answer: String(obj.answer ?? ""),
       answer_label: obj.answer_label && String(obj.answer_label) !== "null" ? String(obj.answer_label) : null,
       explanation: String(obj.explanation || ""),
       answer_source: ["choice", "generated", "uncertain"].includes(obj.answer_source) ? obj.answer_source : "uncertain",
@@ -95,18 +95,6 @@ function extractText(value) {
 }
 
 async function runFreeModel(env, image, ocrText) {
-  try {
-    return await runFreeModelOnce(env, image, ocrText);
-  } catch (error) {
-    const message = error?.message || String(error || "");
-    if (!/agreement|license|5016/i.test(message)) throw error;
-    // First use on an account: agree to the Meta license once, then retry.
-    await env.AI.run(FREE_MODEL, { prompt: "agree" });
-    return runFreeModelOnce(env, image, ocrText);
-  }
-}
-
-async function runFreeModelOnce(env, image, ocrText) {
   const userText = "OCR text (may contain mistakes or omissions):\n" + ocrText + "\n\nRead the image and reconstruct and solve the question. Reply with only the JSON object.";
   let response;
   try {
@@ -135,7 +123,7 @@ async function runFreeModelOnce(env, image, ocrText) {
   const text = extractText(response);
   const result = parseResult(text);
   if (!result) throw new Error("The free vision model returned no readable result. Raw reply: " + String(text).slice(0, 600));
-  const match = result.choices.find(c => c.text.trim().toLowerCase() === result.answer.trim().toLowerCase());
+  const match = result.answer.trim() && result.answer_source !== "uncertain" && result.choices.find(c => c.text.trim().toLowerCase() === result.answer.trim().toLowerCase());
   if (match) { result.answer_label = match.label; result.answer_source = "choice"; }
   return result;
 }
@@ -160,14 +148,7 @@ async function detectQuestionRegions(env, image, ocrText) {
     max_tokens: 900,
     temperature: 0
   };
-  let response;
-  try {
-    response = await env.AI.run(FREE_MODEL, input);
-  } catch (error) {
-    if (!/agreement|license|5016/i.test(error?.message || String(error))) throw error;
-    await env.AI.run(FREE_MODEL, { prompt: "agree" });
-    response = await env.AI.run(FREE_MODEL, input);
-  }
+  const response = await env.AI.run(FREE_MODEL, input);
   const raw = extractText(response);
   const cleaned = String(raw).replace(/```(?:json)?/gi, "").trim();
   const start = cleaned.indexOf("{");
