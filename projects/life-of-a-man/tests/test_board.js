@@ -1,5 +1,5 @@
 // Life of a Man v5 — tests for the Monopoly style board.
-// One lap back to Start equals one year. Two dice. Yearly money settlement.
+// One lap back to Start equals one year. One die. Yearly money settlement.
 // Run: node --test tests/test_board.js
 "use strict";
 const fs = require("fs");
@@ -118,14 +118,25 @@ test("the year settles a full year of pay and living costs", () => {
   assert.ok(S.money > 0, "a working year ends ahead, got " + S.money);
 });
 
-test("two dice move him 2 to 12 squares", () => {
+test("one die moves him 1 to 6 squares", () => {
   const { ctx } = loadGame();
   const S = readyLife(ctx, 30);
-  S.boardPos = 0;
-  ctx.rollDice();
-  assert.ok(ctx.LAST_ROLL >= 2 && ctx.LAST_ROLL <= 12, "two dice total in range");
-  assert.equal(S.boardPos, ctx.LAST_ROLL % 20);
-  assert.equal(S.age, 30, "first roll from Start cannot complete a lap");
+  for (let i = 0; i < 40; i++) {
+    S.boardPos = 0; S.age = 30; S.laps = 0; S.over = false;
+    ctx.rollDice();
+    assert.ok(ctx.LAST_ROLL >= 1 && ctx.LAST_ROLL <= 6, "one die in range, got " + ctx.LAST_ROLL);
+    assert.equal(S.boardPos, ctx.LAST_ROLL % 20);
+    assert.equal(S.age, 30, "first roll from Start cannot complete a lap");
+  }
+});
+
+test("the page has one die and one popup card over a full screen board", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.equal((html.match(/class="die"/g) || []).length, 1, "exactly one die element");
+  assert.ok(!html.includes('id="die2"'), "no second die");
+  assert.ok(!/two dice/i.test(html), "no two dice copy");
+  assert.match(html, /id="gamePopup"/, "single message popup exists");
+  assert.match(html, /v6\.1/, "version bumped");
 });
 
 test("death by age lands the birthday after his death age", () => {

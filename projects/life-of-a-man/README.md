@@ -5,7 +5,7 @@
 I built this satire board game life sim so I could watch a man ruin his own
 life one year at a time: ages 18 to death, every lap around the board a bad
 decision waiting to happen. My purpose was a game that is funny because it
-is true. Roll two dice, walk my 20 square Monopoly style board, and pick
+is true. Roll one die, walk my 20 square Monopoly style board, and pick
 your way through college, jobs, dating, marriage, kids, debt, and midlife
 crises. Every time you get back to Start, another year of your life is done.
 Happiness is the main score; money and stress just feed into it. The game
@@ -19,10 +19,10 @@ satire of modern men's lifestyle is the whole point.
 Open the game in your browser (see the demo link on the repo's main README,
 or open `index.html`):
 
-1. **Roll two dice** — your token walks around the board, Monopoly style.
+1. **Roll one die** — your token walks around the board, Monopoly style.
 2. **Land on a square** — Payday, Life Choice, Chance, Joy, or Debt.
-3. **Pick a choice on the card** — or type anything into the narrator box
-   under the card and the snarky narrator will decide what happens.
+3. **Pick a choice on the popup** — or tap the narrator icon on the board,
+   type anything, and the snarky narrator will decide what happens.
 4. **Get back to Start** — you turn a year older and the year settles up:
    paycheck, rent or mortgage, bills, kids, alimony, and debt payments.
 5. **Watch your stats** — 😄 happiness, 💰 money, 🤯 stress, 💳 credit, plus
@@ -32,7 +32,7 @@ or open `index.html`):
 
 ## The systems
 
-- **20 square Monopoly style board** — two dice, moving token, color banded squares, dice and roll button in the middle of the board. One lap back to Start equals one year.
+- **20 square Monopoly style board** — one die, moving token, color banded squares, die and roll button in the middle of the board. One lap back to Start equals one year.
 - **Yearly money settlement and debt system** — college loans, credit
   cards, car loans, and mortgages settle once a year when you pass Start.
   Money grows slowly; debt grows fast.
@@ -110,7 +110,7 @@ I rebuilt the game to be easier to read and play, like a real board game:
   continue screen in between. One optional free move before each roll.
 - **Tests** — `node --test tests/test_board.js` (8 tests: board shape,
   lap equals one year, landing on Start, no lap no birthday, yearly
-  settlement, two dice range, death by age, board rendering), plus the
+  settlement, one die range, death by age, board rendering), plus the
   v3 and v4 suites. 29 of 29 pass. I also simulated hundreds of full
   lives headlessly to check pacing: sensible play reaches old age, dumb
   play dies young and broke, as it should.
@@ -156,6 +156,23 @@ v3, v4, and v5 suites. 40 of 40 pass.
 
 - Single self-contained HTML file — no build step, no dependencies, no
   network calls. Everything runs in the browser.
-- One column layout built for phones first: board, card, then folded
-  detail sections.
+- Board only layout built for phones first: the board fills the screen and
+  every message pops up on top of it.
 - All characters, events, and jokes are fictional satire.
+
+## v6.1 — Board only, one die (Dec 28, 2026)
+
+I played v6 and it was messy: the board plus a card panel under it looked
+double carded, and starting meant scrolling. So now the board is the whole
+screen and the only thing on it. There is one die in the middle, 1 to 6,
+with the roll button, free move icons, and a one line status. Every
+message, starting class pick, event card, result, pass screen, tombstone,
+and verdict pops up on top of the board, one card at a time. When it is
+time to roll the popup goes away and only the board shows. Stats, narrator,
+story, help, and the ending gallery live behind the small icon buttons in
+the middle of the board. No scrolling to start or play. One die means more
+rolls per life than the old pair, which is the honest price of a cleaner
+board.
+
+Tests: 41 of 41 pass, including one die range over repeated rolls and a
+page check for exactly one die and one popup.

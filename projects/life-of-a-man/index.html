@@ -431,38 +431,95 @@ body{padding:0}
   .freeacts{flex-wrap:wrap;overflow:visible;justify-content:center}
   .gamecol{grid-column:2;grid-row:2;margin:0;height:auto}
 }
+
+/* ===== v6.1: board only. The board fills the screen, one die in the
+   middle, every message is one popup on top of the board. ===== */
+html,body{height:100dvh;overflow:hidden}
+body{padding:0;margin:0}
+.wrap{position:fixed;inset:0;height:100dvh;width:100vw;max-width:none;margin:0;padding:0;display:block}
+.boardpanel{position:absolute;inset:0;margin:0;padding:0;border:none;border-radius:0;box-shadow:none;float:none;width:auto}
+.boardwrap{position:relative;width:100%;height:100%;max-width:none;margin:0}
+.boardgrid{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,1fr);gap:3px;width:100%;height:100%;aspect-ratio:auto;padding:3px}
+.tile{min-height:0;height:100%;padding:4px 2px;border-radius:9px;justify-content:center;overflow:hidden}
+.tile .band{height:10px}
+.tile .tic{font-size:clamp(16px,4.5vmin,30px)}
+.tile .tname{font-size:clamp(9px,2.4vmin,15px);line-height:1.15}
+.tile.corner .tname{font-size:clamp(10px,2.8vmin,17px)}
+.tile .token{font-size:clamp(15px,4vmin,26px)}
+.boardcenter{position:absolute;left:calc(100%/6 + 2px);right:calc(100%/6 + 2px);top:calc(100%/6 + 2px);bottom:calc(100%/6 + 2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1.2vmin,10px);background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px;text-align:center;overflow:hidden}
+.boardcenter .btitle{display:block;font-family:"Oswald";font-size:clamp(20px,5.5vmin,40px);text-transform:uppercase;line-height:1.05}
+.boardcenter .btitle span{color:var(--amber2)}
+.turnbanner{display:block;background:var(--amber2);color:#fff;font-family:"Oswald";letter-spacing:.03em;text-transform:uppercase;font-size:clamp(11px,2.6vmin,15px);padding:6px 10px;border-radius:9px;margin:0;max-width:100%;white-space:normal;line-height:1.3}
+.dicefaces{display:flex;justify-content:center}
+.die{width:clamp(54px,13vmin,84px);height:clamp(54px,13vmin,84px);font-size:clamp(36px,9vmin,58px)}
+.dietotal{min-height:18px;font-size:14px}
+.rollbtn{font-size:clamp(17px,4.5vmin,24px);padding:13px 24px;width:min(280px,88%)}
+#boardHint{display:block;font-size:clamp(11px,2.6vmin,14px);color:var(--muted);max-width:340px;line-height:1.35}
+.freeacts{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px;margin:0;overflow:visible}
+.freeacts button{width:clamp(38px,9vmin,48px);height:clamp(38px,9vmin,48px);padding:0;font-size:clamp(17px,4.5vmin,22px);border-radius:12px;background:var(--panel2);border:1.5px solid var(--line)}
+.iconbar{display:flex;justify-content:center;gap:6px;min-height:0}
+.iconbtn{width:clamp(36px,8.5vmin,44px);height:clamp(36px,8.5vmin,44px);font-size:18px}
+/* the one message popup, on top of the board */
+.gamecol{position:absolute;inset:2.5%;z-index:40;margin:0;padding:14px;border-radius:20px;border:2px solid var(--amber2);background:var(--panel);box-shadow:0 18px 50px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden}
+.gamecol[hidden]{display:none}
+body.sheet-open .gamecol{visibility:hidden}
+.stagescroll{display:flex;flex-direction:column;height:100%;min-height:0}
+#stage{flex:1 1 auto;min-height:0;overflow-y:auto}
+#actionArea{flex:none;max-height:none;overflow:visible;padding-top:6px}
+.stage h2{font-size:clamp(20px,5.5vmin,30px);margin:6px 0}
+.stage p.desc{font-size:clamp(14.5px,3.8vmin,17.5px);line-height:1.45}
+.stage p.flavor{font-size:13.5px}
+.choices{display:grid;grid-template-columns:1fr;gap:7px;margin-top:10px}
+@media (min-width:700px){ .choices{grid-template-columns:1fr 1fr} }
+.choice{padding:10px 12px;text-align:left}
+.choice b{font-size:15px}
+.choice span{font-size:12.5px}
+.bigbtn{width:100%;padding:13px;font-size:16.5px;margin-top:9px}
+.altbtn{background:var(--panel2);color:var(--ink);border:1.5px solid var(--line)}
+.pnames{display:flex;gap:8px;margin-top:9px}
+.pnames input{flex:1;min-width:0;padding:11px}
+.resultbox{font-size:15.5px}
+.tombstone{padding:18px 16px 14px}
+.gallery{margin-top:12px}
+/* icon popups: same board, one at a time */
+.sheetov{position:fixed;inset:0;z-index:60;background:rgba(10,8,6,.55);display:flex;align-items:center;justify-content:center;padding:2.5%}
+.sheetov[hidden]{display:none}
+.sheetcard{width:min(720px,100%);max-height:100%;overflow-y:auto;border-radius:20px;padding:16px}
+@media (max-height:560px){
+  .boardcenter .btitle{display:none}
+  #boardHint{display:none}
+  .die{width:48px;height:48px;font-size:32px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="iconbar">
-    <div class="turnbanner" id="turnBanner"></div>
-    <button type="button" class="iconbtn" data-open="ovStats" aria-label="Stats and life details" title="Stats">📊</button>
-    <button type="button" class="iconbtn" data-open="ovNarrator" aria-label="Narrator" title="Narrator">🗣️</button>
-    <button type="button" class="iconbtn" data-open="ovStory" aria-label="Your story so far" title="Your story">📖</button>
-    <button type="button" class="iconbtn" data-open="ovHelp" aria-label="How to play" title="How to play">?</button>
-  </div>
-
   <section class="panel boardpanel" id="boardPanel">
-    <div class="boardwrap">
+    <div class="boardwrap" id="boardWrap">
       <div class="boardgrid" id="boardGrid"></div>
       <div class="boardcenter">
         <div class="btitle">Life of a <span>Man</span></div>
-        <div class="dicefaces"><div class="die" id="die1">?</div><div class="die" id="die2">?</div></div>
+        <div class="turnbanner" id="turnBanner"></div>
+        <div class="dicefaces"><div class="die" id="die1">?</div></div>
         <div class="dietotal" id="dieFace"></div>
-        <button class="rollbtn" id="rollBtn">🎲 Roll Dice</button>
-        <div id="boardHint">Roll to move. Get back to Start and another year of your life is done.</div>
+        <button class="rollbtn" id="rollBtn">🎲 Roll</button>
+        <div id="boardHint">Roll to move. Back to Start is another year.</div>
+        <div class="freeacts" id="freeActs" aria-label="One free move before you roll, optional">
+          <button data-fa="ot" title="Work overtime" aria-label="Work overtime">💪</button><button data-fa="boys" title="Call the boys" aria-label="Call the boys">🎣</button><button data-fa="date" title="Romance move" aria-label="Romance move">🌹</button><button data-fa="doctor" title="See a doctor" aria-label="See a doctor">🩺</button><button data-fa="gym" title="Hit the gym" aria-label="Hit the gym">🏋️</button><button data-fa="debt" title="Pay extra on debt" aria-label="Pay extra on debt">💳</button>
+        </div>
+        <div class="iconbar">
+          <button type="button" class="iconbtn" data-open="ovStats" aria-label="Stats and life details" title="Stats">📊</button>
+          <button type="button" class="iconbtn" data-open="ovNarrator" aria-label="Narrator" title="Narrator">🗣️</button>
+          <button type="button" class="iconbtn" data-open="ovStory" aria-label="Your story so far" title="Your story">📖</button>
+          <button type="button" class="iconbtn" data-open="ovHelp" aria-label="How to play" title="How to play">?</button>
+        </div>
       </div>
-    </div>
-    <div class="freeacts" id="freeActs"><span class="falabel">One free move before you roll, optional:</span>
-      <button data-fa="ot">💪 Work Overtime</button><button data-fa="boys">🎣 Call the Boys</button><button data-fa="date">🌹 Romance Move</button><button data-fa="doctor">🩺 See a Doctor</button><button data-fa="gym">🏋️ Hit the Gym</button><button data-fa="debt">💳 Pay Extra on Debt</button>
-    </div>
-  </section>
-
-  <section class="panel gamecol">
-    <div class="stagescroll" id="stageScroll">
-      <div class="stage" id="stage"></div>
-      <div id="actionArea"></div>
+      <section class="panel gamecol" id="gamePopup" role="dialog" aria-modal="false" aria-label="Game message">
+        <div class="stagescroll" id="stageScroll">
+          <div class="stage" id="stage"></div>
+          <div id="actionArea"></div>
+        </div>
+      </section>
     </div>
   </section>
 </div>
@@ -533,17 +590,18 @@ body{padding:0}
     <button type="button" class="sheetx" data-close aria-label="Close">×</button>
 <div class="top">
     <h1>Life of a <span>Man</span></h1>
-    <p class="tag">A <b>brutally satirical board game</b> about modern manhood. Roll two dice, walk the board, and <b>every lap back to Start is another year of your life</b>. Happiness is the only score that matters. Love is the most expensive way to lose it.</p>
+    <p class="tag">A <b>brutally satirical board game</b> about modern manhood. Roll one die, walk the board, and <b>every lap back to Start is another year of your life</b>. Happiness is the only score that matters. Love is the most expensive way to lose it.</p>
   </div>
 <h2 class="ovhead">❓ How to play</h2>
 <ul class="howto" style="margin:8px 0 0;padding-left:18px">
-      <li><b>Roll two dice</b> and walk around the board, Monopoly style. Where you land is what happens to you.</li>
+      <li><b>Roll one die</b> and walk around the board, Monopoly style. Where you land is what happens to you.</li>
       <li><b>Every lap back to Start is one year.</b> You turn a year older and the year settles up: paycheck, rent or mortgage, bills, kids, alimony, and debt payments with interest.</li>
       <li>Choice and Chance squares deal cards. Pick one. Every choice then rolls a <b>Fate</b>: as planned, lucky break, or horrible backfire. No choice is safe.</li>
       <li>Debt, Rent, and Trap squares just take your money, like real life. Payday and Boys Weekend squares give some back.</li>
       <li>One <b>free move</b> before each roll, if you want it: overtime, the boys, a date, a doctor, the gym, or paying down debt.</li>
       <li>Big birthdays unlock new life options. Stress rots your health, debt rots your credit, and the game only ends when you <b>die</b>. Your tombstone delivers the summary. Two players: happier corpse wins.</li>
     </ul>
+    <div id="galleryBox"></div>
     <p class="foot" style="margin:10px 0 0;text-align:left">A parody of modern manhood. Any resemblance to your actual life is entirely your own fault.</p>
   </div>
 </div>
@@ -575,9 +633,9 @@ function duelRoast(){
   var debt=loser.dCollege+loser.dCredit+loser.dMort+loser.dCar;
   if(gap>=25) return "🎙️ Narrator: "+esc(winner.pname)+" is up "+gap+" happiness and it is not close. "+esc(loser.pname)+" is not losing a game, he is speedrunning a documentary about regret"+(debt>20000?(", with "+money(debt)+" of debt as the narrator"):"")+".";
   if(gap>=10) return "🎙️ Narrator: "+esc(winner.pname)+" leads by "+gap+" happiness. "+esc(loser.pname)+" keeps calling it a comeback arc. The arc is a circle. It ends at the same folding chair.";
-  return "🎙️ Narrator: "+esc(winner.pname)+" is ahead by only "+gap+" happiness, which in this game is one bad text message from flipping. "+esc(loser.pname)+", the dice believe in you. I do not, but the dice do.";
+  return "🎙️ Narrator: "+esc(winner.pname)+" is ahead by only "+gap+" happiness, which in this game is one bad text message from flipping. "+esc(loser.pname)+", the die believes in you. I do not, but the die does.";
 }
-var LAST_ROLL=0, LAP_PENDING=false; /* v5: two dice, lap past Start = one year */
+var LAST_ROLL=0, LAP_PENDING=false; /* v6.1: one die, lap past Start = one year */
 var QNAMES=["Q1","Q2","Q3","Q4"];
 var QSEASON=["Jan – Mar · Cold & broke","Apr – Jun · False hope","Jul – Sep · Sweat & bills","Oct – Dec · Holidays & damage"];
 function fresh(){
@@ -657,7 +715,7 @@ function render(){
   if(S.married && (S.pathKey==="divorced" || S.pathKey==="bachelor")){ S.pathKey = S.kids>0 ? "family" : null; S.path = S.kids>0 ? "Family Man" : "Remarried"; }
   if(S.money>S.peak) S.peak=S.money;
   var tb=document.getElementById("turnBanner");
-  if(tb){ if(PLAYERS){ tb.style.display="block"; tb.textContent="🎮 "+S.pname+"'s turn · Age "+S.age+" · "+PLAYERS[0].pname+" 😄"+PLAYERS[0].hap+" vs "+PLAYERS[1].pname+" 😄"+PLAYERS[1].hap; } else { tb.style.display="none"; } }
+  if(tb){ tb.style.display="block"; tb.textContent=(PLAYERS?("🎮 "+S.pname+"'s turn · "):"")+"Age "+S.age+" · 😄 "+S.hap+" · 💰 "+money(S.money)+(PLAYERS?(" · "+PLAYERS[0].pname+" 😄"+PLAYERS[0].hap+" vs "+PLAYERS[1].pname+" 😄"+PLAYERS[1].hap):""); }
   document.getElementById("sHap").textContent=S.hap;
   var hEl=document.getElementById("sHealth"); if(hEl){ hEl.textContent=S.health; document.getElementById("mHealth").style.width=S.health+"%"; }
   var dEl=document.getElementById("sDebt"); if(dEl){ var td=totalDebt(); dEl.textContent=money(td); document.getElementById("debtWord").textContent= td===0?"Debt-free. Enjoy it while it lasts.": td<10000?"Manageable. Barely.": td<60000?"The minimum payments have a minimum payment.": td<150000?"You work for the bank now.":"A mortgage-sized anchor around your neck."; document.getElementById("sHome").textContent=S.home; document.getElementById("homeWord").textContent= S.home==="Homeowner" ? "Mortgage: "+money(S.dMort)+" still owed" : "Rent "+money(S.rentQ*4)+"/year, forever, for walls you don't own"; }
@@ -1281,8 +1339,8 @@ function npick(a){ return a[Math.floor(Math.random()*a.length)]; }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function narrate(html){ var el=document.getElementById("narrText"); if(el){ el.innerHTML=html; } }
 function narrateCard(card){
-  if(card.cls==="mile"){ narrate("📖 <b>A new chapter opens.</b> "+npick(["The tavern goes quiet. Even the dice lean in.","Another birthday. The gods of paperwork sharpen their pencils.","Time skips ahead, as it does when you're not watching it — or your wallet."])+" <i>"+card.title+"</i> Choose, mortal. Choose as if it matters. It does. That's the tragedy."); }
-  else if(card.cls==="chaos"){ narrate("🎲 "+npick(["The dice clatter across the table and land on cruelty.","Somewhere, a god of small misfortunes just woke up and chose you.","I didn't write this one. Life did. I just read it aloud, smugly."])+" <i>"+card.title+"</i> — no saving throw. There is never a saving throw."); }
+  if(card.cls==="mile"){ narrate("📖 <b>A new chapter opens.</b> "+npick(["The tavern goes quiet. Even the die leans in.","Another birthday. The gods of paperwork sharpen their pencils.","Time skips ahead, as it does when you're not watching it — or your wallet."])+" <i>"+card.title+"</i> Choose, mortal. Choose as if it matters. It does. That's the tragedy."); }
+  else if(card.cls==="chaos"){ narrate("🎲 "+npick(["The die clatters across the table and lands on cruelty.","Somewhere, a god of small misfortunes just woke up and chose you.","I didn't write this one. Life did. I just read it aloud, smugly."])+" <i>"+card.title+"</i> — no saving throw. There is never a saving throw."); }
   else if(card.cls==="joy"){ narrate("🍻 "+npick(["Ah — the sacred rite. The boys. The only spell in this game that always works.","Even I, eternal and judgmental, cannot ruin a boys' weekend. I can only narrate it, wistfully.","The campaign pauses. The grill lights. Civilization peaks."])+" <i>"+card.title+"</i>"); }
   else if(card.cls==="mil"){ narrate("🪖 "+npick(["Boots on foreign ground, heart in two zip codes. Roll for morale.","The military chapter: where the pay is steady, the food is a rumor, and home gets further away every quarter.","Uncle Sam deals this hand. He does not bluff. He doesn't have to."])+" <i>"+card.title+"</i>"); }
   else if(card.cls==="chain"){ narrate("⛓️ "+npick(["And here it is — the consequence. It brought friends.","You felt that thread tug three quarters ago. This is the other end of it.","Actions have consequences. Yours have sequels."])+" <i>"+card.title+"</i>"); }
@@ -1324,7 +1382,7 @@ function narratorEpitaph(){
   if(S.boysTrips>=6) parts.push(S.boysTrips+" trips with the boys. The fish tell his stories now.");
   if(S.military) parts.push("He served. The narrator salutes — mockingly, but sincerely.");
   if(S.flags.bankrupt) parts.push("Bankrupt "+S.flags.bankrupt+" time(s), and got up every time. Stubbornness was his true class ability.");
-  parts.push(npick(["Here ends the campaign. No sequel. The dice are silent.","The campaign ends here. Somewhere, a tavern keeps his stool empty.","Final roll: natural one. It was always going to be a natural one."]));
+  parts.push(npick(["Here ends the campaign. No sequel. The die is silent.","The campaign ends here. Somewhere, a tavern keeps his stool empty.","Final roll: natural one. It was always going to be a natural one."]));
   return parts.join(" ");
 }
 /* ---------- FREE-TEXT ACTIONS: "What do you do?" ---------- */
@@ -1369,7 +1427,7 @@ function freeAction(raw){
     else { fx={hap:-1,stress:2}; text="Bold plan. One problem: the campaign currently lists your relationship status as 'solo.' The narrator suggests step one before step one."; }
   }
   else if(has("gamble","casino","lottery","crypto","bet on","poker night")){
-    if(Math.random()<0.45){ var win=rnd(500,2600); fx={money:win,hap:8,stress:-3}; text="You gamble — and WIN "+money(win)+". The narrator checks the dice for tampering, finds none, and updates your file from 'hopeless' to 'statistically annoying.' Quit while ahead? You won't."; }
+    if(Math.random()<0.45){ var win=rnd(500,2600); fx={money:win,hap:8,stress:-3}; text="You gamble — and WIN "+money(win)+". The narrator checks the die for tampering, finds none, and updates your file from 'hopeless' to 'statistically annoying.' Quit while ahead? You won't."; }
     else { var loss=rnd(400,2200); fx={money:-loss,hap:-5,stress:8}; text="You gamble — and donate "+money(loss)+" to the house, which thanks you for your continued patronage. The narrator writes 'the house always wins' in the margin. It was already written there. Twice."; }
   }
   else if(has("invest","stock","401k","savings","save money","index fund")){
@@ -1426,25 +1484,27 @@ function freeAction(raw){
 
 /* ---------- FLOW ---------- */
 var stageEl=document.getElementById("stage"), actEl=document.getElementById("actionArea");
+function showPopup(on){ var gp=document.getElementById("gamePopup"); if(gp){ gp.hidden=!on; if(on){ var ss=document.getElementById("stageScroll"); if(ss) ss.scrollTop=0; } } }
 function fxChips(fx){ return fxText(fx).map(function(x){return '<em class="'+x.c+'">'+x.t+'</em>';}).join(""); }
 function deltaChips(fx){ return fxText(fx).map(function(x){return '<span class="'+x.c+'">'+x.t+'</span>';}).join(""); }
 function ledgerHtml(tick){ return tick?'<div class="ledger"><b>🎂 YOUR YEAR IN MONEY</b><br>'+tick+'</div>':""; }
 
 function showIntro(){
-  setBoardMode(false);
+  PHASE="intro"; showPopup(true); setBoardMode(false);
   narrate("🎲 <b>Roll for initiative, mortal.</b> I am the Narrator. I have run this campaign ten thousand times and it has never once gone well. Your life begins at 18, on the Start square. Every lap around this board is another year. Pick a class, and try to die interestingly, preferably not on Valentine's Day (surge pricing).");
-  stageEl.innerHTML='<span class="cardtag mile">v6 · Board Edition · Best of Three Duels · 14 Endings</span><h2>🎲 Your life starts at 18. Pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll two dice and walk the board, Monopoly style. Every lap back to Start is another year: you age, the paycheck lands, and the bills settle up. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything, satirically.</p>'+galleryHtml();
+  stageEl.innerHTML='<span class="cardtag mile">v6.1 · One Die · Best of Three Duels · 14 Endings</span><h2>🎲 Your life starts at 18</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence. Roll one die, walk the board, and every lap back to Start is another year of bills, romance, and bad decisions.</p>';
+  var gb=document.getElementById("galleryBox"); if(gb) gb.innerHTML=galleryHtml();
   var saved=loadSave();
   var contHtml="";
   if(saved){
     var who=saved.players?(esc(saved.players[0].pname||"Player 1")+" age "+saved.players[0].age+" vs "+esc(saved.players[1].pname||"Player 2")+" age "+saved.players[1].age):("Age "+saved.solo.age+", happiness "+saved.solo.hap+"/100, "+money(saved.solo.money)+" in hand");
     contHtml='<button class="bigbtn" id="continueBtn">💾 Continue Your Saved Life — '+who+'</button>'
-      +'<p class="flavor">Your progress saves automatically after every move on this device. Starting a new life below replaces the saved one.</p>';
+      +'<p class="flavor">Saved automatically on this device. A new life replaces the saved one.</p>';
   }
   actEl.innerHTML=contHtml+'<button class="bigbtn" id="startBtn">▶ 1 Player — Start Living (Age 18)</button>'
     +'<div class="pnames"><input id="p1Name" maxlength="16" placeholder="Player 1 name (optional)"><input id="p2Name" maxlength="16" placeholder="Player 2 name (optional)"></div>'
     +'<button class="bigbtn" id="start2Btn">👥 2 Players — Pass-and-Play Duel</button>'
-    +'<p class="flavor">Two men, one board, one device. Take turns living whole lives — free move, roll, resolve your card, then pass it over. Whoever dies happier wins the life, and first to two lives takes the best of three series. Net worth breaks a tie, because of course it does. The narrator roasts whoever is losing, out loud, every handoff.</p>';
+    +'<p class="flavor">Two men, one board, one device. Happier corpse wins the life. First to two lives takes the series.</p>';
   var cb=document.getElementById("continueBtn"); if(cb) cb.onclick=function(){ continueSave(); };
   document.getElementById("startBtn").onclick=function(){ startSolo(); };
   document.getElementById("start2Btn").onclick=function(){ startTwo(); };
@@ -1453,7 +1513,7 @@ function setBoardMode(canRoll){
   document.getElementById("rollBtn").disabled=!canRoll;
   var fa=document.querySelectorAll("#freeActs button");
   for(var i=0;i<fa.length;i++){ fa[i].disabled=!canRoll||S.freeUsed; }
-  document.getElementById("boardHint").textContent= canRoll ? (S.freeUsed?"Free move used. Roll the dice.":"Optional free move below, then roll. Back to Start means another year.") : "Pick a choice on the card first. Then the board unlocks.";
+  document.getElementById("boardHint").textContent= canRoll ? (S.freeUsed?"Free move used. Roll the die.":"Optional free move below, then roll. Back to Start means another year.") : "Pick a choice on the card first. Then the board unlocks.";
   var ni=document.getElementById("narrInput"), nb=document.getElementById("narrBtn");
   if(ni&&nb){ var canAct=canRoll&&!S.freeUsed&&!S.over&&S.started; ni.disabled=!canAct; nb.disabled=!canAct; }
 }
@@ -1469,11 +1529,13 @@ document.getElementById("narrForm").onsubmit=function(e){
   logIt("🗣️ You chose: "+esc(val), res.text.replace(/<[^>]*>/g,""));
   render(); setBoardMode(true);
   var tone=res.fx.hap||0;
-  if(tone>=7) narrate("🎲 "+npick(["Bold move. The tavern gasps — then applauds, quietly, like it's seen this film.","Declared and done. I respect it. I fear it. I respect it more.","The dice approve. This time."]));
+  if(tone>=7) narrate("🎲 "+npick(["Bold move. The tavern gasps — then applauds, quietly, like it's seen this film.","Declared and done. I respect it. I fear it. I respect it more.","The die approves. This time."]));
   else if(tone<=-4) narrate("🎲 "+npick(["You said it, you did it, it's canon now. No take-backs in this campaign.","The narrator writes it down in ink. INK.","Somewhere, a future consequence just stretched and woke up."]));
-  else narrate("🎲 "+npick(["So be it. The campaign absorbs your decision like it absorbs everything: with fees.","Done. The narrator updates the great book and judges silently, which is worse.","Your move is law now. The quarter turns toward the dice."]));
+  else narrate("🎲 "+npick(["So be it. The campaign absorbs your decision like it absorbs everything: with fees.","Done. The narrator updates the great book and judges silently, which is worse.","Your move is law now. The quarter turns toward the die."]));
+  showPopup(true);
   stageEl.innerHTML='<span class="cardtag chain">Your Move · '+qLabel()+'</span><h2>You do: '+esc(val)+'</h2><div class="resultbox">'+res.text+'<div class="delta">'+deltaChips(res.fx)+'</div></div>';
-  actEl.innerHTML='<p class="flavor">Free move spent. Roll the dice. The narrator will be watching. Closely. With snacks.</p>';
+  actEl.innerHTML='<button class="bigbtn" id="rollNowBtn">🎲 Roll the Die</button>';
+  document.getElementById("rollNowBtn").onclick=function(){ showPopup(false); rollDice(); };
   var ss=document.getElementById("stageScroll"); if(ss) ss.scrollTop=0;
 };
 function pickEvent(){
@@ -1555,30 +1617,29 @@ function instantTile(tile, tick){
   else if(tile.n.indexOf("Medical")>=0){ var bill=rnd(700,2600); fx={money:-bill, stress:8}; S.health=clamp(S.health-4,0,100); title="🏥 MEDICAL BILL SQUARE"; text="A scan, a specialist, and a bill for "+money(bill)+" that took longer to arrive than the results. Health −4. The American healthcare system sends its regards."; }
   else if(tile.n.indexOf("Car Trouble")>=0){ fx={money:-rnd(600,1900), stress:7}; title="🚗 CAR TROUBLE SQUARE"; text="It made the noise again. The mechanic made the face again. Your wallet made the only sound that matters."; }
   else { fx={money:-rnd(400,1200), stress:7}; title="🧾 BILLS PILE UP SQUARE"; text="Utilities, phone, insurance, a subscription from 2021 still charging rent in your account. Death by a thousand debits, board-game edition."; }
-  apply(fx); logIt(title.replace(/^[^\w]+ /,""), text); narrateTile(tile); render();
+  showPopup(true); apply(fx); logIt(title.replace(/^[^\w]+ /,""), text); narrateTile(tile); render();
   stageEl.innerHTML='<span class="cardtag chaos">Board Square · '+qLabel()+'</span><h2>'+title+'</h2><div class="resultbox">'+text+'<div class="delta">'+deltaChips(fx)+'</div></div>'+ledgerHtml(tick);
   continueBtn();
 }
 var DICE_FACES=["⚀","⚁","⚂","⚃","⚄","⚅"];
 function resetDice(){
-  var d1=document.getElementById("die1"), d2=document.getElementById("die2"), df=document.getElementById("dieFace");
-  if(d1) d1.textContent="?"; if(d2) d2.textContent="?"; if(df) df.textContent="";
+  var d1=document.getElementById("die1"), df=document.getElementById("dieFace");
+  if(d1) d1.textContent="?"; if(df) df.textContent="";
 }
 function rollDice(){
   if(S.over) return;
+  showPopup(false);
   setBoardMode(false);
-  var a=1+Math.floor(Math.random()*6), b=1+Math.floor(Math.random()*6);
-  LAST_ROLL=a+b; LAP_PENDING=false;
-  var d1=document.getElementById("die1"), d2=document.getElementById("die2"), df=document.getElementById("dieFace");
+  var a=1+Math.floor(Math.random()*6);
+  LAST_ROLL=a; LAP_PENDING=false;
+  var d1=document.getElementById("die1"), df=document.getElementById("dieFace");
   var spins=0;
   var iv=setInterval(function(){
     if(d1) d1.textContent=DICE_FACES[Math.floor(Math.random()*6)];
-    if(d2) d2.textContent=DICE_FACES[Math.floor(Math.random()*6)];
     spins++;
     if(spins>6){
       clearInterval(iv);
       if(d1) d1.textContent=DICE_FACES[a-1];
-      if(d2) d2.textContent=DICE_FACES[b-1];
       if(df) df.textContent="Rolled "+LAST_ROLL;
       stepToken(LAST_ROLL);
     }
@@ -1626,12 +1687,15 @@ function doFreeAction(kind){
   else if(kind==="gym"){ fx={money:-90, stress:-6, hap:2}; S.health=clamp(S.health+6,0,100); msg="You move heavy things in a room built for it. Stress down, health up, ego dangerously inflated."; }
   else if(kind==="debt"){ var pay=Math.min(Math.max(0,S.money), 1200); if(totalDebt()<=0 || pay<=0){ msg="Nothing to pay — no debt, or no money to pay it with. The most American sentence ever written."; fx={hap:1}; } else { S.money-=pay; var left=pay; var order=["dCredit","dCollege","dCar","dMort"]; for(var oi=0; oi<order.length && left>0; oi++){ var k=order[oi]; var p=Math.min(S[k], left); S[k]-=p; left-=p; } S.credit=clamp(S.credit+6,300,850); fx={credit:6, hap:2, stress:-3}; msg="You throw "+money(pay)+" at your debts, ugliest interest rate first. The balances actually move. It feels illegal."; } }
   apply(fx); logIt("Free move", msg); render(); setBoardMode(true);
-  narrate("🎲 "+npick(["A small move, quietly made. The campaign barely notices — which is sometimes the win.","The narrator approves of nothing, but files this under 'competent.' High praise. Burn it into memory.","Done. The dice await, impatient as ever."]));
+  narrate("🎲 "+npick(["A small move, quietly made. The campaign barely notices — which is sometimes the win.","The narrator approves of nothing, but files this under 'competent.' High praise. Burn it into memory.","Done. The die awaits, impatient as ever."]));
+  showPopup(true);
   stageEl.innerHTML='<span class="cardtag joy">Free Move · '+qLabel()+'</span><h2>Your move before the roll</h2><div class="resultbox">'+msg+'<div class="delta">'+deltaChips(fx)+'</div></div>';
-  actEl.innerHTML='<p class="flavor">Now roll the dice. Every lap past Start is another year.</p>';
+  actEl.innerHTML='<button class="bigbtn" id="rollNowBtn">🎲 Roll the Die</button>';
+  document.getElementById("rollNowBtn").onclick=function(){ showPopup(false); rollDice(); };
 }
 function showChoice(card, tick){
   setBoardMode(false);
+  showPopup(true);
   S.lastTitle=card.title;
   narrateCard(card);
   stageEl.innerHTML='<span class="cardtag '+card.cls+'">'+card.tag+' · '+qLabel()+'</span><h2>'+card.title+'</h2><p class="desc">'+card.desc+'</p><p class="flavor">'+card.flavor+'</p>'+ledgerHtml(tick);
@@ -1647,7 +1711,7 @@ function pickChoice(card,c){
   if(fate){ apply(fate.fx); if(fate.setup)fate.setup(); fateHtml='<div class="fatebox '+(fate.good?"good":"bad")+'"><b>🎲 Fate branches: '+fate.label+'</b><br>'+fate.text+'<div class="delta">'+deltaChips(fate.fx)+'</div></div>'; logIt("Fate: "+fate.label, fate.text); }
   logIt(card.title.replace(/^[^\w]+/,""), c.text+" — "+c.result);
   narrateOutcome(c, fate);
-  render();
+  showPopup(true); render();
   if(isDead()){ return death(); }
   stageEl.innerHTML='<span class="cardtag '+card.cls+'">'+card.tag+' · '+qLabel()+'</span><h2>'+card.title+'</h2><div class="resultbox">'+c.result+'<div class="delta">'+deltaChips(c.fx)+'</div></div>'+fateHtml;
   continueBtn();
@@ -1655,9 +1719,9 @@ function pickChoice(card,c){
 function boardStage(){
   PHASE="board";
   setBoardMode(true);
-  stageEl.innerHTML='<span class="cardtag mile">The Board · '+qLabel()+'</span><h2>🧍 '+(PLAYERS?esc(S.pname)+", you are":"You are")+' on: '+BOARD[S.boardPos].ic+' '+BOARD[S.boardPos].n+'</h2><p class="desc">Age '+S.age+'. Health '+S.health+', happiness '+S.hap+', debt '+money(totalDebt())+'.</p><p class="flavor">Take a free move if you want one, then roll the dice. Get back to Start and another year of your life is done.</p>'+(PLAYERS?scoreboardHtml():"");
-  actEl.innerHTML="";
-  var gc=document.getElementById("stageScroll"); if(gc){ gc.scrollTop=0; }
+  stageEl.innerHTML=""; actEl.innerHTML="";
+  showPopup(false);
+  render();
 }
 function continueBtn(){
   if(S.over) return;
@@ -1667,8 +1731,9 @@ function continueBtn(){
     return;
   }
   setBoardMode(true);
-  actEl.innerHTML='<button class="bigbtn" id="contBtn">🎲 Roll Again</button><p class="flavor">Or take your free move first, up by the board.</p>';
-  document.getElementById("contBtn").onclick=function(){ var bp=document.getElementById("boardPanel"); if(bp&&bp.scrollIntoView) bp.scrollIntoView({behavior:"smooth",block:"start"}); rollDice(); };
+  actEl.innerHTML='<button class="bigbtn" id="contBtn">🎲 Roll Again</button><button class="bigbtn altbtn" id="freeFirstBtn">Free Move First</button>';
+  document.getElementById("contBtn").onclick=function(){ showPopup(false); rollDice(); };
+  document.getElementById("freeFirstBtn").onclick=function(){ boardStage(); };
 }
 /* ---------- 2-PLAYER PASS-AND-PLAY (v4) — two separate lives, one board, one device ---------- */
 function cleanName(raw, fallback){
@@ -1738,6 +1803,7 @@ function passTurn(){
 }
 function showPass(){
   PHASE="pass";
+  showPopup(true);
   render(); setBoardMode(false);
   narrate("📱 <b>Pass the device to "+esc(S.pname)+".</b> No peeking at the other man's character sheet. His debts are his own shame to carry.");
   stageEl.innerHTML='<span class="cardtag mile">Pass-and-Play</span><h2>📱 '+esc(S.pname)+", you are up</h2>"
@@ -1751,6 +1817,7 @@ function showPass(){
 }
 function finalVerdict(){
   PHASE="verdict"; clearSave();
+  showPopup(true);
   var w=winnerIndex();
   if(!SERIES) SERIES=freshSeries();
   if(!SERIES.counted){ SERIES.counted=true; if(w>=0) SERIES.wins[w]++; else SERIES.draws++; }
@@ -1814,9 +1881,9 @@ function galleryHtml(){
 }
 function death(){
   if(S.over){ return; }
-  PHASE="dead";
+  PHASE="dead"; showPopup(true);
   S.over=true; setBoardMode(false); render();
-  narrate("☠️ <b>And so the campaign ends.</b> The dice are gathered. The character sheet is closed. I have written your epitaph below — I was fair. I was even, occasionally, kind. Read it, then roll a new soul.");
+  narrate("☠️ <b>And so the campaign ends.</b> The die is gathered. The character sheet is closed. I have written your epitaph below — I was fair. I was even, occasionally, kind. Read it, then roll a new soul.");
   var diedAge=S.age;
   var end=endingFor();
   S.finalEnding=end.title;
@@ -1857,12 +1924,12 @@ render(); showIntro();
 /* Icon overlay sheets. Guarded so the node test harness (no body) skips it. */
 (function(){
   if(typeof document==="undefined"||!document.body||!document.querySelectorAll||!document.addEventListener) return;
-  function closeAll(){ var ovs=document.querySelectorAll(".sheetov"); for(var i=0;i<ovs.length;i++) ovs[i].hidden=true; }
+  function closeAll(){ var ovs=document.querySelectorAll(".sheetov"); for(var i=0;i<ovs.length;i++) ovs[i].hidden=true; document.body.classList.remove("sheet-open"); }
   var openers=document.querySelectorAll("[data-open]");
   for(var i=0;i<openers.length;i++){ (function(btn){
     btn.addEventListener("click",function(){
       var ov=document.getElementById(btn.getAttribute("data-open"));
-      if(ov){ closeAll(); ov.hidden=false; }
+      if(ov){ closeAll(); ov.hidden=false; document.body.classList.add("sheet-open"); }
     });
   })(openers[i]); }
   var closers=document.querySelectorAll("[data-close]");
