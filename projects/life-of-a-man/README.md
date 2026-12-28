@@ -133,6 +133,25 @@ at the bottom of the screen, always visible. Card text scrolls inside its
 own box while the options stay pinned. On wide screens the board sticks on
 the left and the card sits beside it.
 
+## v6 — Best of three duel series (Dec 28, 2026)
+
+One death no longer ends the rivalry. Two player duels are now a best of
+three series: win a whole life by dying happier, and the first man to win
+two lives takes the series and the crown. The scoreboard always shows the
+series score, draws score for nobody, and the rematch button rolls straight
+into the next game. After a champion is crowned, the next rematch wipes the
+score and starts a fresh series with the same names. The series rides in
+the autosave, so closing the tab mid series keeps the score.
+
+The narrator also roasts both men out loud now. Every pass screen and the
+final verdict compare your happiness, net worth, and debt, name who is
+winning, and explain exactly how the other man is embarrassing himself.
+Tone unchanged: as offensive as possible, no softening.
+
+Tests: `node --test tests/test_series.js` (6 tests: fresh series, verdict
+scores once, champion and wipe, draws, autosave restore, roasts), plus the
+v3, v4, and v5 suites. 40 of 40 pass.
+
 ## Notes
 
 - Single self-contained HTML file — no build step, no dependencies, no

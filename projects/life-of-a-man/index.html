@@ -551,6 +551,32 @@ body{padding:0}
 <script>
 var S;
 var PLAYERS=null, CUR=0; /* null = solo; otherwise two states, S points at the active one */
+var SERIES=null; /* v6: best of three duel series {wins:[0,0], draws, game, counted} */
+function freshSeries(){ return {wins:[0,0], draws:0, game:1, counted:false}; }
+function seriesChampion(){ if(!SERIES) return -1; if(SERIES.wins[0]>=2) return 0; if(SERIES.wins[1]>=2) return 1; return -1; }
+function seriesLabel(){
+  if(!PLAYERS||!SERIES) return "";
+  var champ=seriesChampion();
+  if(champ>=0) return "👑 SERIES CHAMPION: "+esc(PLAYERS[champ].pname)+" takes it "+SERIES.wins[champ]+" to "+SERIES.wins[1-champ]+(SERIES.draws?(" with "+SERIES.draws+" draw"+(SERIES.draws>1?"s":"")):"")+". The loser gets a folding chair and a story nobody believes.";
+  return "🏆 BEST OF THREE · Game "+SERIES.game+" · "+esc(PLAYERS[0].pname)+" "+SERIES.wins[0]+" — "+SERIES.wins[1]+" "+esc(PLAYERS[1].pname)+(SERIES.draws?(" · "+SERIES.draws+" draw"+(SERIES.draws>1?"s":"")):"")+". First to two happier corpses takes the series.";
+}
+function duelRoast(){
+  if(!PLAYERS) return "";
+  var a=PLAYERS[0], b=PLAYERS[1];
+  if(!a.started||!b.started) return "🎙️ Narrator: one of you has not even started ruining his life yet. The other is already behind schedule.";
+  var lead=a.hap===b.hap?-1:(a.hap>b.hap?0:1);
+  if(lead<0){
+    var na=netWorth(a), nb=netWorth(b);
+    if(na===nb) return "🎙️ Narrator: dead even. Two men, one shared brain cell, zero survivors of the group chat. Somebody make a worse decision, I am begging you.";
+    lead=na>nb?0:1;
+    return "🎙️ Narrator: happiness is tied, so money is doing the talking, and "+esc(PLAYERS[lead].pname)+" is winning the argument while "+esc(PLAYERS[1-lead].pname)+" finances his own cautionary tale.";
+  }
+  var gap=Math.abs(a.hap-b.hap), loser=PLAYERS[1-lead], winner=PLAYERS[lead];
+  var debt=loser.dCollege+loser.dCredit+loser.dMort+loser.dCar;
+  if(gap>=25) return "🎙️ Narrator: "+esc(winner.pname)+" is up "+gap+" happiness and it is not close. "+esc(loser.pname)+" is not losing a game, he is speedrunning a documentary about regret"+(debt>20000?(", with "+money(debt)+" of debt as the narrator"):"")+".";
+  if(gap>=10) return "🎙️ Narrator: "+esc(winner.pname)+" leads by "+gap+" happiness. "+esc(loser.pname)+" keeps calling it a comeback arc. The arc is a circle. It ends at the same folding chair.";
+  return "🎙️ Narrator: "+esc(winner.pname)+" is ahead by only "+gap+" happiness, which in this game is one bad text message from flipping. "+esc(loser.pname)+", the dice believe in you. I do not, but the dice do.";
+}
 var LAST_ROLL=0, LAP_PENDING=false; /* v5: two dice, lap past Start = one year */
 var QNAMES=["Q1","Q2","Q3","Q4"];
 var QSEASON=["Jan – Mar · Cold & broke","Apr – Jun · False hope","Jul – Sep · Sweat & bills","Oct – Dec · Holidays & damage"];
@@ -578,7 +604,7 @@ function saveGame(){
   if(PLAYERS && PLAYERS[0].over && PLAYERS[1].over){ clearSave(); return; }
   var payload={v:5, phase:PHASE, cur:CUR,
     players:PLAYERS?[stripState(PLAYERS[0]),stripState(PLAYERS[1])]:null,
-    solo:PLAYERS?null:stripState(S), savedAt:Date.now()};
+    solo:PLAYERS?null:stripState(S), series:PLAYERS?SERIES:null, savedAt:Date.now()};
   try{ st.setItem(SAVE_KEY, JSON.stringify(payload)); }catch(e){}
 }
 function loadSave(){
@@ -592,8 +618,8 @@ function loadSave(){
 }
 function continueSave(){
   var d=loadSave(); if(!d) return false;
-  if(d.players){ PLAYERS=d.players; CUR=d.cur===1?1:0; S=PLAYERS[CUR]; }
-  else { PLAYERS=null; CUR=0; S=d.solo; }
+  if(d.players){ PLAYERS=d.players; CUR=d.cur===1?1:0; S=PLAYERS[CUR]; SERIES=(d.series&&d.series.wins&&d.series.wins.length===2)?d.series:freshSeries(); }
+  else { PLAYERS=null; CUR=0; S=d.solo; SERIES=null; }
   PHASE=d.phase||"board";
   resetDice(); render();
   if(PLAYERS && PLAYERS[0].over && PLAYERS[1].over){ finalVerdict(); return true; }
@@ -1407,7 +1433,7 @@ function ledgerHtml(tick){ return tick?'<div class="ledger"><b>🎂 YOUR YEAR IN
 function showIntro(){
   setBoardMode(false);
   narrate("🎲 <b>Roll for initiative, mortal.</b> I am the Narrator. I have run this campaign ten thousand times and it has never once gone well. Your life begins at 18, on the Start square. Every lap around this board is another year. Pick a class, and try to die interestingly, preferably not on Valentine's Day (surge pricing).");
-  stageEl.innerHTML='<span class="cardtag mile">v5 · Board Edition · 14 Endings</span><h2>🎲 Your life starts at 18. Pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll two dice and walk the board, Monopoly style. Every lap back to Start is another year: you age, the paycheck lands, and the bills settle up. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything, satirically.</p>'+galleryHtml();
+  stageEl.innerHTML='<span class="cardtag mile">v6 · Board Edition · Best of Three Duels · 14 Endings</span><h2>🎲 Your life starts at 18. Pick a class, then hit the board</h2><p class="desc">Blank slate. Full head of hair. A thin little 620 credit file, $1,200, and unlimited confidence — a dangerous combination. Now featuring: dating-app warfare, situationships, HOA tyranny, LinkedIn prophets, AI girlfriends with premium tiers, and romance that always costs extra.</p><p class="flavor">Pick your starting class below. Then roll two dice and walk the board, Monopoly style. Every lap back to Start is another year: you age, the paycheck lands, and the bills settle up. Debt charges interest while you sleep. Romance charges interest while you are awake. Nobody knows the day he dies. Your tombstone will explain everything, satirically.</p>'+galleryHtml();
   var saved=loadSave();
   var contHtml="";
   if(saved){
@@ -1418,7 +1444,7 @@ function showIntro(){
   actEl.innerHTML=contHtml+'<button class="bigbtn" id="startBtn">▶ 1 Player — Start Living (Age 18)</button>'
     +'<div class="pnames"><input id="p1Name" maxlength="16" placeholder="Player 1 name (optional)"><input id="p2Name" maxlength="16" placeholder="Player 2 name (optional)"></div>'
     +'<button class="bigbtn" id="start2Btn">👥 2 Players — Pass-and-Play Duel</button>'
-    +'<p class="flavor">Two men, one board, one device. Take turns living whole lives — free move, roll, resolve your card, then pass it over. Whoever dies happier wins. Net worth breaks a tie, because of course it does.</p>';
+    +'<p class="flavor">Two men, one board, one device. Take turns living whole lives — free move, roll, resolve your card, then pass it over. Whoever dies happier wins the life, and first to two lives takes the best of three series. Net worth breaks a tie, because of course it does. The narrator roasts whoever is losing, out loud, every handoff.</p>';
   var cb=document.getElementById("continueBtn"); if(cb) cb.onclick=function(){ continueSave(); };
   document.getElementById("startBtn").onclick=function(){ startSolo(); };
   document.getElementById("start2Btn").onclick=function(){ startTwo(); };
@@ -1668,15 +1694,15 @@ function scoreboardHtml(){
     var state=st.over?("☠️ Died at "+st.age+(st.finalEnding?" · "+esc(st.finalEnding):"")):(st.started?("Age "+st.age+" · "+esc(st.status)):"Not started yet");
     return '<div class="sb-row'+(i===CUR&&!st.over?" active":"")+'"><span>'+(i===CUR&&!st.over?"🧍 ":"👤 ")+'<b>'+esc(st.pname)+'</b> — '+state+'</span><span>😄 '+st.hap+'/100 · 💰 '+money(st.money)+' · Net '+money(netWorth(st))+'</span></div>';
   }).join("");
-  return '<div class="scoreboard"><b>🏆 THE DUEL — HAPPIER MAN WINS</b>'+rows+'</div>';
+  return '<div class="scoreboard"><b>🏆 THE DUEL — HAPPIER MAN WINS</b>'+rows+'<div class="sb-row"><span>'+seriesLabel()+'</span></div></div>';
 }
 function startSolo(){
   clearSave(); PHASE="board";
-  PLAYERS=null; CUR=0; S=fresh();
+  PLAYERS=null; CUR=0; SERIES=null; S=fresh();
   resetDice();
   beginTurn();
 }
-function startTwo(names){
+function startTwo(names, keepSeries){
   clearSave(); PHASE="board";
   var n1,n2;
   if(names){ n1=names[0]; n2=names[1]; }
@@ -1689,6 +1715,7 @@ function startTwo(names){
   PLAYERS[1].pname=cleanName(n2,"Player 2");
   if(PLAYERS[1].pname===PLAYERS[0].pname) PLAYERS[1].pname=PLAYERS[1].pname+" (2)";
   CUR=0; S=PLAYERS[0];
+  if(keepSeries&&SERIES){ SERIES.game++; SERIES.counted=false; } else SERIES=freshSeries();
   resetDice();
   narrate("🎲 <b>Two souls enter the campaign.</b> "+esc(PLAYERS[0].pname)+" goes first. "+esc(PLAYERS[1].pname)+", watch and learn exactly nothing — your mistakes will be entirely your own. Happier corpse wins.");
   beginTurn();
@@ -1716,6 +1743,7 @@ function showPass(){
   stageEl.innerHTML='<span class="cardtag mile">Pass-and-Play</span><h2>📱 '+esc(S.pname)+", you are up</h2>"
     +'<p class="desc">'+(S.started?("Age "+S.age+", happiness "+S.hap+"/100, "+money(S.money)+" in hand. Your life, exactly as you left it — the narrator kept it warm and slightly worse."):("Your life has not started yet. Age 18, $1,200, and unlimited confidence. It only goes downhill from the confidence part."))+'</p>'
     +'<p class="flavor">One turn: free move, roll, resolve your card. Then pass it back like a responsible adult, which neither of you is.</p>'
+    +'<p class="flavor">'+duelRoast()+'</p>'
     +scoreboardHtml();
   actEl.innerHTML='<button class="bigbtn" id="readyBtn">▶ I am '+esc(S.pname)+' — Start My Turn</button>';
   document.getElementById("readyBtn").onclick=function(){ beginTurn(); };
@@ -1724,15 +1752,19 @@ function showPass(){
 function finalVerdict(){
   PHASE="verdict"; clearSave();
   var w=winnerIndex();
+  if(!SERIES) SERIES=freshSeries();
+  if(!SERIES.counted){ SERIES.counted=true; if(w>=0) SERIES.wins[w]++; else SERIES.draws++; }
+  var champ=seriesChampion();
   setBoardMode(false);
   if(w>=0) narrate("🏆 <b>The duel is decided.</b> "+esc(PLAYERS[w].pname)+" died happier. Somewhere, a trophy made of participation ribbons is being engraved.");
   else narrate("🤝 <b>A perfect draw.</b> Same happiness, same net worth, same age. The narrator has run this campaign ten thousand times and never seen two men fail this identically.");
   stageEl.innerHTML='<span class="cardtag mile">🏆 Final Verdict</span><h2>'+(w>=0?("🏆 "+esc(PLAYERS[w].pname)+" wins the duel"):"🤝 A perfect draw — equally doomed")+'</h2>'
     +'<p class="desc">'+(w>=0?(esc(PLAYERS[w].pname)+" finished at 😄 "+PLAYERS[w].hap+"/100 happiness against 😄 "+PLAYERS[1-w].hap+"/100. "+(PLAYERS[0].hap===PLAYERS[1].hap?"Happiness tied, so net worth settled it — the most modern sentence ever written.":"Happiness was the score, and the score has spoken.")):"Identical happiness, identical net worth, identical age at death. Split the trophy. Argue about it forever.")+'</p>'
+    +'<p class="flavor">'+duelRoast()+'</p>'
     +scoreboardHtml()+galleryHtml();
-  actEl.innerHTML='<button class="bigbtn" id="rematchBtn">🔄 Rematch — Same Two Men, New Lives</button><button class="bigbtn" id="menuBtn">🏠 Back to the Start Screen</button>';
-  document.getElementById("rematchBtn").onclick=function(){ startTwo([PLAYERS[0].pname,PLAYERS[1].pname]); };
-  document.getElementById("menuBtn").onclick=function(){ clearSave(); PLAYERS=null; CUR=0; S=fresh(); render(); showIntro(); };
+  actEl.innerHTML='<button class="bigbtn" id="rematchBtn">'+(champ>=0?"👑 New Series — Same Two Men, Score Wiped":"🔄 Game "+(SERIES.game+1)+" of the Series — Same Two Men, New Lives")+'</button><button class="bigbtn" id="menuBtn">🏠 Back to the Start Screen</button>';
+  document.getElementById("rematchBtn").onclick=function(){ startTwo([PLAYERS[0].pname,PLAYERS[1].pname], champ<0); };
+  document.getElementById("menuBtn").onclick=function(){ clearSave(); PLAYERS=null; CUR=0; SERIES=null; S=fresh(); render(); showIntro(); };
   var gc=document.getElementById("stageScroll"); if(gc){ gc.scrollTop=0; }
 }
 /* ---------- MULTIPLE ENDINGS (v3) — 14 endings, one per life path ---------- */
