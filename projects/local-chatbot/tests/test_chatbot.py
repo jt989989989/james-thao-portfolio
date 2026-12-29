@@ -68,7 +68,7 @@ class TestIntentMatching(unittest.TestCase):
         self.assertIn(chatbot.BOOKING_LINK, reply)
 
     def test_fallback_for_unknown_questions(self):
-        for question in ("What is the weather?", "Tell me a joke",
+        for question in ("What is the weather?",
                          "Who won the game last night?"):
             self.assertIsNone(chatbot.match_intent(question))
             self.assertEqual(chatbot.answer(question), chatbot.FALLBACK)
@@ -82,6 +82,49 @@ class TestIntentMatching(unittest.TestCase):
         self.assertEqual(chatbot.match_intent("  Book... please?  "), "booking")
         self.assertIsNone(chatbot.match_intent(""))
         self.assertIsNone(chatbot.match_intent("   "))
+
+    def test_project_deep_dives(self):
+        cases = {
+            "Tell me about the Port Scanner": "port_scanner",
+            "What is Jelly Stack?": "jelly_stack",
+            "Tell me about the Secret Scanner": "secret_scanner",
+            "How does the SQL Injection Lab work?": "sql_injection",
+            "Tell me about the Expense Tracker": "expense_tracker",
+            "What is the Financial Modeling Lab?": "financial_modeling",
+            "Tell me about the Printed Text Reader HUD": "hud",
+            "What about the missed call tool?": "missed_call",
+        }
+        for question, intent in cases.items():
+            self.assertEqual(chatbot.match_intent(question), intent, question)
+
+    def test_deep_dive_beats_projects_list(self):
+        self.assertEqual(
+            chatbot.match_intent("Which of your projects is the Port Scanner?"),
+            "port_scanner")
+
+    def test_challenge_faq(self):
+        reply = chatbot.answer("What is the 100 day challenge?")
+        self.assertEqual(chatbot.match_intent("What is the 100 day challenge?"),
+                         "challenge")
+        self.assertIn("February 27, 2027", reply)
+        self.assertIn("improvement", reply)
+
+    def test_small_talk(self):
+        self.assertEqual(chatbot.match_intent("Thank you!"), "thanks")
+        self.assertEqual(chatbot.match_intent("How are you?"), "how_are_you")
+        self.assertEqual(chatbot.match_intent("Tell me a joke"), "joke")
+        self.assertIn("OCT 31", chatbot.answer("Tell me a joke"))
+
+    def test_links_use_us_domain_and_current_count(self):
+        self.assertIn("allstarsai.us", chatbot.BOOKING_LINK)
+        self.assertNotIn("xyz", chatbot.BOOKING_LINK + chatbot.WEBSITE)
+        self.assertIn("24 projects", chatbot.answer("what projects have you built?"))
+
+    def test_every_project_has_a_deep_dive_or_listing(self):
+        listing = chatbot.answer("what projects have you built?")
+        for name in ("Jelly Stack", "Snake", "Port Scanner",
+                     "Cloud Security Posture Checker", "Financial Modeling Lab"):
+            self.assertIn(name, listing)
 
 
 class TestDemoAndOffline(unittest.TestCase):
