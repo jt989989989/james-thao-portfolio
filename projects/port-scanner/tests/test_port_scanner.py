@@ -1,4 +1,4 @@
-"""Tests for the Port Scanner v7 (lab targets only).
+"""Tests for the Port Scanner v8 (lab targets only).
 
 Run from the project folder:
     python -m unittest discover -s tests -v
@@ -1079,7 +1079,7 @@ class TestIpv6LabTargets(unittest.TestCase):
             )
             with open(path, encoding="utf-8") as fh:
                 report = json.load(fh)
-        self.assertEqual(report["version"], "7.0.0")
+        self.assertEqual(report["version"], "8.0.0")
         self.assertEqual(report["resolved_address"], "::1")
         self.assertEqual(report["address_family"], "ipv6")
         self.assertEqual(len(report["open_ports"]), 1)
@@ -1088,6 +1088,227 @@ class TestIpv6LabTargets(unittest.TestCase):
         self.assertEqual(
             port_scanner.main(["2606:4700:4700::1111", "--ports", "53"]), 2
         )
+
+
+class TestScanDiff(unittest.TestCase):
+    def _previous(self, **overrides):
+        report = {
+            "tool": "port-scanner",
+            "version": "7.0.0",
+            "target": "localhost",
+            "resolved_address": "127.0.0.1",
+            "scanned_at": "2026-12-29T10:00:00+00:00",
+            "protocol": "tcp",
+            "results": [
+                {"port": 22, "state": "open"},
+                {"port": 80, "state": "closed"},
+                {"port": 443, "state": "open"},
+                {"port": 3306, "state": "open"},
+            ],
+        }
+        report.update(overrides)
+        return report
+
+    def test_new_vanished_and_still_open(self):
+        results = [
+            port_scanner.PortResult(22, True),
+            port_scanner.PortResult(80, True),
+            port_scanner.PortResult(443, False),
+        ]
+        diff = port_scanner.diff_against_previous(self._previous(), results)
+        self.assertEqual(diff["new_open_ports"], [80])
+        self.assertEqual(diff["vanished_open_ports"], [443])
+        self.assertEqual(diff["still_open_ports"], [22])
+
+    def test_unscanned_ports_are_not_called_new_or_vanished(self):
+        results = [
+            port_scanner.PortResult(22, True),
+            port_scanner.PortResult(8080, True),
+        ]
+        diff = port_scanner.diff_against_previous(self._previous(), results)
+        self.assertEqual(diff["new_open_ports"], [])
+        self.assertEqual(diff["vanished_open_ports"], [])
+        self.assertEqual(diff["newly_scanned_open_ports"], [8080])
+        self.assertEqual(diff["no_longer_scanned_open_ports"], [443, 3306])
+
+    def test_state_changes_cover_udp_slides(self):
+        previous = self._previous(
+            protocol="udp",
+            results=[
+                {"port": 53, "state": "closed"},
+                {"port": 161, "state": "open|filtered"},
+            ],
+        )
+        results = [
+            port_scanner.PortResult(53, False, protocol="udp",
+                                    state="open|filtered"),
+            port_scanner.PortResult(161, True, protocol="udp"),
+        ]
+        diff = port_scanner.diff_against_previous(previous, results)
+        self.assertEqual(
+            diff["state_changes"],
+            [
+                {"port": 53, "from": "closed", "to": "open|filtered"},
+                {"port": 161, "from": "open|filtered", "to": "open"},
+            ],
+        )
+        self.assertEqual(diff["new_open_ports"], [161])
+
+    def test_old_report_lists_are_a_fallback(self):
+        previous = self._previous(results=None, open_ports=[22],
+                                  closed_ports=[80],
+                                  open_filtered_ports=[])
+        states = port_scanner.report_port_states(previous)
+        self.assertEqual(states, {22: "open", 80: "closed"})
+
+    def test_report_with_no_port_data_is_refused(self):
+        with self.assertRaises(ValueError):
+            port_scanner.report_port_states({"tool": "port-scanner"})
+
+    def test_malformed_result_is_refused(self):
+        with self.assertRaises(ValueError):
+            port_scanner.report_port_states(
+                {"results": [{"port": "22", "state": "open"}]}
+            )
+
+    def test_load_previous_report_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "prev.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self._previous(), fh)
+            loaded = port_scanner.load_previous_report(path)
+        self.assertEqual(loaded["resolved_address"], "127.0.0.1")
+
+    def test_load_previous_report_rejects_bad_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "bad.json")
+            with open(bad, "w", encoding="utf-8") as fh:
+                fh.write("not json")
+            with self.assertRaises(ValueError):
+                port_scanner.load_previous_report(bad)
+            with self.assertRaises(ValueError):
+                port_scanner.load_previous_report(
+                    os.path.join(tmp, "missing.json")
+                )
+            other = os.path.join(tmp, "other.json")
+            with open(other, "w", encoding="utf-8") as fh:
+                json.dump({"tool": "something-else",
+                           "open_ports": [22]}, fh)
+            with self.assertRaises(ValueError):
+                port_scanner.load_previous_report(other)
+
+    def test_protocol_mismatch_is_refused(self):
+        with self.assertRaises(ValueError):
+            port_scanner.validate_diff_compatible(
+                self._previous(), "udp", "127.0.0.1"
+            )
+
+    def test_address_mismatch_is_refused(self):
+        with self.assertRaises(ValueError):
+            port_scanner.validate_diff_compatible(
+                self._previous(), "tcp", "192.168.1.10"
+            )
+
+    def test_missing_resolved_address_is_refused(self):
+        previous = self._previous()
+        del previous["resolved_address"]
+        with self.assertRaises(ValueError):
+            port_scanner.validate_diff_compatible(
+                previous, "tcp", "127.0.0.1"
+            )
+
+    def test_old_report_without_protocol_counts_as_tcp(self):
+        previous = self._previous()
+        del previous["protocol"]
+        port_scanner.validate_diff_compatible(previous, "tcp", "127.0.0.1")
+
+    def test_format_diff_names_each_change(self):
+        results = [
+            port_scanner.PortResult(22, True),
+            port_scanner.PortResult(80, True),
+            port_scanner.PortResult(443, False),
+        ]
+        text = port_scanner.format_diff(
+            port_scanner.diff_against_previous(self._previous(), results)
+        )
+        self.assertIn("New open ports: 80", text)
+        self.assertIn("Vanished open ports: 443", text)
+        self.assertIn("Still open: 22", text)
+        self.assertIn("80 closed -> open", text)
+
+    def test_format_diff_quiet_when_nothing_moved(self):
+        previous = self._previous(
+            results=[{"port": 22, "state": "closed"}]
+        )
+        text = port_scanner.format_diff(
+            port_scanner.diff_against_previous(
+                previous, [port_scanner.PortResult(22, False)]
+            )
+        )
+        self.assertIn("No port changed state", text)
+
+    def test_build_report_carries_diff_only_when_given(self):
+        results = [port_scanner.PortResult(22, True)]
+        plain = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", results, 0.1, "normal", 50
+        )
+        self.assertNotIn("diff", plain)
+        diff = port_scanner.diff_against_previous(self._previous(), results)
+        with_diff = port_scanner.build_report(
+            "127.0.0.1", "127.0.0.1", results, 0.1, "normal", 50,
+            diff=diff,
+        )
+        self.assertEqual(with_diff["diff"]["still_open_ports"], [22])
+
+    def test_cli_diff_against_previous_report(self):
+        server = _TestServer()
+        self.addCleanup(server.close)
+        closed = _free_port()
+        previous = self._previous(results=[
+            {"port": server.port, "state": "closed"},
+            {"port": closed, "state": "open"},
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            prev_path = os.path.join(tmp, "prev.json")
+            out_path = os.path.join(tmp, "today.json")
+            with open(prev_path, "w", encoding="utf-8") as fh:
+                json.dump(previous, fh)
+            code = port_scanner.main([
+                "127.0.0.1",
+                "--ports", f"{server.port},{closed}",
+                "--diff", prev_path,
+                "--json", out_path,
+            ])
+            self.assertEqual(code, 0)
+            with open(out_path, encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["version"], "8.0.0")
+        self.assertEqual(report["diff"]["new_open_ports"], [server.port])
+        self.assertEqual(report["diff"]["vanished_open_ports"], [closed])
+
+    def test_cli_diff_mismatch_exits_2_before_scanning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prev_path = os.path.join(tmp, "prev.json")
+            with open(prev_path, "w", encoding="utf-8") as fh:
+                json.dump(self._previous(protocol="udp"), fh)
+            code = port_scanner.main(
+                ["127.0.0.1", "--ports", "22", "--diff", prev_path]
+            )
+        self.assertEqual(code, 2)
+
+    def test_cli_diff_missing_file_exits_2(self):
+        code = port_scanner.main(
+            ["127.0.0.1", "--ports", "22", "--diff", "/no/such/file.json"]
+        )
+        self.assertEqual(code, 2)
+
+    def test_cli_demo_diff_exits_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prev_path = os.path.join(tmp, "prev.json")
+            with open(prev_path, "w", encoding="utf-8") as fh:
+                json.dump(self._previous(), fh)
+            code = port_scanner.main(["--demo", "--diff", prev_path])
+        self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":

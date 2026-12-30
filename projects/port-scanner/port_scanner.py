@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Port Scanner v7 — my threaded TCP/UDP port scanner for lab targets only.
+"""Port Scanner v8 — my threaded TCP/UDP port scanner for lab targets only.
 
 Scans a target host over a port range (or a list of ports) and prints
-which ports are OPEN and which are CLOSED, with a short summary. v7
+which ports are OPEN and which are CLOSED, with a short summary. v8
+adds a scan diff: --diff compares a sweep against a previous JSON
+report and names the ports that opened since, the ones that vanished,
+and the ones still open, so a lab sweep answers what changed, not
+just what is open now. A port only counts as new or vanished when it
+was scanned both times. v7
 makes IPv6 lab targets work end to end (::1, fd00::/8 unique local,
 fe80:: link local, zone ids included) and pins every scan to the one
 address the authorisation check approved: a hostname is resolved once,
@@ -65,6 +70,7 @@ Usage:
     python port_scanner.py fd00::10 --ports 22,80  # IPv6 unique local lab box
     python port_scanner.py fe80::1%eth0 --ports 22 # link local, zone id kept
     python port_scanner.py scanme.example.com --ports 80,443 --i-have-permission
+    python port_scanner.py 192.168.1.10 --json today.json --diff yesterday.json
     python port_scanner.py --demo        # scans a local test server; needs no target
     python port_scanner.py --demo --udp  # same, against a UDP echo server
     python port_scanner.py --demo --banner --json demo.json
@@ -89,7 +95,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-VERSION = "7.0.0"
+VERSION = "8.0.0"
 
 DEFAULT_PORT_SPEC = "top100"
 DEFAULT_UDP_PORT_SPEC = "topudp"
@@ -669,6 +675,7 @@ def build_report(
     threads: int,
     banner_grabbing: bool = False,
     protocol: str = "tcp",
+    diff: dict | None = None,
 ) -> dict:
     """Build the JSON report dict for a finished scan.
 
@@ -679,7 +686,7 @@ def build_report(
     the banner text (null when unknown).
     """
     rate = len(results) / elapsed if elapsed > 0 else float(len(results))
-    return {
+    report = {
         "tool": "port-scanner",
         "version": VERSION,
         "target": target,
@@ -711,6 +718,9 @@ def build_report(
         "threads": threads,
         "banner_grabbing": banner_grabbing,
     }
+    if diff is not None:
+        report["diff"] = diff
+    return report
 
 
 def write_json_report(report: dict, path: str) -> None:
@@ -721,6 +731,195 @@ def write_json_report(report: dict, path: str) -> None:
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2)
         fh.write("\n")
+
+
+VALID_STATES = frozenset({"open", "closed", "open|filtered"})
+
+
+def report_port_states(report: dict) -> dict[int, str]:
+    """The port to state map a report recorded.
+
+    Newer reports carry per port results; older ones may only carry
+    the open, closed and open_filtered lists, so those are read as a
+    fallback. Raises ValueError when the report carries no usable
+    port data, since diffing against nothing would call every open
+    port new.
+    """
+    states: dict[int, str] = {}
+    results = report.get("results")
+    if isinstance(results, list) and results:
+        for entry in results:
+            if not isinstance(entry, dict):
+                raise ValueError("previous report has a malformed result")
+            port = entry.get("port")
+            state = entry.get("state")
+            if (
+                isinstance(port, bool)
+                or not isinstance(port, int)
+                or not 1 <= port <= 65535
+                or state not in VALID_STATES
+            ):
+                raise ValueError("previous report has a malformed result")
+            states[port] = state
+        return states
+    for key, state in (
+        ("open_ports", "open"),
+        ("closed_ports", "closed"),
+        ("open_filtered_ports", "open|filtered"),
+    ):
+        ports = report.get(key)
+        if ports is None:
+            continue
+        if not isinstance(ports, list) or any(
+            isinstance(p, bool) or not isinstance(p, int)
+            or not 1 <= p <= 65535
+            for p in ports
+        ):
+            raise ValueError(f"previous report has a malformed {key} list")
+        for port in ports:
+            states[port] = state
+    if not states:
+        raise ValueError(
+            "previous report carries no port results to diff against"
+        )
+    return states
+
+
+def load_previous_report(path: str) -> dict:
+    """Load and sanity check a previous JSON report for --diff.
+
+    Raises ValueError with a plain message on an unreadable file, bad
+    JSON, a report from another tool, or a report with no port data.
+    """
+    try:
+        with open(path, encoding="utf-8") as fh:
+            report = json.load(fh)
+    except OSError as exc:
+        raise ValueError(f"cannot read previous report {path!r}: {exc}") from None
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"previous report {path!r} is not valid JSON: {exc}") from None
+    if not isinstance(report, dict):
+        raise ValueError(f"previous report {path!r} is not a report object")
+    tool = report.get("tool")
+    if tool is not None and tool != "port-scanner":
+        raise ValueError(
+            f"previous report {path!r} came from {tool!r}, not port-scanner"
+        )
+    report_port_states(report)
+    return report
+
+
+def validate_diff_compatible(
+    previous: dict, protocol: str, resolved_address: str
+) -> None:
+    """Refuse a diff that would compare unlike with unlike.
+
+    The previous report must be the same protocol against the same
+    resolved address. Diffing two different machines, or TCP against
+    UDP, produces confident nonsense. The comparison uses the
+    resolved address both reports record, so a hostname and its
+    pinned address still match. Raises ValueError on a mismatch.
+    """
+    previous_protocol = previous.get("protocol", "tcp")
+    if previous_protocol not in ("tcp", "udp"):
+        raise ValueError(
+            f"previous report has an unknown protocol: {previous_protocol!r}"
+        )
+    if previous_protocol != protocol:
+        raise ValueError(
+            f"previous report is a {previous_protocol.upper()} scan and this"
+            f" is a {protocol.upper()} scan; diff like with like"
+        )
+    previous_address = previous.get("resolved_address")
+    if not previous_address:
+        raise ValueError(
+            "previous report does not record a resolved address, so there"
+            " is no proof it scanned this target"
+        )
+    if str(previous_address) != resolved_address:
+        raise ValueError(
+            f"previous report scanned {previous_address}, not"
+            f" {resolved_address}; refusing to diff two different targets"
+        )
+
+
+def diff_against_previous(
+    previous: dict, results: list[PortResult]
+) -> dict:
+    """Compare this scan against a previous report, honestly.
+
+    A port only counts as new or vanished when it was scanned both
+    times. An open port the previous sweep never checked is newly
+    scanned, not new, and an open port this sweep did not check is
+    no longer scanned, not vanished: calling either a change would
+    invent one the data does not show. State changes list every move
+    on ports scanned both times, so a UDP port sliding from closed
+    to open|filtered still shows up.
+    """
+    before = report_port_states(previous)
+    now = {r.port: r.state for r in results}
+    both = sorted(set(before) & set(now))
+    return {
+        "previous_target": previous.get("target"),
+        "previous_resolved_address": previous.get("resolved_address"),
+        "previous_scanned_at": previous.get("scanned_at"),
+        "new_open_ports": [
+            p for p in both if now[p] == "open" and before[p] != "open"
+        ],
+        "vanished_open_ports": [
+            p for p in both if before[p] == "open" and now[p] != "open"
+        ],
+        "still_open_ports": [
+            p for p in both if before[p] == "open" and now[p] == "open"
+        ],
+        "newly_scanned_open_ports": sorted(
+            p for p in set(now) - set(before) if now[p] == "open"
+        ),
+        "no_longer_scanned_open_ports": sorted(
+            p for p in set(before) - set(now) if before[p] == "open"
+        ),
+        "state_changes": [
+            {"port": p, "from": before[p], "to": now[p]}
+            for p in both
+            if before[p] != now[p]
+        ],
+    }
+
+
+def format_diff(diff: dict) -> str:
+    """Human readable scan diff, printed under the scan results."""
+    when = diff.get("previous_scanned_at") or "an earlier scan"
+    lines = [f"Diff against previous scan ({when}):"]
+    rows = (
+        ("New open ports", diff["new_open_ports"]),
+        ("Vanished open ports", diff["vanished_open_ports"]),
+        ("Still open", diff["still_open_ports"]),
+        (
+            "Open but not scanned last time (not proven new)",
+            diff["newly_scanned_open_ports"],
+        ),
+        (
+            "Open last time but not scanned this time",
+            diff["no_longer_scanned_open_ports"],
+        ),
+    )
+    shown = False
+    for label, ports in rows:
+        if ports:
+            lines.append(
+                f"  {label}: " + ", ".join(str(p) for p in ports)
+            )
+            shown = True
+    if diff["state_changes"]:
+        changes = "; ".join(
+            f"{c['port']} {c['from']} -> {c['to']}"
+            for c in diff["state_changes"]
+        )
+        lines.append(f"  State changes: {changes}")
+        shown = True
+    if not shown:
+        lines.append("  No port changed state since the previous scan.")
+    return "\n".join(lines)
 
 
 def _write_report_or_error(report: dict, path: str) -> int:
@@ -747,6 +946,7 @@ def run_demo(
     protocol: str = "tcp",
     udp_retries: int = DEFAULT_UDP_RETRIES,
     ipv6: bool = False,
+    previous_report: dict | None = None,
 ) -> int:
     """Demo: start a throwaway server on localhost, scan it and its
     neighbours, and show the open port being found. No external target.
@@ -756,6 +956,12 @@ def run_demo(
     neighbours.
     """
     host = "::1" if ipv6 else "127.0.0.1"
+    if previous_report is not None:
+        try:
+            validate_diff_compatible(previous_report, protocol, host)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     if protocol == "udp":
         return _run_udp_demo(
             timeout=timeout,
@@ -764,6 +970,7 @@ def run_demo(
             json_path=json_path,
             udp_retries=udp_retries,
             host=host,
+            previous_report=previous_report,
         )
     family = socket.AF_INET6 if ipv6 else socket.AF_INET
     server = socket.socket(family, socket.SOCK_STREAM)
@@ -805,6 +1012,10 @@ def run_demo(
             banner_timeout=banner_timeout,
         )
         print(format_results(f"{host} (demo server)", results, elapsed))
+        diff = None
+        if previous_report is not None:
+            diff = diff_against_previous(previous_report, results)
+            print(format_diff(diff))
         if json_path:
             report = build_report(
                 f"{host} (demo server)",
@@ -814,6 +1025,7 @@ def run_demo(
                 timing,
                 threads,
                 banner_grabbing=banner,
+                diff=diff,
             )
             return _write_report_or_error(report, json_path)
         return 0
@@ -828,6 +1040,7 @@ def _run_udp_demo(
     json_path: str | None,
     udp_retries: int,
     host: str = "127.0.0.1",
+    previous_report: dict | None = None,
 ) -> int:
     """UDP demo: an echo server on localhost answers the probe, so its
     port reads open while the neighbours read closed."""
@@ -868,6 +1081,10 @@ def _run_udp_demo(
             udp_retries=udp_retries,
         )
         print(format_results(f"{host} (demo UDP server)", results, elapsed))
+        diff = None
+        if previous_report is not None:
+            diff = diff_against_previous(previous_report, results)
+            print(format_diff(diff))
         if json_path:
             report = build_report(
                 f"{host} (demo UDP server)",
@@ -877,6 +1094,7 @@ def _run_udp_demo(
                 timing,
                 threads,
                 protocol="udp",
+                diff=diff,
             )
             return _write_report_or_error(report, json_path)
         return 0
@@ -921,6 +1139,15 @@ def main(argv: list[str] | None = None) -> int:
         metavar="PATH",
         default=None,
         help="Write a JSON report of the scan to PATH (e.g. scan.json).",
+    )
+    parser.add_argument(
+        "--diff",
+        metavar="PATH",
+        default=None,
+        help="Compare this scan against a previous JSON report from"
+        " --json: new open ports, vanished open ports, still open,"
+        " and every state change. The previous report must be the"
+        " same protocol against the same resolved address.",
     )
     parser.add_argument(
         "--timeout",
@@ -1002,6 +1229,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     protocol = "udp" if args.udp else "tcp"
 
+    previous_report = None
+    if args.diff:
+        try:
+            previous_report = load_previous_report(args.diff)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
     if args.demo:
         return run_demo(
             timeout=timeout,
@@ -1013,6 +1248,7 @@ def main(argv: list[str] | None = None) -> int:
             protocol=protocol,
             udp_retries=args.udp_retries,
             ipv6=args.ipv6,
+            previous_report=previous_report,
         )
     if not args.target:
         parser.error("a target is required (or use --demo)")
@@ -1032,6 +1268,12 @@ def main(argv: list[str] | None = None) -> int:
     print(message)
     if not allowed or pinned is None:
         return 2
+    if previous_report is not None:
+        try:
+            validate_diff_compatible(previous_report, protocol, pinned)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
 
     # Scan the pinned, checked address only. Handing the hostname to
     # the socket layer would re-resolve it and could reach an address
@@ -1047,6 +1289,10 @@ def main(argv: list[str] | None = None) -> int:
         udp_retries=args.udp_retries,
     )
     print(format_results(args.target, results, elapsed))
+    diff = None
+    if previous_report is not None:
+        diff = diff_against_previous(previous_report, results)
+        print(format_diff(diff))
     if args.json:
         report = build_report(
             args.target,
@@ -1057,6 +1303,7 @@ def main(argv: list[str] | None = None) -> int:
             threads,
             banner_grabbing=args.banner,
             protocol=protocol,
+            diff=diff,
         )
         return _write_report_or_error(report, args.json)
     return 0

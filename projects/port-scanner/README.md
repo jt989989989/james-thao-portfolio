@@ -1,4 +1,4 @@
-# Port Scanner — v7.0.0
+# Port Scanner — v8.0.0
 
 **How to run it:** [jump to the steps](#how-to-run-it)
 
@@ -22,7 +22,10 @@ because UDP has no handshake and silence is ambiguous. Since v7,
 **IPv6 lab targets work end to end** (`::1`, `fd00::/8` unique
 local, `fe80::/10` link local) across TCP, UDP and banner grabbing,
 and every scan is pinned to the one address my authorisation check
-approved.
+approved. Since v8, `--diff` compares a sweep against a previous
+JSON report and names the ports that opened since, the ones that
+vanished, and the ones still open — so a sweep answers what changed
+on my lab box, not just what is open now.
 
 ## The authorisation rule (read this first)
 
@@ -78,6 +81,9 @@ python port_scanner.py 127.0.0.1 --ports 1-1024 --threads 10 --timeout 2
 
 # Write a JSON report of the scan
 python port_scanner.py 192.168.1.10 --json scan.json
+
+# Diff this sweep against yesterday's report, and keep the diff
+python port_scanner.py 192.168.1.10 --diff yesterday.json --json today.json
 
 # UDP scan — the 20 most common UDP ports by default
 python port_scanner.py 127.0.0.1 --udp
@@ -229,6 +235,43 @@ Scan of 127.0.0.1 — 1 port(s) in 0.01s (137 ports/s):
 Open ports: 8080
 ```
 
+## How the scan diff works
+
+One sweep tells me what is open. Two sweeps tell me what **changed**,
+and a port that opened since last time is usually the finding.
+`--diff yesterday.json` compares this scan against a previous
+`--json` report and prints the difference under the results:
+
+```
+Diff against previous scan (2026-12-29T10:00:00+00:00):
+  New open ports: 8080
+  Vanished open ports: 23
+  Still open: 22, 443
+  State changes: 23 open -> closed; 8080 closed -> open
+```
+
+Three rules keep the diff honest:
+
+- A port only counts as **new** or **vanished** when it was scanned
+  both times. An open port the previous sweep never checked is
+  listed as open but not scanned last time, not proven new — and an
+  open port this sweep did not check is not called vanished.
+  Claiming either would invent a change the data does not show.
+- **State changes** list every move on ports scanned both times, so
+  a UDP port sliding from `closed` to `open|filtered` shows up even
+  though it never confirmed open.
+- The previous report must match this scan — same protocol, same
+  resolved address — and that is checked before any port is touched.
+  Diffing two different machines, or TCP against UDP, produces
+  confident nonsense, so the tool exits `2` instead. A hostname and
+  its pinned address still match, because the comparison uses the
+  resolved address both reports record. Older reports still diff:
+  one with no per-port results falls back to its open, closed and
+  open-filtered lists, and one with no protocol field counts as TCP.
+
+Run `--diff` together with `--json` and the new report carries the
+diff inside it, so each day's report shows what changed that day.
+
 ## The JSON report
 
 `--json PATH` writes a report file next to the text output:
@@ -236,7 +279,7 @@ Open ports: 8080
 ```json
 {
   "tool": "port-scanner",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "target": "192.168.1.10",
   "resolved_address": "192.168.1.10",
   "address_family": "ipv4",
@@ -267,7 +310,11 @@ ports collected under `open_filtered_ports`. When
 `--banner` ran, each result also carries its guessed service and
 the banner text (`null` when unknown). If the file cannot be
 written (for example the folder does not exist), the scan still
-runs but the tool exits `2` with an error instead of `0`.
+runs but the tool exits `2` with an error instead of `0`. When
+`--diff` ran, the report also carries a `diff` object with the
+previous scan's target, resolved address and time, the new,
+vanished, still-open, newly scanned and no-longer-scanned open
+ports, and every state change.
 
 ## Tests
 
@@ -275,7 +322,7 @@ runs but the tool exits `2` with an error instead of `0`.
 python -m unittest discover -s tests -v
 ```
 
-101 tests: port-spec parsing (including `top100` and `topudp`, their
+120 tests: port-spec parsing (including `top100` and `topudp`, their
 spelling variants, and mixing them with other ports), the top-100
 and top-UDP lists themselves, timing presets (values, overrides,
 rejections), target authorisation (lab allowed, public refused
@@ -291,7 +338,12 @@ and a silent socket (open / closed / open|filtered), UDP probe
 payloads, IPv6 lab targets (loopback, unique local and link local
 allowed, public IPv6 refused, a hostname answering with one lab and
 one public address refused whole, address pinning, TCP/UDP/banner
-over `::1`, the `address_family` report field), and CLI exit codes
+over `::1`, the `address_family` report field), the scan diff (new,
+vanished and still-open ports, unscanned ports never called new or
+vanished, UDP state slides, old-report fallback to the port lists,
+bad files and protocol or address mismatches refused before
+scanning, the `diff` object in the JSON report, CLI and demo diffs),
+and CLI exit codes
 (including `--json` with a bad path, `--banner-timeout` and
 `--udp-retries` rejections, and `--udp --banner` refused). All
 network activity in the tests is against `127.0.0.1` and `::1` only.
@@ -318,12 +370,18 @@ network activity in the tests is against `127.0.0.1` and `::1` only.
   and 123, `--udp-retries` for lost probes, honest open / closed /
   open|filtered states, UDP service guesses, and `protocol` +
   `open_filtered_ports` in the JSON report.
-- **v7 (this release)** — IPv6 lab targets end to end: `::1`,
+- **v7** — IPv6 lab targets end to end: `::1`,
   `fc00::/7` unique local and `fe80::/10` link local (zone ids kept)
   across TCP, UDP and banner grabbing; hostnames resolve once,
   every answer must be a lab address, and the scan is pinned to the
   checked address; `--demo --ipv6`; `address_family` in the JSON
   report.
-- **v8+** — e.g. a second offensive lab tool (directory fuzzer
-  against a local test server), or a scan diff against a previous
-  JSON report (new and vanished ports since the last sweep).
+- **v8 (this release)** — scan diff: `--diff` compares a sweep
+  against a previous JSON report (new, vanished and still-open
+  ports, every state change), refuses mismatched protocol or
+  address before scanning, never calls an unscanned port new or
+  vanished, and stores the diff in the new report when `--json`
+  runs too.
+- **v9+** — e.g. a second offensive lab tool (directory fuzzer
+  against a local test server), or a watched-ports list that flags
+  a port I never expect to see open on my lab boxes.
