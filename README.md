@@ -21,7 +21,7 @@ This repository is my project index for programming and IT roles. Each project i
 | [Missed-Call Follow-Up](projects/missed-call-followup/) | My CLI that turns a missed call CSV into a prioritized follow-up queue with per business type SMS drafts (dental, home services, law, general) | Python (stdlib only) | Automation / IT |
 | [Scientific Calculator](projects/scientific-calculator/) | My scientific calculator in the browser: full expressions, trig, logs, factorial, permutations and combinations, history, memory | JavaScript, no dependencies, no `eval()` | Front-end / algorithms |
 | [Lead Generator](projects/lead-generator/) | My CLI that finds small business leads from Google Maps data via the official Places API — scores and dedupes them into a CSV, filters by rating range and open-now status, and prints a top-10 summary | Python (stdlib only) | Automation / data / sales ops |
-| [Password Strength Checker](projects/password-strength-checker/) | My defensive CLI that scores a password 0–100 and explains why — length, variety, common words, patterns; runs locally, never sends or saves a password | Python (stdlib only) | Security / defensive |
+| [Password Strength Checker](projects/password-strength-checker/) | My defensive CLI that scores a password 0–100 and explains why — length, variety, common words, patterns — and since v2 generates passphrases from a 256-word list with the secrets module, stating the true entropy (8 bits per word); runs locally, never sends or saves a password | Python (stdlib only) | Security / defensive |
 | [Secret Scanner](projects/secret-scanner/) | My defensive CLI for scanning a codebase for leaked secrets — AWS keys, GitHub/Slack tokens, JWTs, private keys, Stripe keys, passwords, .env secrets, high-entropy strings; reports file, line, rule, and severity, with a --min-severity CI filter (v2) | Python (stdlib only) | Security / defensive |
 | [Recon Scanner](projects/recon-scanner/) | My passive recon CLI: finds subdomains from Certificate Transparency (crt.sh), checks DNS liveness, grades security headers + TLS, and grades SPF/DMARC email authentication so I can spot spoofable domains; public data and normal requests only | Python (stdlib only) | Security / bug bounty |
 | [SQL Detective](projects/sql-detective/) | My fun SQL practice game with two cases: solve the missing mascot and the Golden Whisk trophy theft by writing real SQL queries against fictional SQLite databases; hints and a checker included | Python (stdlib only, sqlite3) | SQL / databases / games |
@@ -100,10 +100,11 @@ python lead_generator.py --demo
 # Live search (needs GOOGLE_PLACES_API_KEY, see the project's README):
 # python lead_generator.py plumbers --location "Alpena, MI" --max-results 25
 
-# Password Strength Checker — 8 unit tests; demo checks built-in examples only
+# Password Strength Checker — 17 unit tests; demo checks built-in examples only
 cd ../password-strength-checker
 python -m unittest discover -s tests -v
 python password_checker.py --demo
+python password_checker.py --generate --words 8
 
 # Secret Scanner — 29 unit tests; demo scan of samples/ finds 10 secrets
 cd ../secret-scanner

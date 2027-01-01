@@ -3,7 +3,10 @@
 
 It scores a password 0-100 and explains *why*, so you can learn what
 makes a password strong: length first, then variety, then avoiding
-common words and predictable patterns.
+common words and predictable patterns. Since v2 it can also generate
+a passphrase for you (--generate): random words picked with the
+secrets module from a built-in 256-word list, with the true entropy
+stated up front.
 
 Defensive only. It does NOT crack, guess, or test passwords against
 any account, and it never sends, saves, or logs a password. Everything
@@ -25,7 +28,9 @@ import getpass
 import json
 import math
 import re
+import secrets
 import sys
+from collections.abc import Callable, Sequence
 
 # Well-known weak passwords / words, lowercased. This is the standard
 # public list every strength checker uses — checking *against* it is
@@ -51,6 +56,46 @@ SEQUENCES = (
     "asdfghjkl",
     "zxcvbnm",
 )
+
+# Wordlist for the passphrase generator (v2). 256 short, concrete,
+# easy-to-type words, so each word picked adds exactly 8 bits of
+# entropy (log2 of 256): the default 6 words is 48 bits, 8 words is
+# 64 bits. None of these is a common password, and picks come from
+# the secrets module, never the random module.
+PASSPHRASE_WORDS = (
+    "anchor apple arrow aspen atlas autumn bacon badge "
+    "bamboo banjo basket beacon beaver berry birch blanket "
+    "blossom bonfire breeze brick bridge brook bubble bucket "
+    "buffalo butter button cactus candle canyon caramel castle "
+    "cedar chalk cherry cinnamon circus cliff clover cobalt "
+    "coconut comet compass copper coral cottage coyote crater "
+    "cricket crystal cushion daisy diamond dolphin domino dune "
+    "drum eagle echo ember emerald falcon feather fern "
+    "festival fiddle fjord flame flannel forest fossil fountain "
+    "frost galaxy garden garnet glacier goblet golden goose "
+    "granite grape grove hammer harbor harvest hazel heron "
+    "honey horizon iceberg indigo island ivory jacket jasper "
+    "jelly jewel jungle kayak kettle lagoon lantern laurel "
+    "lava lemon lilac linen lion lizard lobster lotus "
+    "lumber lunar magnet mango maple marble marsh meadow "
+    "melon mesa meteor mint mirror mist moose mosaic "
+    "moss mountain mulberry mushroom mustard nectar needle nest "
+    "nickel nutmeg oak oasis ocean olive onyx opal "
+    "orchard orchid otter owl oyster paddle palace palm "
+    "panda paper pebble pecan pelican pepper picnic pilot "
+    "pine pioneer pitcher planet plum pocket polar poppy "
+    "prairie pumpkin puzzle pyramid quarry quartz quilt rabbit "
+    "raccoon radish rain raven reed reef ribbon ridge "
+    "river robin rocket rocky rooster ruby saddle safari "
+    "sage sail salmon sand sapphire satin scarlet scooter "
+    "shade shell sierra silver sketch sled slope snow "
+    "solar sparrow spice spider spiral spruce squash stable "
+    "stone summit sunset surf swan talon tea teak "
+    "temple tent thunder tide tiger timber toast tomato "
+    "topaz torch tornado toucan trail tulip tundra turtle "
+    "valley village violet violin volcano walnut wave whale "
+    "wheat whisper willow wind winter wolf yellow zinc "
+).split()
 
 DEMO_PASSWORDS = [
     "password",
@@ -225,6 +270,46 @@ def analyze_password(password: str, username: str = "") -> dict:
     }
 
 
+def generate_passphrase(
+    word_count: int = 6,
+    *,
+    separator: str = "-",
+    capitalize: bool = False,
+    add_number: bool = False,
+    choice: Callable[[Sequence[str]], str] = secrets.choice,
+    randbelow: Callable[[int], int] = secrets.randbelow,
+) -> dict:
+    """Generate a passphrase from the built-in wordlist (v2).
+
+    Picks use the secrets module by default, so they are
+    cryptographically secure; the choice functions are injectable
+    only so tests can be deterministic. Entropy is the honest
+    number for a generated phrase: word_count * log2(wordlist
+    size), which is 8 bits per word with the 256-word list.
+    Capitalizing or appending a digit adds almost no entropy; those
+    options exist for sites with composition rules, not strength.
+    Nothing generated here is saved or logged.
+    """
+    if not 4 <= word_count <= 10:
+        raise ValueError("word_count must be between 4 and 10")
+    words = [choice(PASSPHRASE_WORDS) for _ in range(word_count)]
+    if capitalize:
+        words = [word.capitalize() for word in words]
+    passphrase = separator.join(words)
+    if add_number:
+        passphrase = f"{passphrase}{separator}{randbelow(100):02d}"
+    entropy = word_count * math.log2(len(PASSPHRASE_WORDS))
+    checked = analyze_password(passphrase)
+    return {
+        "passphrase": passphrase,
+        "word_count": word_count,
+        "entropy_bits": round(entropy, 1),
+        "estimated_crack_time": estimate_crack_time(entropy),
+        "score": checked["score"],
+        "rating": checked["rating"],
+    }
+
+
 def format_result(result: dict, *, show_password: bool = False, password: str = "") -> str:
     lines = [
         f"Score: {result['score']}/100 — {result['rating']}",
@@ -253,7 +338,44 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--demo", action="store_true",
                         help="Check the built-in example passwords instead of a real one")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
+    parser.add_argument("--generate", action="store_true",
+                        help="Generate a passphrase instead of checking one")
+    parser.add_argument("--words", type=int, default=6,
+                        help="Words in a generated passphrase, 4 to 10 (default 6)")
+    parser.add_argument("--separator", default="-",
+                        help="Separator between generated words (default '-')")
+    parser.add_argument("--capitalize", action="store_true",
+                        help="Capitalize each generated word")
+    parser.add_argument("--add-number", action="store_true",
+                        help="Append a random two-digit number to a generated passphrase")
+    parser.add_argument("--count", type=int, default=1,
+                        help="How many passphrases to generate, 1 to 20 (default 1)")
     args = parser.parse_args(argv)
+
+    if args.generate:
+        if not 4 <= args.words <= 10:
+            parser.error("--words must be between 4 and 10")
+        if not 1 <= args.count <= 20:
+            parser.error("--count must be between 1 and 20")
+        generated = [
+            generate_passphrase(
+                args.words,
+                separator=args.separator,
+                capitalize=args.capitalize,
+                add_number=args.add_number,
+            )
+            for _ in range(args.count)
+        ]
+        if args.json:
+            print(json.dumps(generated, indent=2))
+        else:
+            for item in generated:
+                print(item["passphrase"])
+                print(f"  {item['word_count']} words, {item['entropy_bits']} bits of entropy, "
+                      f"score {item['score']}/100 ({item['rating']}), "
+                      f"estimated offline crack time {item['estimated_crack_time']}")
+            print("Store it in a password manager. This tool does not save it.")
+        return 0
 
     if args.demo:
         for example in DEMO_PASSWORDS:

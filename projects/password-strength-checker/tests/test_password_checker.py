@@ -6,7 +6,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from password_checker import analyze_password, rating_for  # noqa: E402
+from password_checker import (  # noqa: E402
+    COMMON_WORDS,
+    PASSPHRASE_WORDS,
+    analyze_password,
+    generate_passphrase,
+    main,
+    rating_for,
+)
 
 
 class TestRatings(unittest.TestCase):
@@ -53,6 +60,61 @@ class TestScoring(unittest.TestCase):
     def test_repeated_characters_are_penalized(self):
         result = analyze_password("Aaaabbbb1234!")
         self.assertTrue(any("repeated" in issue for issue in result["issues"]))
+
+
+class TestPassphraseGenerator(unittest.TestCase):
+    def test_wordlist_is_256_unique_lowercase_words(self):
+        self.assertEqual(len(PASSPHRASE_WORDS), 256)
+        self.assertEqual(len(set(PASSPHRASE_WORDS)), 256)
+        self.assertTrue(all(word.islower() and word.isalpha()
+                            for word in PASSPHRASE_WORDS))
+
+    def test_wordlist_has_no_common_password_words(self):
+        for word in PASSPHRASE_WORDS:
+            self.assertFalse(any(common in word for common in COMMON_WORDS), word)
+
+    def test_entropy_is_eight_bits_per_word(self):
+        pick_first = lambda words: words[0]  # noqa: E731
+        self.assertEqual(
+            generate_passphrase(6, choice=pick_first)["entropy_bits"], 48.0)
+        self.assertEqual(
+            generate_passphrase(8, choice=pick_first)["entropy_bits"], 64.0)
+
+    def test_generated_phrase_uses_wordlist_and_separator(self):
+        picks = iter(["anchor", "berry", "candle", "dune", "ember", "fjord"])
+        result = generate_passphrase(6, separator=".", choice=lambda words: next(picks))
+        self.assertEqual(result["passphrase"], "anchor.berry.candle.dune.ember.fjord")
+        self.assertEqual(result["word_count"], 6)
+
+    def test_capitalize_and_add_number(self):
+        result = generate_passphrase(
+            4, capitalize=True, add_number=True,
+            choice=lambda words: "anchor", randbelow=lambda n: 7)
+        self.assertEqual(result["passphrase"], "Anchor-Anchor-Anchor-Anchor-07")
+
+    def test_word_count_bounds_are_enforced(self):
+        with self.assertRaises(ValueError):
+            generate_passphrase(3)
+        with self.assertRaises(ValueError):
+            generate_passphrase(11)
+
+    def test_default_generator_scores_strong(self):
+        # Any 6-word phrase from this list is long with a separator,
+        # so the checker half of the tool rates it Strong or better.
+        for _ in range(25):
+            result = generate_passphrase(6)
+            self.assertGreaterEqual(result["score"], 60)
+            self.assertEqual(len(result["passphrase"].split("-")), 6)
+
+    def test_cli_rejects_out_of_range_words(self):
+        with self.assertRaises(SystemExit) as caught:
+            main(["--generate", "--words", "3"])
+        self.assertEqual(caught.exception.code, 2)
+
+    def test_cli_rejects_out_of_range_count(self):
+        with self.assertRaises(SystemExit) as caught:
+            main(["--generate", "--count", "21"])
+        self.assertEqual(caught.exception.code, 2)
 
 
 if __name__ == "__main__":
